@@ -319,7 +319,7 @@ alice と bob は客席 (+z) を向いて横に並ぶので、線は横 (x) に�
 - M0 の見本 (`samples/dance.bamen`) では shot 2 → 3 で BM3006 (alice が右へ歩く絵から、左へ歩く絵へ)。alice は小節ごとに 90° 向きを変えるので、shot ごとの「正面」が変わり、カメラが歩く線の反対へ回る。これも正しい。
 - 試験は 77 件 (M2 で 14 件：`Bamen.Tests/LineTests.cs`)。
 
-## 6. M3 の文法 (2026-11-23。6.2 はユーザーが 3 点とも第 1 案に決めた。6.3 は使う側の細部で自分で決めた)
+## 6. M3 の文法 (2026-11-23。6.2 はユーザーが 3 点とも第 1 案に決めた。6.3 は使う側の細部で自分で決めた。M3 はユーザーが閉じた)
 
 M3 の目標：**部屋の中の短い会話の場面を撮る**。見せられるもの：部屋で 2 人が向き合って話し、手紙を渡す 15 秒ほどの場面。wide → 肩越しの切り返し 2 本 → 手紙の insert → wide。窓の外に 360 度の背景。
 
@@ -403,5 +403,58 @@ shot 5 wide           3s       look hanako taro
 - **見つけたずれ**：three の `SphereGeometry` は u を −x → +z → +x → −z に貼るので、M3 の実装 (`BackSide`、回さない) では真ん中が東に来て、内から見ると鏡像だった。窓の外に見えていたのは夕日でなく、橙の地平だけ。
 - **直し**：`editors/vscode/src/preview/set.js` の `backdropBall()` (球を x で反転、面が内を向くので `FrontSide`) と `backdropRotation(turn)` (−90° − turn)。試験 `editors/vscode/test/backdrop.test.mjs` (`npm test`、`tools\build.ps1` からも走る) が、本物の `set.js` の球と回転で、北・東・鏡像・面の向きを数で見る。直す前のコードでは最初の試験が落ちる。
 - 見本の `dusk.png` は太陽が真ん中にあるので、`talk.bamen` の wide で北の窓に夕日の光が正面から見える (本物の VS Code で確かめた)。
+
+## 7. M4 の案：書き出し (2026-11-23、案。7.2 はユーザーが決める。7.3 は使う側の細部で自分で決める)
+
+M3 は 2026-11-23 にユーザーが閉じた。M4 の目標：**Bamen の V コンテを、ほかの道具が続きを作れる形で書き出す**。見せられるもの (ROADMAP)：Bamen の V コンテ → 動画生成 AI の本番の絵。
+
+### 7.0 前提 (2026-11-23 に調べたこと)
+
+- 開いた動画生成モデルの制御は「**制御の動画 (深度・骨格 OpenPose・線 canny) ＋ 参照の画像 ＋ 文**」の形に落ち着いている：Wan2.1 VACE (深度や骨格の動画を入力に)、Wan2.2 Fun Control (Canny・Depth・OpenPose・MLSD・軌跡)、LTX-2.3 の IC-LoRA (pose・depth・edge、カメラ)。どれも ComfyUI が直に読む。ブログと手引きで見た段階で、モデルの版と使用許諾は選ぶときに公式で確かめる。
+- 研究に CoaG (2026、arXiv 2609.24208)：格子の上の円柱という**粗い 3D の配置**で動画生成を制御する。人を粗い体積で描いた下絵でも効く、という傍証 (7.3)。
+- この PC：RTX 5070 Ti (16 GB)、ffmpeg 9 あり、ComfyUI なし、C: の空き 600 GB。
+
+### 7.1 見本 (書き方の姿)
+
+```
+title "The letter"
+style "a quiet Japanese film, 35mm, warm dusk light through the window"   // 7.2 の 3：場面の全カットに入る文
+
+room 6x5 height 2.4
+describe room "a small old Tokyo apartment, wooden floor, plaster walls"
+...                                                                       // M3 の talk.bamen のまま
+cast hanako "talk.shosa" dancer hanako  at -0.5 -0.3  facing taro
+describe hanako "a woman in her twenties, short black hair, navy cardigan" picture "hanako.png"
+cast taro   "talk.shosa" dancer taro    at 0.5 -0.3   facing hanako
+describe taro "a man in his twenties, white shirt, glasses"
+describe letter "a cream envelope with a red seal"
+
+shot 2 medium  2.5s  over taro  look hanako
+describe shot 2 "she hesitates before speaking"                          // その shot だけに足す文
+```
+
+```
+bamen guides talk.bamen -o out\talk     # shot ごとに depth・pose・lines・mask の動画と prompt.json (7.3)
+bamen otio talk.bamen -o talk.otio      # 編集の時間割：shot の切れ目、各 shot の下絵 (か生成した動画) を指す
+```
+
+### 7.2 決める点 (案。どれも第 1 案を推す)
+
+| # | 点 | 第 1 案 (推す) | 第 2 案 |
+|---|---|---|---|
+| 1 | M4 の範囲 | **動画生成 AI 向けの下絵と OpenTimelineIO を M4 に。glTF (カメラ込み) は後** (要る使い手が出たとき)。1.2 の第一の使い手は動画生成で作る人。OTIO は shot の切れ目とファイルを並べるだけで安い。glTF はレンズの動き (KHR_animation_pointer)・人の骨と動き・部屋の形を載せる大きな仕事で、その使い手 (Blender など) は 1.2 の表にいない | 3 つとも M4 (1.3 の図どおり。M4 が長くなる) |
+| 2 | 見せられるもの | **この PC で動画生成を実際に走らせる**：ComfyUI と開いたモデル (Wan2.2 Fun Control か LTX-2.3、16 GB に入る大きさ。数十 GB を取ってくる。入れる前に許可をもらう)。`tools` の小さなスクリプトが ComfyUI の API に下絵と文を送り、カット 2〜3 本で「灰色の V コンテ ↔ 本番の絵」を並べた動画にする。Bamen 本体は生成しない (1.8)。下絵が本当に効くかを Bamen 側で確かめられるのが値打ち | 下絵まで出し、生成はユーザーが自分の道具で (軽いが、効くかは Bamen 側で見られない)。または、クラウドの生成 API (お金がかかる。モデルを入れない) |
+| 3 | 見た目の言葉を言語に持つか | **持つ**：`describe NAME "…" [picture "x.png"]` (人・物・形・`room`・`shot N`) と `style "…"`。`bamen guides` が shot ごとの文 (大きさ・角度・カメラの動きの言葉 ＋ 映る人と物の describe ＋ style ＋ 台詞) を組み、参照の画像を添える。同じ describe が全カットに入るので、カットで人物やセットが変わりにくい (1.1 の一貫性が Bamen の売り) | 持たない：下絵だけ出し、文はエージェントが外で書く (言語は撮影に絞れる。一貫性は使い手まかせ) |
+
+### 7.3 使う側の細部 (自分で決める。実装で値を詰める)
+
+- **下絵は CLI が描く** (`Bamen.Core` の Canvas と z バッファ、シートと同じ描画器)。VS Code なしで、エージェントが 1 行で出せる。人は骨に沿った太さの**体積 (カプセル)** で描くので、深度・マスク・線画に体の輪郭が出る (7.0 の CoaG)。VRM の体の形のままの深度は、要るとわかったらプレビュー側で後から足す。
+- **種類**：`depth` (近いほど白、shot ごとに見える範囲の近い・遠いで正規化。MiDaS 系の流儀)、`pose` (OpenPose の 18 点とその色、黒地。目・耳・鼻は頭の関節とその向きから)、`lines` (セットの稜線と人の輪郭、黒地に白。canny の代わり)、`mask` (人と物ごとの色。色と名前の表は JSON に)。
+- **形**：shot ごとのフォルダ (`shot02/depth/0001.png` …) に PNG の連番。ffmpeg があれば同じものを MP4 にも (H.264、画質を落とさない設定)。大きさとコマの速さは `--size 832x480 --fps 16` (既定は Wan に合わせる。LTX なら `--fps 24`)。最初のコマの灰色の絵 (シートの描き方) も添える (始めのコマの絵を受けるモデル向け)。
+- **`prompt.json`** (shot ごと)：組んだ文、参照の画像のパス、秒とコマ数、カメラの言葉 (`medium, over taro's shoulder, slow dolly in`)、下絵のファイル。全体の `guides.json` に shot の一覧。
+- **OTIO** は JSON を直に書く (ライブラリに頼らない。`Timeline.1`・`Stack.1`・`Track.1`・`Clip.2`・`ExternalReference.1`)。クリップの中身は下絵の depth の MP4、生成した動画があればそれ (`--media DIR`)。台詞は marker。曲 (Lily# のパート) があれば音のトラック。
+- **describe の検査**：知らない名前 (誤り)、写る人に describe がない (情報。文がその人を「a person」と書く)。
+- **生成の道具** (7.2 の 2 が第 1 案なら)：`tools\generate.ps1` が ComfyUI の API に workflow の JSON を送る。workflow は `tools\comfy\` に置く。
+- **試験**：下絵の数 (人の画素が人の投影の所にある、深度の前後が正しい、pose の点がカメラの投影と合う)、OTIO の形と時刻、文の組み立て。`docs/GRAMMAR_FOR_LLM.md` に `describe`・`style`・`guides`・`otio` を足し、試験が語の漏れを見張る。
 
 
