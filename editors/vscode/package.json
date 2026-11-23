@@ -84,7 +84,8 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "node --test --no-warnings test/*.test.mjs"
   },
   "dependencies": {
     "@pixiv/three-vrm": "3.5.5",

@@ -397,3 +397,11 @@ shot 5 wide           3s       look hanako taro
 - 試験は 94 件 (M3 で 17 件：`Bamen.Tests/SceneTests.cs`)。文法書に部屋・形・物・`cast`・`put`・`insert`・背景・`say` と新しい診断を足した (試験が語の漏れを見張る)。
 - **まだのこと**：座る (Shosa の依頼 1 待ち)、曲がった歩き (依頼 2)、シートに日本語の台詞の文字 (今は字数だけ)、プレビューで物が手を握らない (マイクと同じ割り切り)。
 
+#### 6.4.1 背景の向き (2026-11-23、M3 の確かめ残しを数で確かめて直した)
+
+- **決め**：正距円筒の絵の**真ん中 (u = 0.5) が北 (−z、客席から見て奥の壁) に来る**。絵の左から右へが、北を向いて右へ回る向き (鏡像でない。ふつうのパノラマの見え方)。`turn 90` は真ん中を東 (+x) へ、方位と同じ時計回り (上から見て)。
+- **見つけたずれ**：three の `SphereGeometry` は u を −x → +z → +x → −z に貼るので、M3 の実装 (`BackSide`、回さない) では真ん中が東に来て、内から見ると鏡像だった。窓の外に見えていたのは夕日でなく、橙の地平だけ。
+- **直し**：`editors/vscode/src/preview/set.js` の `backdropBall()` (球を x で反転、面が内を向くので `FrontSide`) と `backdropRotation(turn)` (−90° − turn)。試験 `editors/vscode/test/backdrop.test.mjs` (`npm test`、`tools\build.ps1` からも走る) が、本物の `set.js` の球と回転で、北・東・鏡像・面の向きを数で見る。直す前のコードでは最初の試験が落ちる。
+- 見本の `dusk.png` は太陽が真ん中にあるので、`talk.bamen` の wide で北の窓に夕日の光が正面から見える (本物の VS Code で確かめた)。
+
+

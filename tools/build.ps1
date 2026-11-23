@@ -20,6 +20,12 @@ if (-not $NoTest) {
     "testing"
     cmd /d /s /c "dotnet test `"$root\Bamen.slnx`" -c $Configuration --no-build -v q -nologo < NUL"
     if ($LASTEXITCODE -ne 0) { throw "dotnet test failed" }
+    # The preview's own numbers (the backdrop's direction), when the extension's packages are there.
+    if (Test-Path "$root\editors\vscode\node_modules\three") {
+        Push-Location "$root\editors\vscode"
+        try { cmd /d /s /c "npm test --silent < NUL" } finally { Pop-Location }
+        if ($LASTEXITCODE -ne 0) { throw "npm test (editors\vscode) failed" }
+    }
 
     # The whole way through, with the real shosa: the samples have no errors.
     $bamen = "$root\Bamen.Cli\bin\$Configuration\net10.0\bamen.exe"

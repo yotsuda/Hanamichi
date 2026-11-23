@@ -88,9 +88,9 @@ export function createSet(scene, changed) {
     }
     const backdrop = data.backdrop && files.get(data.backdrop.file);
     if (backdrop && backdrop.texture) {
-      const sky = new THREE.Mesh(new THREE.SphereGeometry(45, 64, 32), new THREE.MeshBasicMaterial({ map: backdrop.texture, side: THREE.BackSide, depthWrite: false }));
+      const sky = new THREE.Mesh(backdropBall(), new THREE.MeshBasicMaterial({ map: backdrop.texture, side: THREE.FrontSide, depthWrite: false }));
       sky.material.userData.shared = false;
-      sky.rotation.y = -(data.backdrop.turn || 0) * Math.PI / 180;
+      sky.rotation.y = backdropRotation(data.backdrop.turn);
       sky.renderOrder = -1;
       group.add(sky);
     }
@@ -149,6 +149,25 @@ export function createSet(scene, changed) {
   }
 
   return { build, pose, setFile, any: () => !!data };
+}
+
+/**
+ * The ball the backdrop is drawn on, seen from inside. three's sphere puts the picture's u from -x through +z, +x, -z,
+ * which seen from inside is mirrored; flipped in x, the picture reads left to right as one turns to the right, and
+ * the faces turn inward (so FrontSide draws it from inside) (DESIGN.md 6.4.1).
+ */
+export function backdropBall() {
+  const ball = new THREE.SphereGeometry(45, 64, 32);
+  ball.scale(-1, 1, 1);
+  return ball;
+}
+
+/**
+ * The ball's turn about the up axis: the picture's middle north (-z, the far wall from the audience) at `turn 0`,
+ * and `turn 90` takes it east (+x), as a compass turns (DESIGN.md 6.4.1). Flipped, the middle is at -x before turning.
+ */
+export function backdropRotation(turn) {
+  return -Math.PI / 2 - (turn || 0) * Math.PI / 180;
 }
 
 /**

@@ -146,7 +146,7 @@ stage left (east). `facing` counts from the front (+z).
 | box | `box crate at 2 1 size 0.5x0.5 height 0.5`: a named grey box | 0.5 m |
 | prop | `prop NAME ["x.glb"]` and where: `at X Z [up Y]`, `on table` (on its top), `held hanako.rightHand` (goes with the hand); `height H` scales the model; without a file `size WxD height H` makes a grey box; `facing front`/`left 30` turns it | required: where; a 0.2 m box |
 | put | `put letter held taro.rightHand at 6.5s` (or `at X Z`, `on table`): from that second the prop is there | — |
-| backdrop | `backdrop "dusk.png" turn 90`: a 360° picture (equirectangular) far round the set, seen through windows and open walls in the preview and the MP4 | none |
+| backdrop | `backdrop "dusk.png" turn 90`: a 360° picture (equirectangular) far round the set, seen through windows and open walls in the preview and the MP4. The picture's middle is north (−z, the far wall); `turn 90` takes it east, clockwise from above | none |
 | cast | `cast NAME "x.shosa" [dancer D] [at X Z] [facing …] [starts 2s] [loop]`: one dancer of a Shosa file, moved so they begin at `at` facing that way | the dancer's own place and facing; `dancer` is needed when the file has several |
 | say | `say hanako "…" 3s-5s`, `say hanako "…" 2s` (from the end of the line before), `say hanako "…" shot 2` (while shot 2 plays) | — |
 
