@@ -2,12 +2,16 @@ using System.Globalization;
 using Bamen.Core.Cameras;
 using Bamen.Core.Dances;
 using Bamen.Core.Output;
+using Bamen.Core.Scenes;
 using Bamen.Core.Syntax;
 
 namespace Bamen.Core.Semantics;
 
-/// <summary>A target a shot looks at, bound: a dancer of the dance and the joints it means.</summary>
-public sealed record BoundTarget(string Figure, string? Part, IReadOnlyList<int> Joints, TextSpan Span)
+/// <summary>
+/// A target a shot looks at, bound: a dancer of the dance and the joints it means — or a thing of the set (M3: a set
+/// piece or a prop, <see cref="IsThing"/>), whose name is in <see cref="Figure"/> and which has no joints.
+/// </summary>
+public sealed record BoundTarget(string Figure, string? Part, IReadOnlyList<int> Joints, TextSpan Span, bool IsThing = false)
 {
     public override string ToString() => Part is null ? Figure : $"{Figure}.{Part}";
 }
@@ -46,10 +50,20 @@ public sealed record BoundShot(
     public double Length => End - Start;
 }
 
-/// <summary>What the binder made of a file: the dance it shoots, its shots and its `line` statements, in source order.</summary>
-public sealed record BoundFile(string? Title, Dance? Dance, string? DanceFile, IReadOnlyList<BoundShot> Shots, IReadOnlyList<BoundLine>? Lines = null)
+/// <summary>
+/// What the binder made of a file: the dance it shoots (with the cast put in it, M3), its shots and its `line`
+/// statements, in source order; the set, the cast and the lines spoken.
+/// </summary>
+public sealed record BoundFile(string? Title, Dance? Dance, string? DanceFile, IReadOnlyList<BoundShot> Shots, IReadOnlyList<BoundLine>? Lines = null,
+    Scene? Set = null, IReadOnlyList<BoundCast>? Casts = null, IReadOnlyList<BoundSay>? Says = null)
 {
     public IReadOnlyList<BoundLine> LineStatements => Lines ?? [];
+    public Scene Scene => Set ?? Scene.Empty;
+    public IReadOnlyList<BoundCast> Cast => Casts ?? [];
+    public IReadOnlyList<BoundSay> Dialogue => Says ?? [];
+
+    /// <summary>The people of the scene: the dancers of the dance and the cast.</summary>
+    public IEnumerable<string> People => Dance?.Figures.Select(f => f.Name) ?? [];
 }
 
 /// <summary>
@@ -87,11 +101,12 @@ public static class Binder
 
         Dance? dance = null;
         string? danceFile = null;
-        if (tree.Dances.Count == 0)
+        var scene = tree.Scene;
+        if (tree.Dances.Count == 0 && scene.Casts.Count == 0)
         {
-            Say("BM1001", DiagnosticSeverity.Error, new TextSpan(0, 0), "There is no `dance` line: name the Shosa file to shoot, dance \"dance.shosa\".");
+            Say("BM1001", DiagnosticSeverity.Error, new TextSpan(0, 0), "There is no `dance` or `cast` line: name the Shosa file to shoot, dance \"dance.shosa\" (or cast people one by one: cast hanako \"talk.shosa\").");
         }
-        else if (dances is not null)
+        else if (tree.Dances.Count > 0 && dances is not null)
         {
             var line = tree.Dances[0];
             danceFile = line.Value;
@@ -100,6 +115,15 @@ public static class Binder
             if (load.Problem is not null)
                 Say("BM1002", dance is null ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning, line.Span, load.Problem);
         }
+
+        // The set, then the cast put in it (one dance with everyone in it), then the props, which hands may hold (M3).
+        bool song = tree.Dances.Count > 0;
+        var (room, shapes, backdrop) = SceneBinder.BindSet(scene, folder, Say);
+        var casts = new List<BoundCast>();
+        if (scene.Casts.Count > 0 && (dance is not null || !song))
+            (dance, casts) = Casting.Compose(scene, dance, dances, folder, SceneEnd(tree), shapes, Say);
+        var props = SceneBinder.BindProps(scene, shapes, dance, folder, Say);
+        var set = new Scene(room, shapes, props, backdrop);
 
         var shots = new List<BoundShot>();
         var numbers = new Dictionary<int, ShotSyntax>();
@@ -117,14 +141,16 @@ public static class Binder
             lastNumber = Math.Max(lastNumber, shot.Number.Value);
 
             if (shot.Size is null && shot.At is null)
-                Say("BM1004", DiagnosticSeverity.Error, shot.Number.Span, $"Shot {shot.Number.Value} has no size: wide, medium or close (or a camera placed by hand: at 3 1.5 4).");
+                Say("BM1004", DiagnosticSeverity.Error, shot.Number.Span, $"Shot {shot.Number.Value} has no size: wide, medium, close or insert (or a camera placed by hand: at 3 1.5 4).");
             if (shot.Time is null)
                 Say("BM1005", DiagnosticSeverity.Error, shot.Number.Span, $"Shot {shot.Number.Value} has no time: bars 1-4, beats 1-8, 2s-4s, or a length (2s).");
             if (shot.LookSpan is null)
                 Say("BM1006", DiagnosticSeverity.Error, shot.Number.Span, $"Shot {shot.Number.Value} looks at nothing: look alice, or look alice.face.");
 
-            var targets = dance is null ? [] : BindTargets(shot, dance, Say);
-            var span = Time(shot, dance, previousEnd, Say);
+            var targets = dance is null ? [] : BindTargets(shot, dance, set, Say);
+            if (shot.Size is { Value: ShotSize.Insert } insert && targets.Any(x => x is { IsThing: false, Part: null }))
+                Say("BM1029", DiagnosticSeverity.Error, insert.Span, "`insert` fills the picture with a thing or a part of someone (look letter, look hanako.hands), not a whole person: medium or close.");
+            var span = Time(shot, dance, song, previousEnd, Say);
 
             if (span is { } t)
             {
@@ -153,7 +179,7 @@ public static class Binder
                     shot.At is { } at ? new Vec3(at.X, at.Y, at.Z) : null, shot.Lens?.Value, shot.Cross is not null));
         }
 
-        if (dance is not null && previous is not null && previousEnd is { } last && last < dance.TotalSeconds - 1e-3)
+        if (song && casts.Count == 0 && dance is not null && previous is not null && previousEnd is { } last && last < dance.TotalSeconds - 1e-3)
             Say("BM1016", DiagnosticSeverity.Info, previous.Time!.Span, $"The dance goes on to {N(dance.TotalSeconds)} s; the shots end at {N(last)} s.");
 
         var lines = new List<BoundLine>();
@@ -185,8 +211,41 @@ public static class Binder
                 lines.Add(new BoundLine(a.Value, b.Value, line.Span.Start, line.Span));
         }
 
-        return new BoundFile(tree.Titles.Count > 0 ? tree.Titles[0].Value : null, dance, danceFile, shots, lines);
+        var says = SceneBinder.BindSays(scene, dance, shots, Say);
+        return new BoundFile(tree.Titles.Count > 0 ? tree.Titles[0].Value : null, dance, danceFile, shots, lines, set, casts, says);
     }
+
+    /// <summary>
+    /// How long a scene without a song lasts, as far as the text says before the dance is made: the last second a shot
+    /// written in seconds or a line spoken reaches (its cast may move longer).
+    /// </summary>
+    private static double SceneEnd(SyntaxTree tree)
+    {
+        double end = 0, at = 0;
+        foreach (var shot in tree.Shots)
+        {
+            if (shot.Time is SecondsRange range)
+                at = range.To;
+            else if (shot.Time is SecondsLength length)
+                at += length.Length;
+            end = Math.Max(end, at);
+        }
+        at = 0;
+        foreach (var say in tree.Scene.Says)
+        {
+            if (say.Time is SecondsRange range)
+                at = range.To;
+            else if (say.Time is SecondsLength length)
+                at += length.Length;
+            end = Math.Max(end, at);
+        }
+        return end;
+    }
+
+    /// <summary>"There is no one named 'x'", with who and what there is.</summary>
+    private static string NoOne(string name, Dance dance, Scene set) =>
+        $"There is no one or nothing named '{name}'. The people: {string.Join(", ", dance.Figures.Select(f => f.Name))}"
+        + (set.ThingNames.Any() ? $"; the things: {string.Join(", ", set.ThingNames)}." : ".");
 
     /// <summary>The sizes from wide to close, the angles from low to high: what `dolly` and `crane` step through.</summary>
     private static int Rank(ShotSize size) => size switch { ShotSize.Wide => 0, ShotSize.Medium => 1, _ => 2 };
@@ -328,15 +387,28 @@ public static class Binder
         return new BoundOver(over.Name.Value, left, over.Span, over.Shoulder is not null);
     }
 
-    private static List<BoundTarget> BindTargets(ShotSyntax shot, Dance dance, Action<string, DiagnosticSeverity, TextSpan, string> say)
+    private static List<BoundTarget> BindTargets(ShotSyntax shot, Dance dance, Scene set, Action<string, DiagnosticSeverity, TextSpan, string> say)
     {
         var targets = new List<BoundTarget>();
         var names = dance.Figures.Select(f => f.Name).ToList();
         foreach (var target in shot.Look)
         {
+            if (!names.Contains(target.Name.Value) && set.HasThing(target.Name.Value))
+            {
+                // A thing of the set (M3): the whole of it; it has no parts.
+                if (target.Part is { } p)
+                    say("BM1008", DiagnosticSeverity.Error, p.Span, $"'{target.Name.Value}' is a thing of the set: a shot looks at the whole of it (look {target.Name.Value}).");
+                else if (targets.Any(t => t.Figure == target.Name.Value))
+                    say("BM1009", DiagnosticSeverity.Warning, target.Span, $"'{target.Name.Value}' is already in this `look`.");
+                else
+                    targets.Add(new BoundTarget(target.Name.Value, null, [], target.Span, IsThing: true));
+                continue;
+            }
             if (!names.Contains(target.Name.Value))
             {
-                say("BM1007", DiagnosticSeverity.Error, target.Name.Span, $"The dance has no dancer '{target.Name.Value}'. Its dancers: {string.Join(", ", names)}.");
+                say("BM1007", DiagnosticSeverity.Error, target.Name.Span, set.IsEmpty
+                    ? $"The dance has no dancer '{target.Name.Value}'. Its dancers: {string.Join(", ", names)}."
+                    : NoOne(target.Name.Value, dance, set));
                 continue;
             }
             IReadOnlyList<int> joints;
@@ -365,8 +437,13 @@ public static class Binder
     }
 
     /// <summary>When the shot plays, in seconds from the start of the dance; null when it cannot be said.</summary>
-    private static (double Start, double End)? Time(ShotSyntax shot, Dance? dance, double? previousEnd, Action<string, DiagnosticSeverity, TextSpan, string> say)
+    private static (double Start, double End)? Time(ShotSyntax shot, Dance? dance, bool song, double? previousEnd, Action<string, DiagnosticSeverity, TextSpan, string> say)
     {
+        if (!song && shot.Time is BarsTime or BeatsTime)
+        {
+            say("BM1028", DiagnosticSeverity.Error, shot.Time.Span, "`bars` and `beats` count the song of a `dance`; this scene has none: write seconds (2s-4s, or a length: 2s).");
+            return null;
+        }
         switch (shot.Time)
         {
             case BarsTime bars:

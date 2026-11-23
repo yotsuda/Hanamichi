@@ -12,9 +12,9 @@ namespace Bamen.Core.Syntax;
 /// targets, `from` and a side, and (M1, DESIGN.md 4.2) a movement, `over` and a dancer, `at X Y Z` and
 /// `lens N`. `look` takes the words after it up to the next clause word.
 /// </summary>
-internal sealed class Parser
+internal sealed partial class Parser
 {
-    private static readonly Dictionary<string, ShotSize> Sizes = new() { ["wide"] = ShotSize.Wide, ["medium"] = ShotSize.Medium, ["close"] = ShotSize.Close };
+    private static readonly Dictionary<string, ShotSize> Sizes = new() { ["wide"] = ShotSize.Wide, ["medium"] = ShotSize.Medium, ["close"] = ShotSize.Close, ["insert"] = ShotSize.Insert };
     private static readonly Dictionary<string, ShotAngle> Angles = new() { ["eye"] = ShotAngle.Eye, ["low"] = ShotAngle.Low, ["high"] = ShotAngle.High };
     internal static readonly Dictionary<string, ShotSide> Sides = new()
     {
@@ -101,13 +101,17 @@ internal sealed class Parser
                     lines.Add(line);
                 ExpectLineEnd();
             }
+            else if (first.Kind == TokenKind.Word && ParseSceneStatement(first.Text))
+            {
+                // room, open, window, door, a shape, prop, put, backdrop, cast, say (M3): Parser.Scene.cs
+            }
             else
             {
-                Error("BM0001", first.Span, $"'{first.Text}' does not begin a statement. A line is `title \"…\"`, `dance \"file.shosa\"`, `line alice bob` or `shot N …`.");
+                Error("BM0001", first.Span, $"'{first.Text}' does not begin a statement. A line is `title \"…\"`, `dance \"file.shosa\"`, `cast …`, `room …`, a set piece (table, chair, sofa, shelf, bed, box), `prop …`, `put …`, `backdrop \"…\"`, `say …`, `line alice bob` or `shot N …`.");
                 SkipLine();
             }
         }
-        return new SyntaxTree(_text, titles, dances, shots, lines, _diagnostics);
+        return new SyntaxTree(_text, titles, dances, shots, lines, _diagnostics, SceneTree());
     }
 
     /// <summary>`line alice bob` or `line none`.</summary>
@@ -209,7 +213,7 @@ internal sealed class Parser
                 _at++;
                 var targets = ParseTargets();
                 if (targets.Count == 0)
-                    Error("BM0002", Here, "`look` is followed by what the shot looks at: a dancer (alice) or a part of one (alice.face).");
+                    Error("BM0002", Here, "`look` is followed by what the shot looks at: a dancer (alice), a part of one (alice.face), or a thing of the set (letter, table).");
                 if (Once(lookSpan is not null, token, "a `look`"))
                 {
                     lookSpan = TextSpan.FromBounds(token.Span.Start, targets.Count > 0 ? targets[^1].Span.End : token.Span.End);
@@ -282,7 +286,7 @@ internal sealed class Parser
             }
             else
             {
-                Error("BM0006", token.Span, $"'{token.Text}' is not part of a shot. A shot takes a size (wide, medium, close), an angle (eye, low, high), a time (bars 1-4, beats 1-8, 2s-4s, 2s), `look` and what it looks at, `from` and a side, a movement (dolly, truck, crane, pan, tilt, orbit, follow), `over` and a dancer, `at X Y Z`, `lens N` and `cross`.");
+                Error("BM0006", token.Span, $"'{token.Text}' is not part of a shot. A shot takes a size (wide, medium, close, insert), an angle (eye, low, high), a time (bars 1-4, beats 1-8, 2s-4s, 2s), `look` and what it looks at, `from` and a side, a movement (dolly, truck, crane, pan, tilt, orbit, follow), `over` and a dancer, `at X Y Z`, `lens N` and `cross`.");
                 _at++;
             }
         }

@@ -49,6 +49,12 @@ public sealed class Dance
     /// </summary>
     public string? ClipJson { get; init; }
 
+    /// <summary>Whether the score loops (`loop` in Shosa): a cast of it goes round again when the scene is longer (DESIGN.md 6.3).</summary>
+    public bool Loop { get; init; }
+
+    /// <summary>A scene without a song (M3: only `cast`): its beats are seconds, and nothing should speak of beats or bars.</summary>
+    public bool InSeconds { get; init; }
+
     public string Title { get; }
     public double Fps { get; }
     public double TotalBeats { get; }

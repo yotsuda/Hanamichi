@@ -25,6 +25,10 @@ interface Preview {
   dance?: string;
   clip: { music?: ClipMusic | null; figures?: { model?: string }[] } | null;
   shots: Shot[];
+  /** The set (M3): the room, the set pieces, the props (a prop's `file` is a .glb in full) and the backdrop. */
+  set?: { props?: { file?: string }[]; backdrop?: { file: string } } | null;
+  /** The lines spoken (M3): the preview writes them as subtitles. */
+  says?: { name: string; text: string; start: number; end: number }[];
   diagnostics: { start: number; length: number; severity: 'error' | 'warning' | 'info'; code: string; message: string }[];
 }
 
@@ -152,11 +156,18 @@ export function activate(context: vscode.ExtensionContext): void {
       shots: preview.shots,
       title: preview.title ?? '',
       models,
+      set: preview.set ?? null,
+      says: preview.says ?? [],
       offset: editor ? editor.document.offsetAt(editor.selection.active) : -1,
       reset,
     });
     for (const file of new Set(Object.values(models))) {
       void sendFile('model', file);
+    }
+    // The set's files (M3): the props' models and the backdrop, read here as the characters are.
+    const assets = [...(preview.set?.props ?? []).map(p => p.file), preview.set?.backdrop?.file].filter((f): f is string => !!f);
+    for (const file of new Set(assets)) {
+      void sendFile('asset', file);
     }
     if (clip?.music?.file && preview.dance) {
       stems.want(vscode.Uri.file(preview.dance), [clip.music]);
@@ -165,7 +176,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // A character file or a song's part is read here and its bytes handed to the page, which parses it.
   const sent = new Map<string, number>();   // type and file -> the time it was last written, as sent
-  const sendFile = async (type: 'model' | 'stem', file: string) => {
+  const sendFile = async (type: 'model' | 'stem' | 'asset', file: string) => {
     let written = -1;
     try {
       written = (await fs.promises.stat(file)).mtimeMs;

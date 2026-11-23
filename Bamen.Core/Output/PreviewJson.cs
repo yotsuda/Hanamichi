@@ -44,9 +44,16 @@ public static class PreviewJson
                 // What the stage says while it plays: "2  medium low  alice  dolly in".
                 w.WriteString("label", Words.Label(shot, c.Over));
                 w.WriteStartArray("look");
-                foreach (string figure in shot.Look.Select(t => t.Figure).Distinct())
+                foreach (string figure in shot.Look.Where(t => !t.IsThing).Select(t => t.Figure).Distinct())
                     w.WriteStringValue(figure);
                 w.WriteEndArray();
+                if (shot.Look.Any(t => t.IsThing))
+                {
+                    w.WriteStartArray("things");
+                    foreach (var t in shot.Look.Where(t => t.IsThing))
+                        w.WriteStringValue(t.Figure);
+                    w.WriteEndArray();
+                }
                 if (c.Over is { } over)
                     w.WriteString("over", over.Figure);
                 Vector(w, "position", c.Position);
@@ -94,6 +101,8 @@ public static class PreviewJson
             }
             w.WriteEndArray();
 
+            WriteScene(w, compilation);
+
             w.WriteStartArray("diagnostics");
             foreach (var d in compilation.Diagnostics)
             {
@@ -109,6 +118,132 @@ public static class PreviewJson
             w.WriteEndObject();
         }
         return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    /// <summary>
+    /// The set, the backdrop and the lines spoken (M3), for the preview to build and the MP4 to show: the room (its
+    /// walls as panels with the openings cut out), every box of the set pieces, each prop's model (its file, scale and
+    /// the offset of its box from the model's origin) and where its box is at every frame (x y z yaw), and the lines.
+    /// </summary>
+    private static void WriteScene(Utf8JsonWriter w, BamenCompilation compilation)
+    {
+        var bound = compilation.Bound;
+        var set = bound.Scene;
+        var dance = bound.Dance;
+        if (!set.IsEmpty)
+        {
+            w.WriteStartObject("set");
+            if (set.Room is { } room)
+            {
+                w.WriteStartObject("room");
+                w.WriteNumber("width", R(room.Width));
+                w.WriteNumber("depth", R(room.Depth));
+                w.WriteNumber("height", R(room.Height));
+                w.WriteStartArray("walls");
+                foreach (var wall in Enum.GetValues<WallSide>().Where(room.HasWall))
+                {
+                    w.WriteStartObject();
+                    w.WriteString("side", wall.ToString().ToLowerInvariant());
+                    w.WriteStartArray("panels");
+                    foreach (var (from, to, bottom, top) in room.Panels(wall))
+                        Quad(w, room.OnWall(wall, from, bottom), room.OnWall(wall, to, top));
+                    w.WriteEndArray();
+                    w.WriteStartArray("windows");
+                    foreach (var o in room.Openings.Where(o => o.Wall == wall && !o.Door))
+                        Quad(w, room.OnWall(wall, o.At - o.Width / 2, o.Sill), room.OnWall(wall, o.At + o.Width / 2, Math.Min(room.Height, o.Sill + o.Height)));
+                    w.WriteEndArray();
+                    w.WriteStartArray("doors");
+                    foreach (var o in room.Openings.Where(o => o.Wall == wall && o.Door))
+                        Quad(w, room.OnWall(wall, o.At - o.Width / 2, 0), room.OnWall(wall, o.At + o.Width / 2, Math.Min(room.Height, o.Height)));
+                    w.WriteEndArray();
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+            w.WriteStartArray("shapes");
+            foreach (var shape in set.Shapes)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", shape.Name);
+                w.WriteString("kind", shape.Kind);
+                w.WriteStartArray("boxes");
+                foreach (var box in shape.Boxes)
+                    Box(w, box);
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("props");
+            foreach (var prop in set.Props)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", prop.Name);
+                if (prop.FullPath is { } path && File.Exists(path))
+                    w.WriteString("file", path);
+                w.WriteNumber("scale", R(prop.Scale));
+                Vector(w, "size", new Vec3(prop.Width, prop.Height, prop.Depth));
+                Vector(w, "offset", prop.Offset);
+                // Where its box is at each frame of the clip: [x, y, z, yaw in degrees].
+                w.WriteStartArray("frames");
+                int count = dance is null ? 1 : Math.Max(1, dance.Figures.Count > 0 ? dance.Figures.Max(f => f.Frames.Count) : 1);
+                for (int f = 0; f < count; f++)
+                {
+                    var box = set.PropBox(prop, dance, f);
+                    w.WriteStartArray();
+                    w.WriteNumberValue(R(box.Centre.X));
+                    w.WriteNumberValue(R(box.Centre.Y));
+                    w.WriteNumberValue(R(box.Centre.Z));
+                    w.WriteNumberValue(R(box.Yaw));
+                    w.WriteEndArray();
+                }
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            if (set.Backdrop is { } backdrop && File.Exists(backdrop.FullPath))
+            {
+                w.WriteStartObject("backdrop");
+                w.WriteString("file", backdrop.FullPath);
+                w.WriteNumber("turn", R(backdrop.Turn));
+                w.WriteEndObject();
+            }
+            w.WriteEndObject();
+        }
+        if (bound.Dialogue.Count > 0)
+        {
+            w.WriteStartArray("says");
+            foreach (var say in bound.Dialogue)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", say.Name);
+                w.WriteString("text", say.Text);
+                w.WriteNumber("start", R(say.Start));
+                w.WriteNumber("end", R(say.End));
+                w.WriteNumber("src", say.Span.Start);
+                w.WriteNumber("len", say.Span.Length);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
+    }
+
+    /// <summary>An upright rectangle on a wall, from one corner to the opposite: [x0, y0, z0, x1, y1, z1].</summary>
+    private static void Quad(Utf8JsonWriter w, Vec3 a, Vec3 b)
+    {
+        w.WriteStartArray();
+        foreach (double v in new[] { a.X, a.Y, a.Z, b.X, b.Y, b.Z })
+            w.WriteNumberValue(R(v));
+        w.WriteEndArray();
+    }
+
+    /// <summary>A box: [cx, cy, cz, half x, half y, half z, yaw in degrees].</summary>
+    private static void Box(Utf8JsonWriter w, Scenes.Box box)
+    {
+        w.WriteStartArray();
+        foreach (double v in new[] { box.Centre.X, box.Centre.Y, box.Centre.Z, box.HalfX, box.HalfY, box.HalfZ, box.Yaw })
+            w.WriteNumberValue(R(v));
+        w.WriteEndArray();
     }
 
     private static double R(double value) => Math.Round(value, 4);

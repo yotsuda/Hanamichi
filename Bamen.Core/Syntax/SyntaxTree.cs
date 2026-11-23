@@ -3,7 +3,8 @@ namespace Bamen.Core.Syntax;
 /// <summary>A value as written, with where it was written.</summary>
 public readonly record struct Located<T>(T Value, TextSpan Span);
 
-public enum ShotSize { Wide, Medium, Close }
+/// <summary>Insert (M3, DESIGN.md 6.3): a thing (or a part of someone) filling the picture.</summary>
+public enum ShotSize { Wide, Medium, Close, Insert }
 
 public enum ShotAngle { Eye, Low, High }
 
@@ -74,11 +75,79 @@ public sealed record ShotSyntax(
 /// </summary>
 public sealed record LineSyntax(TextSpan Span, Located<string>? A, Located<string>? B);
 
+/// <summary>The walls of a room (DESIGN.md 6.3): north is the far side (−z), south the audience's (+z), east +x.</summary>
+public enum WallSide { North, South, East, West }
+
+/// <summary>`room 5x4 height 2.4`: the floor's width (x) and depth (z) about the origin, and the walls' height.</summary>
+public sealed record RoomSyntax(TextSpan Span, double Width, double Depth, double? Height);
+
+/// <summary>`open south`: no wall on that side (a stage set).</summary>
+public sealed record OpenSyntax(TextSpan Span, Located<WallSide> Wall);
+
+/// <summary>`window north at 0 width 1.6 [height 1.2] [sill 0.9]`, `door east at -1 [width 0.9] [height 2.0]`.</summary>
+public sealed record OpeningSyntax(TextSpan Span, bool Door, Located<WallSide> Wall, double At, double? Width, double? Height, double? Sill);
+
+/// <summary>
+/// `facing taro` (toward someone or something), `facing front|back|stageLeft|stageRight`, `facing left 30` (turned that
+/// far from the front toward stage left). <see cref="Degrees"/> is round from the front (+z) toward stage left (+x).
+/// </summary>
+public sealed record FacingSyntax(TextSpan Span, double? Degrees, Located<string>? Toward);
+
+/// <summary>
+/// Where a thing is (DESIGN.md 6.3): `at X Z [up Y]` on the floor (or Y above it), `on table` (on a shape's top), or
+/// `held hanako.rightHand` (moving with that joint).
+/// </summary>
+public sealed record PlaceSyntax(TextSpan Span, double? X, double? Z, double? Up, Located<string>? On, Located<string>? Holder, Located<string>? Joint);
+
+/// <summary>
+/// The clauses a set piece, a prop or a cast may take, as written (each statement says which it allows): a file in
+/// quotes, a place, `facing`, `size WxD`, `height H`, and for a cast `dancer D`, `starts 2s` and `loop`.
+/// </summary>
+public sealed record ThingClauses(
+    Located<string>? File,
+    PlaceSyntax? Place,
+    FacingSyntax? Facing,
+    (double Width, double Depth)? Size,
+    double? Height,
+    Located<string>? Dancer,
+    double? Starts,
+    bool Loop,
+    double? Turn);
+
+/// <summary>A built-in shape (table, chair, sofa, shelf, bed, box) or a prop (`prop letter "letter.glb"`).</summary>
+public sealed record ThingSyntax(TextSpan Span, Located<string> Kind, Located<string>? Name, ThingClauses Clauses);
+
+/// <summary>`put letter held taro.rightHand at 6.2s`: from that second, the prop is there.</summary>
+public sealed record PutSyntax(TextSpan Span, Located<string> Name, PlaceSyntax Place, Located<double> Time);
+
+/// <summary>`backdrop "dusk.png" [turn 90]`: a 360° picture (equirectangular) round the set, far away.</summary>
+public sealed record BackdropSyntax(TextSpan Span, Located<string> File, double Turn);
+
+/// <summary>`cast hanako "talk.shosa" [dancer hanako] [at X Z] [facing …] [starts 2s] [loop]`: one dancer of a Shosa file, placed in the scene.</summary>
+public sealed record CastSyntax(TextSpan Span, Located<string> Name, ThingClauses Clauses);
+
+/// <summary>`say hanako "…" 3s-5s` (or a length, or `shot 2`): a line of dialogue, as text (DESIGN.md 6.2, point 3).</summary>
+public sealed record SaySyntax(TextSpan Span, Located<string> Name, Located<string> Text, ShotTime? Time, Located<int>? Shot);
+
+/// <summary>Everything a file says of its set, cast and dialogue (M3), in source order.</summary>
+public sealed record SceneSyntax(
+    IReadOnlyList<RoomSyntax> Rooms,
+    IReadOnlyList<OpenSyntax> Opens,
+    IReadOnlyList<OpeningSyntax> Openings,
+    IReadOnlyList<ThingSyntax> Things,
+    IReadOnlyList<PutSyntax> Puts,
+    IReadOnlyList<BackdropSyntax> Backdrops,
+    IReadOnlyList<CastSyntax> Casts,
+    IReadOnlyList<SaySyntax> Says)
+{
+    public static readonly SceneSyntax Empty = new([], [], [], [], [], [], [], []);
+}
+
 /// <summary>A parsed .bamen file: what it says, as written, in source order.</summary>
 public sealed class SyntaxTree
 {
     internal SyntaxTree(string text, IReadOnlyList<Located<string>> titles, IReadOnlyList<Located<string>> dances, IReadOnlyList<ShotSyntax> shots,
-        IReadOnlyList<LineSyntax> lines, IReadOnlyList<Diagnostic> diagnostics)
+        IReadOnlyList<LineSyntax> lines, IReadOnlyList<Diagnostic> diagnostics, SceneSyntax? scene = null)
     {
         Text = text;
         Titles = titles;
@@ -86,7 +155,11 @@ public sealed class SyntaxTree
         Shots = shots;
         Lines = lines;
         Diagnostics = diagnostics;
+        Scene = scene ?? SceneSyntax.Empty;
     }
+
+    /// <summary>The set, the cast and the dialogue (M3).</summary>
+    public SceneSyntax Scene { get; }
 
     /// <summary>Every `line` statement, in source order (where each stands among the shots is its span).</summary>
     public IReadOnlyList<LineSyntax> Lines { get; }

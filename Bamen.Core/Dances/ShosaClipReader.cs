@@ -127,7 +127,7 @@ public static class ShosaClipReader
                     bones.Add(new DanceBone(a, z, bones.Count < sides.Length ? sides[bones.Count] : 'c'));
             }
         }
-        return new Dance(title, fps, totalBeats, tempos, meters, joints, figures, music, bones) { ClipJson = clip.GetRawText(), File = file };
+        return new Dance(title, fps, totalBeats, tempos, meters, joints, figures, music, bones) { ClipJson = clip.GetRawText(), File = file, Loop = clip.TryGetProperty("loop", out var loop) && loop.ValueKind == JsonValueKind.True };
     }
 
     private static (string? Program, string? Problem) Find()

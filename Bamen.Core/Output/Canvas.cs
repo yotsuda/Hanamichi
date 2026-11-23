@@ -26,11 +26,80 @@ public sealed class Canvas
     /// <summary>When set, nothing is drawn outside this rectangle (Bamen: a picture in a cell of the sheet).</summary>
     public (int X, int Y, int Width, int Height)? Clip { get; set; }
 
+    // ---- Depth (Bamen M3): the set is filled into a depth buffer (FillTriangle), and what is drawn after it with a
+    // Depth set (the dancers' bones and heads) shows only where nothing of the set is nearer.
+    private float[]? _depth;
+
+    /// <summary>While set, a pixel is drawn only where nothing filled into the depth buffer is nearer (by more than 3 cm).</summary>
+    public double? Depth { get; set; }
+
+    /// <summary>Starts a depth buffer (or empties it): nothing is in front of anything.</summary>
+    public void ResetDepth()
+    {
+        _depth ??= new float[Width * Height];
+        Array.Fill(_depth, float.MaxValue);
+    }
+
+    /// <summary>Drops the depth buffer: drawing is as before.</summary>
+    public void DropDepth()
+    {
+        _depth = null;
+        Depth = null;
+    }
+
+    /// <summary>
+    /// A filled triangle with depth: each corner is a point in the picture and its depth in front of the camera (more
+    /// than 0). A pixel is filled, and its depth kept, where it is nearer than what the buffer holds (1/depth is
+    /// interpolated across the picture, as perspective has it).
+    /// </summary>
+    public void FillTriangle((double X, double Y, double Depth) a, (double X, double Y, double Depth) b, (double X, double Y, double Depth) c, uint color)
+    {
+        double area = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+        if (Math.Abs(area) < 1e-9)
+            return;
+        int x0 = Math.Max(0, (int)Math.Floor(Math.Min(a.X, Math.Min(b.X, c.X)))), x1 = Math.Min(Width - 1, (int)Math.Ceiling(Math.Max(a.X, Math.Max(b.X, c.X))));
+        int y0 = Math.Max(0, (int)Math.Floor(Math.Min(a.Y, Math.Min(b.Y, c.Y)))), y1 = Math.Min(Height - 1, (int)Math.Ceiling(Math.Max(a.Y, Math.Max(b.Y, c.Y))));
+        if (Clip is { } clip)
+        {
+            x0 = Math.Max(x0, clip.X);
+            y0 = Math.Max(y0, clip.Y);
+            x1 = Math.Min(x1, clip.X + clip.Width - 1);
+            y1 = Math.Min(y1, clip.Y + clip.Height - 1);
+        }
+        for (int y = y0; y <= y1; y++)
+        {
+            double py = y + 0.5;
+            for (int x = x0; x <= x1; x++)
+            {
+                double px = x + 0.5;
+                double w0 = ((b.X - px) * (c.Y - py) - (b.Y - py) * (c.X - px)) / area;
+                double w1 = ((c.X - px) * (a.Y - py) - (c.Y - py) * (a.X - px)) / area;
+                double w2 = 1 - w0 - w1;
+                if (w0 < -1e-9 || w1 < -1e-9 || w2 < -1e-9)
+                    continue;
+                double depth = 1 / (w0 / a.Depth + w1 / b.Depth + w2 / c.Depth);
+                int i = y * Width + x;
+                if (_depth is not null)
+                {
+                    if (depth >= _depth[i])
+                        continue;
+                    _depth[i] = (float)depth;
+                }
+                int k = i * 3;
+                _rgb[k] = (byte)(color >> 16);
+                _rgb[k + 1] = (byte)(color >> 8);
+                _rgb[k + 2] = (byte)color;
+            }
+        }
+    }
+
     public void Pixel(int x, int y, uint color)
     {
         if (x < 0 || y < 0 || x >= Width || y >= Height)
             return;
         if (Clip is { } c && (x < c.X || y < c.Y || x >= c.X + c.Width || y >= c.Y + c.Height))
+            return;
+        if (Depth is { } d && _depth is not null && d > _depth[y * Width + x] + 0.03)
             return;
         int i = (y * Width + x) * 3;
         _rgb[i] = (byte)(color >> 16);

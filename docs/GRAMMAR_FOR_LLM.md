@@ -5,7 +5,7 @@ moves. The compiler places every camera from the dancers' joints. You write film
 coordinates (you may, with `at`).
 
 Read this file, write a `.bamen`, then run `bamen check` and `bamen sheet` and look at the PNG.
-Everything below is the whole language (M2).
+Everything below is the whole language (M3: a scene in a room, with things and a cast, is below the camera).
 
 ## A file
 
@@ -23,7 +23,8 @@ shot 6              bars 8     at 3 1.5 4  lens 50  look bob
 
 - One statement a line. `//` comments to the end of the line.
 - `title "…"` (one), `dance "file.shosa"` (one, a path relative to the .bamen file), then `shot N …` lines,
-  and `line …` lines among them (below).
+  and `line …` lines among them (below). Instead of `dance` (or as well), people can be cast one by one into a
+  room (`cast`, "A scene" below).
 - Number the shots 1, 2, 3 … in the order they play.
 
 ## A shot
@@ -32,10 +33,10 @@ shot 6              bars 8     at 3 1.5 4  lens 50  look bob
 
 | clause | words | default |
 |---|---|---|
-| size | `wide` (whole body and room), `medium` (waist up), `close` (chest up; of a part, the part fills the picture) | required, unless `at` |
+| size | `wide` (whole body and room), `medium` (waist up), `close` (chest up; of a part, the part fills the picture), `insert` (a thing, or a part of someone, filling 70% of the picture; not a whole person) | required, unless `at` |
 | angle | `eye` (level), `low` (looks up 20°), `high` (looks down 30°) | `eye` |
 | time | `bars 1-4`, `bars 5`, `beats 1-16`, `2s-4.5s`, `2s` (a length, from the end of the shot before) | required |
-| look | `look alice`, `look alice bob`, `look alice.face` | required |
+| look | `look alice`, `look alice bob`, `look alice.face`, `look letter` (a thing of the set, whole) | required |
 | side | `from front`, `back`, `left`, `right`, `front-left`, `front-right`, `back-left`, `back-right` — the **subject's** own sides | `front` |
 | movement | one of the movements below | none (a fixed camera) |
 | over a shoulder | `over bob`, `over bob.left` (right when not said) | none |
@@ -45,8 +46,9 @@ shot 6              bars 8     at 3 1.5 4  lens 50  look bob
 
 Parts a shot can look at: `face`, `head`, `chest`, `hips`, `hands`, `leftHand`, `rightHand`, `feet`.
 
-Bars and beats count from 1 and come from the song of the dance. Shots should follow one another without
-gaps or overlaps (warnings otherwise).
+Bars and beats count from 1 and come from the song of the dance; a scene with no `dance` has no song and
+counts in seconds only (`bars` there is BM1028). Shots should follow one another without gaps or overlaps
+(warnings otherwise).
 
 ## A fixed camera
 
@@ -105,6 +107,70 @@ in the picture: the compiler warns (BM3001), and the plan shows that shot red.
 
 `bamen check` prints, under each camera, the line and which side it saw (`alice on the left of bob`).
 
+## A scene: a room, things, a cast, lines (M3)
+
+```
+title "The letter"
+room 6x5 height 2.4                       // the floor's middle is 0 0; +z is the south wall (the audience's side)
+window north at 0 width 1.6               // the backdrop shows through it
+door east at -1
+table at 0 -1.9
+chair at -0.9 -1.9 facing table
+prop lamp "lamp.glb" on table
+backdrop "dusk.png"
+
+cast hanako "talk.shosa" dancer hanako  at -0.5 -0.3  facing taro
+cast taro   "talk.shosa" dancer taro    at 0.5 -0.3   facing hanako
+prop letter "letter.glb" held hanako.rightHand
+put letter held taro.rightHand at 6.5s
+
+shot 1 wide     0s-3s  look hanako taro
+shot 2 medium   2.5s   over taro  look hanako
+say hanako "I could never give it to you." 3.2s-5.4s
+shot 3 medium   2s     over hanako  look taro
+shot 4 insert   1.5s   look letter  from left  follow
+shot 5 wide     3s     look hanako taro
+```
+
+One file is one scene. Every statement here is optional; the order is free (a `put` or a `say` usually sits
+among the shots it belongs with). Directions as everywhere: y up, +z toward the audience (south), +x is
+stage left (east). `facing` counts from the front (+z).
+
+| statement | words | default |
+|---|---|---|
+| room | `room 6x5 height 2.4`: width (x) by depth (z), centred on 0 0 | no room: a bare floor |
+| a wall away | `open south` (several: `open south west`): no wall there, a stage set | four walls and a ceiling |
+| window | `window north at 0 width 1.6 height 1.2 sill 0.9`; `at` is along the wall from its middle (x on north and south, z on east and west) | width 1.2, height 1.2, sill 0.9 |
+| door | `door east at -1 width 0.9 height 2` | width 0.9, height 2 |
+| set piece | `table`, `chair`, `sofa`, `shelf`, `bed`, then a name if there are two (`chair c2`), `at X Z`, `facing …`, `size WxD`, `height H` | at 0 0, facing front, its own size |
+| box | `box crate at 2 1 size 0.5x0.5 height 0.5`: a named grey box | 0.5 m |
+| prop | `prop NAME ["x.glb"]` and where: `at X Z [up Y]`, `on table` (on its top), `held hanako.rightHand` (goes with the hand); `height H` scales the model; without a file `size WxD height H` makes a grey box; `facing front`/`left 30` turns it | required: where; a 0.2 m box |
+| put | `put letter held taro.rightHand at 6.5s` (or `at X Z`, `on table`): from that second the prop is there | — |
+| backdrop | `backdrop "dusk.png" turn 90`: a 360° picture (equirectangular) far round the set, seen through windows and open walls in the preview and the MP4 | none |
+| cast | `cast NAME "x.shosa" [dancer D] [at X Z] [facing …] [starts 2s] [loop]`: one dancer of a Shosa file, moved so they begin at `at` facing that way | the dancer's own place and facing; `dancer` is needed when the file has several |
+| say | `say hanako "…" 3s-5s`, `say hanako "…" 2s` (from the end of the line before), `say hanako "…" shot 2` (while shot 2 plays) | — |
+
+Sizes of the set pieces (width x depth, height; seat or top): table 1.2x0.7, 0.72; chair 0.45x0.45, 0.9
+(seat 0.45, the back behind the seat); sofa 1.8x0.85, 0.85 (seat 0.42); shelf 0.8x0.35, 1.8; bed 1.0x2.0, 0.5.
+`facing` of a set piece is the way its front (a chair's seat) faces: `facing table` turns it toward the table.
+
+- `facing` takes a name (someone of the cast, or a set piece), or `front`, `back`, `stageLeft`, `stageRight`,
+  or `left 30` / `right 30` (degrees from the front toward that side).
+- The cast's names are their names in the scene (`look hanako`); `dancer` names the one in the Shosa file.
+  A cast moves as Shosa solved it — Bamen does not change a movement. Before `starts` they stand in their
+  first pose; after their movement ends they stand in the last (BM1027 says so) unless `loop`.
+- No people can sit yet (Shosa cannot say it): a chair or a sofa is to look at.
+- A held prop has its middle at the hand joint; the hand does not grip it.
+- The camera is solved inside the walls: where it would stand outside (or within 0.15 m of a wall) or inside a
+  set piece, it comes nearer along its line and its lens gets shorter to keep the picture, down to 18 mm
+  (BM2005 says so). In a small room, a `wide` shot of two people needs about 2.5 m in front of them; or
+  `open south`. A camera placed by hand (`at`) stays where it is put.
+- `bamen check` prints the set, the props (where, and from when), the cast (where and which way they begin,
+  and when they move) and, under each shot, the lines said in it.
+- In the sheet the set is grey (no backdrop; a window is a pale pane) and each line said gets a row under the
+  shot's pictures (Japanese words are not drawn there: the row gives their count; `check` has the words).
+  The preview and the MP4 show the set, the props' models, the backdrop, and the lines as subtitles.
+
 ## Notes the solver gives (not errors)
 
 - BM2001: a low angle tilts less, or the camera would go under the floor.
@@ -112,6 +178,8 @@ in the picture: the compiler warns (BM3001), and the plan shows that shot red.
 - BM2003 (warning): a fixed camera leaves the subject small (under half the picture); use `follow` or `pan`.
 - BM2004: several dancers stand one behind another from the side asked for; the side is turned toward the
   front (up to 45°) to keep them apart. `from left` of three dancers in a row becomes a three-quarter view.
+- BM2005: the camera came in from outside the walls or out of a set piece, with a shorter lens (M3).
+- BM1027: someone of the cast stands still after their movement ends (`loop` to go round).
 
 ## Film grammar (warnings: the shot is still filmed)
 
@@ -127,6 +195,13 @@ in the picture: the compiler warns (BM3001), and the plan shows that shot red.
 - BM3007 (information): a shot written in seconds cuts between beats; the message gives the second of the
   nearest beat. `bars` and `beats` always cut on the beat.
 - BM3008: `cross` on a shot that crosses nothing.
+- BM3004 counts set pieces and props in the way too ("the shelf is in front of hanako").
+- BM3009: a camera placed by hand stands outside the walls or inside a set piece (or a solved one finds no
+  free place on its line).
+- BM3010 (information): a line is too fast to read (Japanese over 8 characters a second, English over 15).
+- BM1025: someone of the cast goes into a wall or through a set piece (the moment and the joint are given):
+  move them (`at`) or the piece.
+- BM1026: the same person says a line before the last has ended.
 
 ## Errors you may meet
 
@@ -135,7 +210,12 @@ BM1007: no such dancer. BM1008: no such part. BM1012: a time or an amount that c
 movement by composition with nowhere to go (`dolly in` from close: say how far). BM1018: `to` the wrong way.
 BM1019: a shoulder is left or right. BM1020: over bob's shoulder, look at someone else. BM1021: `at` or
 `over` with a movement it cannot have. BM1022 (warning): a clause that is not used. BM1023: a lens outside
-8–1200 mm. BM1024: a `line` between a dancer and themselves.
+8–1200 mm. BM1024: a `line` between a dancer and themselves. M3: BM1028 `bars` without a song; BM1029
+`insert` of a whole person; BM1030 no such dancer in the Shosa file (or `dancer` missing); BM1031 a name used
+twice; BM1032 another skeleton; BM1033 a place that cannot be (a cast `on` something, facing oneself); BM1034
+`open`, `window` or `door` without a room; BM1035 an opening past the wall's end; BM1036 (warning) a set piece
+through the walls; BM1037 a prop with no place; BM1038 `say … shot N` of a shot that is not there; BM1002 a
+model or backdrop file not found (a grey box stands in).
 
 ## Working
 

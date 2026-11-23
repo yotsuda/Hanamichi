@@ -47,7 +47,9 @@ public static class StoryboardSheet
     {
         int rowHeight = PictureHeight + Under + Gap;
         int width = Margin * 2 + InfoWidth + PlanWidth + Gap + 3 * PictureWidth + 2 * Gap;
-        int height = Margin * 2 + Header + Math.Max(1, rows.Count) * rowHeight;
+        // The lines spoken in each shot (M3) go under its row, one a line.
+        var spoken = rows.Select(r => Spoken(r.Compilation, r.Camera).ToList()).ToList();
+        int height = Margin * 2 + Header + Math.Max(1, rows.Count) * rowHeight + spoken.Sum(s => s.Count) * SayHeight;
         var canvas = new Canvas(width, height);
 
         canvas.Text(Margin, Margin, string.IsNullOrEmpty(title) ? "(no title)" : title, 3, Title);
@@ -58,11 +60,15 @@ public static class StoryboardSheet
         }
 
         var views = new Dictionary<BamenCompilation, PlanView.View>();
+        int top = Margin + Header;
         for (int row = 0; row < rows.Count; row++)
         {
             var (compilation, camera, tag) = rows[row];
             var dance = compilation.Bound.Dance!;
-            int y = Margin + Header + row * rowHeight;
+            int y = top;
+            top += rowHeight + spoken[row].Count * SayHeight;
+            for (int k = 0; k < spoken[row].Count; k++)
+                canvas.Text(Margin + InfoWidth, y + PictureHeight + Under + k * SayHeight, Fit(spoken[row][k], (width - Margin * 2 - InfoWidth) / TextScale), TextScale, Ink);
             DrawInfo(canvas, compilation, camera, Margin, y, tag);
             // The plan from above (DESIGN.md 5.3): the dancers, the line of action and the camera; red when it crosses.
             if (!views.TryGetValue(compilation, out var view))
@@ -76,9 +82,9 @@ public static class StoryboardSheet
             for (int i = 0; i < 3; i++)
             {
                 int x = Margin + InfoWidth + PlanWidth + Gap + i * (PictureWidth + Gap);
-                DrawPicture(canvas, dance, camera, frames[i], x, y);
+                DrawPicture(canvas, dance, compilation.Bound.Scene, camera, frames[i], x, y);
                 double seconds = frames[i] / dance.Fps;
-                string label = $"beat {N(dance.BeatAt(seconds) + 1)}  {N(seconds)} s";
+                string label = dance.InSeconds ? $"{N(seconds)} s" : $"beat {N(dance.BeatAt(seconds) + 1)}  {N(seconds)} s";
                 canvas.Text(x, y + PictureHeight + 6, label, TextScale, Faint);
             }
         }
@@ -86,6 +92,23 @@ public static class StoryboardSheet
     }
 
     private static string N(double value) => Math.Round(value, 2).ToString("0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>A spoken line's row under the pictures.</summary>
+    private const int SayHeight = LineHeight + 2;
+
+    /// <summary>
+    /// The lines spoken while a shot plays, as the sheet writes them: who, when, and the words — or, for words the
+    /// sheet's letters cannot draw (Japanese), how many characters (the words are in the file and in `bamen check`).
+    /// </summary>
+    private static IEnumerable<string> Spoken(BamenCompilation compilation, SolvedCamera camera)
+    {
+        var shot = camera.Shot;
+        foreach (var say in compilation.Bound.Dialogue.Where(s => s.Start < shot.End - 1e-6 && s.End > shot.Start + 1e-6))
+        {
+            bool drawable = say.Text.All(ch => ch is >= ' ' and <= '~');
+            yield return $"{say.Name} ({N(say.Start)}-{N(say.End)} s): " + (drawable ? $"\"{say.Text}\"" : $"[{say.Text.Length} characters, not drawn here]");
+        }
+    }
 
     private static string Fit(string text, int width)
     {
@@ -147,7 +170,7 @@ public static class StoryboardSheet
             yield return current;
     }
 
-    private static void DrawPicture(Canvas canvas, Dance dance, SolvedCamera solved, int frame, int left, int top)
+    private static void DrawPicture(Canvas canvas, Dance dance, Scenes.Scene set, SolvedCamera solved, int frame, int left, int top)
     {
         var camera = solved.PoseAt(frame);
         var looked = solved.Shot.Look.Select(t => t.Figure).ToHashSet();
@@ -159,12 +182,18 @@ public static class StoryboardSheet
             return (left + PictureWidth / 2.0 * (1 + x), top + PictureHeight / 2.0 * (1 - y), depth);
         }
 
-        // The floor: a one-metre grid about the dancers, each line cut where it passes behind the camera.
-        for (int k = -10; k <= 10; k++)
-        {
-            FloorSegment(canvas, camera, new Vec3(k, 0, -10), new Vec3(k, 0, 10), At);
-            FloorSegment(canvas, camera, new Vec3(-10, 0, k), new Vec3(10, 0, k), At);
-        }
+        // The floor: a one-metre grid about the dancers (inside the room, when there is one), each line cut where it
+        // passes behind the camera.
+        double xLow = -10, xHigh = 10, zLow = -10, zHigh = 10;
+        if (set.Room is { } room)
+            (xLow, xHigh, zLow, zHigh) = (-room.Width / 2, room.Width / 2, -room.Depth / 2, room.Depth / 2);
+        for (int k = (int)Math.Ceiling(xLow); k <= (int)Math.Floor(xHigh); k++)
+            FloorSegment(canvas, camera, new Vec3(k, 0, zLow), new Vec3(k, 0, zHigh), At);
+        for (int k = (int)Math.Ceiling(zLow); k <= (int)Math.Floor(zHigh); k++)
+            FloorSegment(canvas, camera, new Vec3(xLow, 0, k), new Vec3(xHigh, 0, k), At);
+
+        // The set (M3): grey faces in the depth buffer; the dancers drawn after show only where nothing is nearer.
+        SetDrawing.Draw(canvas, camera, set, dance, frame, At);
 
         // Far things first, so that the near ones are drawn over them: every bone and head of every dancer.
         var items = new List<(double Depth, Action Draw)>();
@@ -211,8 +240,12 @@ public static class StoryboardSheet
                 }
             }
         }
-        foreach (var (_, draw) in items.OrderByDescending(i => i.Depth))
+        foreach (var (depth, draw) in items.OrderByDescending(i => i.Depth))
+        {
+            canvas.Depth = depth;
             draw();
+        }
+        canvas.DropDepth();
 
         canvas.Clip = null;
         canvas.Rect(left, top, PictureWidth, 1, Border);

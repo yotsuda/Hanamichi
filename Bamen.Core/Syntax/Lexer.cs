@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Bamen.Core.Syntax;
 
-public enum TokenKind { Word, Number, Seconds, Metres, String, Dash, Dot, Newline, Bad, End }
+public enum TokenKind { Word, Number, Seconds, Metres, String, Dash, Dot, Times, Newline, Bad, End }
 
 /// <summary>
 /// A token. <see cref="Value"/> is the number for Number and Seconds, <see cref="Text"/> the word
@@ -80,6 +80,12 @@ public static class Lexer
                 else
                 {
                     tokens.Add(new Token(TokenKind.Number, TextSpan.FromBounds(start, i), text[start..i], value));
+                    // `5x4`, `1.2x0.7` (M3: a room's or a shape's size): the x between two numbers is its own token.
+                    if (i + 1 < text.Length && text[i] is 'x' or '×' && char.IsAsciiDigit(text[i + 1]))
+                    {
+                        tokens.Add(new Token(TokenKind.Times, new TextSpan(i, 1), "x"));
+                        i++;
+                    }
                 }
             }
             else if (char.IsLetter(c) || c == '_')

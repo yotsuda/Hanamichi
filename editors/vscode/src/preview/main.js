@@ -55,6 +55,7 @@ import { barAt, beatAt, clicksOf, markText, marksAt, secondsAt, tempoAt } from '
 import { renderSong } from './songaudio.js';
 import { encodeVideo } from './video.js';
 import { drawPlan, planBounds } from './plan.js';
+import { createSet, drawSubtitle, sayAt } from './set.js';
 
 const vscode = acquireVsCodeApi();
 
@@ -95,6 +96,10 @@ style.textContent = `
   #shotName:empty { display: none; }
   #plan { position: absolute; pointer-events: none; }
   #plan[hidden] { display: none; }
+  #subtitle { position: absolute; pointer-events: none; text-align: center; color: #fff; font-family: sans-serif;
+    text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 6px #000; }
+  #subtitle[hidden] { display: none; }
+  #subtitle .who { display: block; color: #ffd98a; font-size: 0.6em; }
   body { --mark: #1e8e5a; }
   body.vscode-dark, body.vscode-high-contrast { --mark: #4fd08f; }
   #beat { font-variant-numeric: tabular-nums; min-width: 13ch; color: var(--vscode-descriptionForeground, #777); }
@@ -136,7 +141,7 @@ document.body.innerHTML = `
     <button id="exportAudio" hidden>Audio</button>
     <button id="exportModel" hidden>Model</button>
   </header>
-  <div id="stage"><div id="empty">Nothing to film yet: the file needs a dance line and a shot.</div><div id="marks"></div><div id="shotName"></div><canvas id="plan" hidden></canvas>
+  <div id="stage"><div id="empty">Nothing to film yet: the file needs a dance line and a shot.</div><div id="marks"></div><div id="shotName"></div><canvas id="plan" hidden></canvas><div id="subtitle" hidden></div>
     <div id="mixer" hidden><div id="mixerRows"></div><div id="mixerNotes"></div></div>
     <div id="camera" hidden><div id="cameraRows">
       <div id="cameraButtons">
@@ -174,9 +179,12 @@ const audioButton = document.getElementById('exportAudio'), mixerButton = docume
 const mixerPanel = document.getElementById('mixer'), mixerRows = document.getElementById('mixerRows'), mixerNotes = document.getElementById('mixerNotes');
 const shotsLabel = document.getElementById('shotsLabel'), shotsBox = document.getElementById('shotsBox'), shotName = document.getElementById('shotName');
 const planLabel = document.getElementById('planLabel'), planBox = document.getElementById('planBox'), planCanvas = document.getElementById('plan');
+const subtitle = document.getElementById('subtitle');
 
 // ---- The shots (Bamen): when each plays, its line, and its camera. Seconds of the dance.
 let shots = [];
+let says = [];   // the lines spoken (M3): subtitles, in the picture and in the MP4
+let planSet = null;   // the set (M3), for the corner plan
 let title = '';
 let planArea = null;   // the floor the plan shows (plan.js), for the shots and clip shown
 const shotsOn = () => shotsBox.checked && shots.length > 0;
@@ -190,9 +198,9 @@ const planSquare = (width, height) => {
 function paintPlan(ctx, width, height, seconds) {
   const shot = shotAt(seconds);
   if (!shot || !clip) return;
-  if (!planArea) planArea = planBounds(clip, shots);
+  if (!planArea) planArea = planBounds(clip, shots, planSet);
   const { x, y, size } = planSquare(width, height);
-  drawPlan(ctx, x, y, size, clip, shots, shot, seconds, planArea, 16 / 9);
+  drawPlan(ctx, x, y, size, clip, shots, shot, seconds, planArea, 16 / 9, planSet);
 }
 /** The corner canvas: over the bottom left of the picture, redrawn at every moment shown. */
 function showPlan(seconds) {
@@ -210,6 +218,24 @@ function showPlan(seconds) {
   ctx.setTransform(ratio, 0, 0, ratio, -x * ratio, -y * ratio);
   paintPlan(ctx, view.clientWidth, view.clientHeight, seconds);
 }
+/** The subtitle over the bottom of the picture: the line spoken at a second (M3), with who speaks. */
+function showSubtitle(seconds) {
+  const say = clip ? sayAt(says, seconds) : null;
+  subtitle.hidden = !say;
+  if (!say) return;
+  const view = renderer.domElement;
+  const size = Math.max(12, Math.round(view.clientHeight * 0.045));
+  subtitle.style.left = view.offsetLeft + 'px';
+  subtitle.style.width = view.clientWidth + 'px';
+  subtitle.style.top = (view.offsetTop + view.clientHeight * 0.92 - size * 1.7) + 'px';
+  subtitle.style.fontSize = size + 'px';
+  const key = say.name + '\n' + say.text;
+  if (subtitle.dataset.key !== key) {
+    subtitle.dataset.key = key;
+    subtitle.replaceChildren(Object.assign(document.createElement('span'), { className: 'who', textContent: say.name }), document.createTextNode(say.text));
+  }
+}
+
 /** The shot at a second: the one playing, else (in a gap) the last begun, else the first. */
 function shotAt(seconds) {
   let found = null;
@@ -287,6 +313,9 @@ const characters = createCharacters(scene, () => {
 });
 
 const juggle = createJuggle(scene);
+
+// The set (Bamen M3): the room, the set pieces, the props and the backdrop (set.js).
+const sceneSet = createSet(scene, () => show());
 
 function look() {
   const wanted = characters.any();
@@ -386,6 +415,7 @@ function pose(frame) {
     });
   }
   if (clip) characters.pose(clip, clip.figures, frame);
+  sceneSet.pose(frame);
   // The balls juggled (DESIGN.md 118): in the character's hands where it has one, else in the figure's.
   if (clip) juggle.pose(clip, figures, frame, i => modelBox.checked ? characters.palms(i) : null, true, i => modelBox.checked ? characters.forearms(i) : null, i => modelBox.checked ? characters.track(i) : null);
   else juggle.clear();
@@ -417,6 +447,7 @@ function show() {
   const shot = shotAt(seconds);
   if (shotsOn()) cutCamera(seconds); else shotName.textContent = '';
   showPlan(seconds);
+  showSubtitle(seconds);
   const spans = shot ? [[shot.src, shot.len]] : [];
   const signature = spans.join('|');
   if (signature !== lastActive) {
@@ -864,8 +895,10 @@ async function record(id) {
   const answer = { type: 'recorded', id };
   // With the plan on (Bamen M2), each frame is the picture with the plan over its bottom left corner.
   const planned = planOn();
-  const film = planned ? Object.assign(document.createElement('canvas'), { width, height }) : renderer.domElement;
-  const filmContext = planned ? film.getContext('2d') : null;
+  // With lines spoken (Bamen M3), each frame has its subtitle too: drawn over the picture as the plan is.
+  const subtitled = says.length > 0;
+  const film = planned || subtitled ? Object.assign(document.createElement('canvas'), { width, height }) : renderer.domElement;
+  const filmContext = planned || subtitled ? film.getContext('2d') : null;
   try {
     videoButton.textContent = 'Stop';
     const { sound, silent } = await songSound(filmed, count / VIDEO_FPS);
@@ -877,9 +910,10 @@ async function record(id) {
         pose(at * filmed.fps);
         if (cut) cutCamera(moment);
         renderer.render(scene, camera);
-        if (planned) {
+        if (filmContext) {
           filmContext.drawImage(renderer.domElement, 0, 0, width, height);
-          paintPlan(filmContext, width, height, moment);
+          if (planned) paintPlan(filmContext, width, height, moment);
+          if (subtitled) drawSubtitle(filmContext, width, height, sayAt(says, moment));
         }
       },
       progress: done => { videoButton.textContent = 'Stop ' + Math.round(done * 100) + '%'; },
@@ -951,6 +985,9 @@ window.addEventListener('message', event => {
     clips = message.clips ?? [];
     models = message.models ?? {};
     shots = message.shots ?? [];
+    says = message.says ?? [];
+    sceneSet.build(message.set ?? null);
+    planSet = message.set ?? null;
     planArea = null;
     title = message.title ?? '';
     // An edit keeps the clip being looked at (by name: the objects are all new), and the
@@ -964,6 +1001,8 @@ window.addEventListener('message', event => {
     show();
   } else if (message.type === 'model') {
     characters.setFile(message.file, message.data, message.error);
+  } else if (message.type === 'asset') {
+    sceneSet.setFile(message.file, message.data, message.error);
   } else if (message.type === 'stems') {
     stemSongs.set(message.key, message);
     applyStems();
@@ -1028,6 +1067,7 @@ function resize() {
   camera.aspect = width / Math.max(1, height);
   camera.updateProjectionMatrix();
   if (clip) showPlan(secondsAt(clip, beat));   // the corner plan follows the picture
+  if (clip) showSubtitle(secondsAt(clip, beat));
 }
 new ResizeObserver(resize).observe(stage);
 

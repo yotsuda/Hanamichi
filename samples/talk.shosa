@@ -1,0 +1,26 @@
+// The letter — two people face to face; hanako hands taro a letter (Bamen's M3 sample: samples/talk.bamen
+// casts them one by one into a room and films them). One beat is a second (tempo 60), so the seconds of
+// talk.bamen are these beats: the right hands meet at 6 s, taro brings his to his chest by 9 s.
+title "The letter"
+tempo 60
+
+role h
+role t
+dancer hanako humanoid on h at -0.5 0 facing stageLeft
+dancer taro   humanoid on t at 0.5 0 facing stageRight
+
+section Talk {
+  h {
+    head     { t.head:3 fwd.down(20):1/2 t.head:17/2 }     // looks at taro; nods at 3.5 s, as she speaks
+    leftArm  { down:3 chest:1 then:3/2 down:13/2 }         // a hand to her chest while she speaks
+    rightArm { down:6 t.hand:2 then:1 down:3 }             // holds the letter out: the hands meet at 6 s
+    torso    { up:5 up.fwd(10):1 then:2 up:4 }             // a little bow as she gives it
+  }
+  t {
+    head     { h.head:8 fwd.down(25):1/2 h.head:7/2 }      // looks at hanako; nods at 8.5 s
+    rightArm { down:6 h.hand:2 then:1 chest:3 }            // takes it, and holds it to his chest from 9 s
+  }
+}
+
+form { Talk }
+score { dancer hanako  dancer taro }

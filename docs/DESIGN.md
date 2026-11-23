@@ -377,3 +377,23 @@ shot 5 wide           3s       look hanako taro
 - **配置図**：壁 (太線)、窓と戸 (切れ目)、家具と物の箱 (灰色の面)、持たれた物は手の位置の点。
 - **`docs/GRAMMAR_FOR_LLM.md`** に部屋・形・物・`cast`・`put`・`insert`・背景 (・`say`) と新しい診断を足し、試験が語の漏れを見張る。
 - **見本**：`samples/talk.bamen` (6.1) と `samples/talk.shosa` (2 人が向き合い、hanako が指さし・うなずき、手紙を差し出し、taro の手と会う)、`lamp.glb`・`letter.glb`・`dusk.png` (自前)。見せられるものの動画は `tools\test-extension-host.ps1 -File talk.bamen` の MP4。
+
+### 6.4 実装と見たこと (2026-11-23、ROADMAP 次の一手 15。使う側の細部は 4.6 の方針で自分で決めた)
+
+- **作り**：`cast` の人は `Scenes/Casting.cs` が 1 つの合成した `Dance` にまとめる (`dance` の人と並ぶ)。カメラ・検査・シート・配置図は今までどおりその `Dance` を撮る。セットは `Scenes/` (`SceneSet.cs` の `Box`・`Room`・`Shape`・`Prop`・`Scene`、`SetPieces.cs` の組み込みの形、`GltfBounds.cs`、`SceneBinder.cs`)。`look` の対象は `BoundTarget.IsThing` で物と形も取る。
+- **6.3 から変えた・足した細部**：
+  - 物の高さは `at X Z up Y` (6.3 の `at X Z height Y` は、模型の縮尺の `height` と重なるので `up` にした)。glb なしの `prop letter size 0.22x0.01 height 0.11` で灰色の箱 (素材を探さずに書ける)。
+  - `facing` の角度は `facing left 30` / `right 30` (字句に括弧がないので、Shosa の `left(30)` は書けない)。
+  - `cast` の `score` と `"model.vrm"` は入れなかった (譜は最初の 1 つを撮る。人の姿は Shosa の dancer 行の VRM がそのまま出る。回した人の腰の `turns` も回す)。
+  - 歌のない場面 (`cast` だけ) は 60 bpm の踊りとして作り (1 拍 = 1 秒)、`Dance.InSeconds` で拍と小節を言わない。`bars`・`beats` は BM1028。
+  - 四方を閉じた部屋は天井を持つ (プレビューの天井、カメラは天井の 0.15 m 下まで)。`open` が 1 つでもあれば天井なし。
+  - 遮蔽 (BM3004) の物：手に持たれた物を見るときは、そのコマで持っている人を除く。人がめり込む (BM1025) は関節の点ではなく骨 (線分) が箱を通るかで見る (腿がテーブルの天板を貫くのは点では見えない)。
+  - 診断の番号：BM1027 (cast が最後の姿で立つ、情報)、BM1028〜1038 (GRAMMAR の表)、BM2005、BM3009、BM3010、BM1025、BM1026。
+- **会話のために解き方を直した 2 点**：
+  - 向き合う 2 人 (1 人ずつは向きが定まり、平均が打ち消し合う) は「どの向きも向く」(BM2002) ではなく、2 人を結ぶ線に直角で客席の側を正面とする。
+  - 肩越しのカメラは肩の横 0.8 m まで (`OverMostBeside`)。1 m で向き合う 2 人では 4.2 の構図 (相手 +0.3、手前の頭の内の縁 −0.55) にどこからも届かず、探しが 1.5 m 横まで出て肩越しでなくなった。届かないときは手前の頭が絵の中ほどまで入る (肩越しらしい)。今までの試験は変わらず通る (M1・M2 の見本の肩越しが 0.8 m より外へ出ていたかは確かめていない)。
+- **見本** `samples/talk.bamen` と `samples/talk.shosa` (tempo 60、2 人が 1 m で向き合い、6 s で右手が会う)、`samples/letter.glb`・`lamp.glb`・`dusk.png` は `tools/make-sample-assets.ps1` が作る (自前、毎回同じ)。部屋は 6x5：5x4 では wide の 2 人が 18 mm でも入らなかった (BM2005 と BM3003 が出た)。insert は最初 taro の正面から撮り hanako の背中越しになった (BM3004 が正しく出た) ので、見本は `from left follow` に直した (診断を読んで直す、使う側の流れのまま)。
+- **見せられるもの**：本物の VS Code (`tools\test-extension-host.ps1 -File talk.bamen`) の MP4 `out\hosttest\talk.mp4` (1920×1080、12 s)。部屋・家具・ランプ・窓の外の夕暮れ、肩越しの切り返しに字幕「ずっと渡せなかった。」、手紙の insert、wide で taro の胸元の手紙と「ありがとう。」。左下の配置図に壁・窓・戸・家具。
+- 試験は 94 件 (M3 で 17 件：`Bamen.Tests/SceneTests.cs`)。文法書に部屋・形・物・`cast`・`put`・`insert`・背景・`say` と新しい診断を足した (試験が語の漏れを見張る)。
+- **まだのこと**：座る (Shosa の依頼 1 待ち)、曲がった歩き (依頼 2)、シートに日本語の台詞の文字 (今は字数だけ)、プレビューで物が手を握らない (マイクと同じ割り切り)。
+

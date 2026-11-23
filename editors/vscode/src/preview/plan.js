@@ -13,9 +13,13 @@ export function statusColor(status) {
 }
 
 /** The floor the plan shows: every dancer's path and every camera, with room about them (metres; x, z). */
-export function planBounds(clip, shots) {
+export function planBounds(clip, shots, set) {
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
   const add = (x, z) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); };
+  if (set && set.room) {
+    add(-set.room.width / 2, -set.room.depth / 2);
+    add(set.room.width / 2, set.room.depth / 2);
+  }
   const hips = Math.max(0, clip.joints.indexOf('pelvis'));
   for (const figure of clip.figures) {
     for (let f = 0; f < figure.frames.length; f += 5) add(figure.frames[f][hips * 3], figure.frames[f][hips * 3 + 2]);
@@ -49,10 +53,53 @@ function poseAt(clip, shot, seconds) {
 }
 
 /**
- * Draws the plan of `shot` at `seconds` into the square (x, y, size) of a 2D context. `aspect` is the picture's
- * (16:9): the fan's width is the horizontal field of view.
+ * The set from above (M3): the walls thick (a window a thin blue line across its gap, a door a brown one), the set
+ * pieces as grey boxes, the props where they are at the frame (a dot).
  */
-export function drawPlan(ctx, x, y, size, clip, shots, shot, seconds, bounds, aspect) {
+function drawSet(ctx, set, map, unit, frame) {
+  const room = set.room;
+  if (room) {
+    for (const wall of room.walls) {
+      const line = (q, color, width) => {
+        const a = map(q[0], q[2]), b = map(q[3], q[5]);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width * unit;
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      };
+      for (const q of wall.panels) if (q[1] < 0.01 && q[4] > room.height - 0.01) line(q, '#5a616c', 3.5);
+      for (const q of wall.windows) line(q, '#7fb2e0', 1.5);
+      for (const q of wall.doors) line(q, '#b08a5a', 1.5);
+    }
+  }
+  const footprint = (b, fill) => {
+    const yaw = b[6] * Math.PI / 180, c = Math.cos(yaw), s = Math.sin(yaw);
+    // The box's across is (cos, -sin), its front (sin, cos), on the floor (x, z).
+    const corner = (u, v) => map(b[0] + u * b[3] * c + v * b[5] * s, b[2] - u * b[3] * s + v * b[5] * c);
+    const points = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = '#9aa1ab';
+    ctx.lineWidth = 1 * unit;
+    ctx.beginPath();
+    points.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  };
+  for (const shape of set.shapes || []) for (const b of shape.boxes) footprint(b, '#d5d9df');
+  for (const prop of set.props || []) {
+    const f = prop.frames && prop.frames[Math.max(0, Math.min(prop.frames.length - 1, Math.round(frame)))];
+    if (!f) continue;
+    const [px, pz] = map(f[0], f[2]);
+    ctx.fillStyle = '#aeb7c2';
+    ctx.strokeStyle = '#7d8590';
+    ctx.lineWidth = 1 * unit;
+    ctx.beginPath(); ctx.arc(px, pz, 2.5 * unit, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+  }
+}
+
+/**
+ * Draws the plan of `shot` at `seconds` into the square (x, y, size) of a 2D context. `aspect` is the picture's
+ * (16:9): the fan's width is the horizontal field of view. `set`: the set of the scene (M3), or nothing.
+ */
+export function drawPlan(ctx, x, y, size, clip, shots, shot, seconds, bounds, aspect, set) {
   const line = shot.line || null;
   const status = line ? line.status : 'none';
   const loud = status === 'crossed' || status === 'crossedonpurpose';
@@ -83,6 +130,7 @@ export function drawPlan(ctx, x, y, size, clip, shots, shot, seconds, bounds, as
   }
 
   const frame = seconds * clip.fps;
+  if (set) drawSet(ctx, set, map, unit, frame);
   const looked = new Set([...(shot.look || []), ...(shot.over ? [shot.over] : [])]);
   const where = {};
   for (const figure of clip.figures) where[figure.name] = hipsAt(clip, figure, frame);

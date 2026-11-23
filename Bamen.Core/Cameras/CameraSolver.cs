@@ -1,5 +1,6 @@
 using System.Globalization;
 using Bamen.Core.Dances;
+using Bamen.Core.Scenes;
 using Bamen.Core.Semantics;
 using Bamen.Core.Syntax;
 
@@ -109,7 +110,7 @@ public static class CameraSolver
     public static double Pitch(ShotAngle angle) => angle switch { ShotAngle.Low => 20, ShotAngle.High => -30, _ => 0 };
 
     /// <summary>How much of the half picture, from its middle to an edge, what is framed may take.</summary>
-    private static double Fill(ShotSize size) => size == ShotSize.Wide ? 0.8 : 0.92;
+    private static double Fill(ShotSize size) => size switch { ShotSize.Wide => 0.8, ShotSize.Insert => 0.7, _ => 0.92 };
 
     /// <summary>Lowest a camera stands, in metres above the floor; a low angle tilts less rather than go under it.</summary>
     public const double LowestCamera = 0.2;
@@ -148,12 +149,13 @@ public static class CameraSolver
         if (bound.Dance is not { } dance)
             return cameras;
         var line = new LineOfAction(dance, bound.LineStatements);
+        var set = bound.Scene;
         foreach (var shot in bound.Shots)
         {
             if (shot.Look.Count == 0)
                 continue;
             line.Enter(shot);
-            var camera = SolveShot(shot, dance, diagnostics, line);
+            var camera = KeepInside(SolveShot(shot, dance, diagnostics, line, set), set, diagnostics);
             cameras.Add(camera);
             lines.Add(line.Leave(camera, diagnostics));
         }
@@ -165,6 +167,7 @@ public static class CameraSolver
     {
         public required BoundShot Shot;
         public required Dance Dance;
+        public required Scene Set;
         public required JointNames Joints;
         public required int First, Last;
         public required ShotSize Size;
@@ -177,14 +180,15 @@ public static class CameraSolver
 
         public IEnumerable<(Vec3 P, double R)> All => PerFrame.SelectMany(f => f);
         public int Count => Last - First + 1;
-        public bool WholeFigure => Shot.Look.Any(t => t.Part is null);
+        public bool WholeFigure => Shot.Look.Any(t => t.Part is null && !t.IsThing);
     }
 
-    public static SolvedCamera SolveShot(BoundShot shot, Dance dance, List<Diagnostic> diagnostics, LineOfAction? line = null)
+    public static SolvedCamera SolveShot(BoundShot shot, Dance dance, List<Diagnostic> diagnostics, LineOfAction? line = null, Scene? set = null)
     {
+        set ??= Scene.Empty;
         var joints = new JointNames(dance);
         var (first, last) = dance.FramesOf(shot.Start, shot.End);
-        var figures = shot.Look.Select(t => t.Figure).Distinct().Select(name => dance.Figures.First(f => f.Name == name)).ToList();
+        var figures = shot.Look.Where(t => !t.IsThing).Select(t => t.Figure).Distinct().Select(name => dance.Figures.First(f => f.Name == name)).ToList();
 
         // Which way the subject faces over the shot: the mean of every frame's.
         var sum = Vec3.Zero;
@@ -201,6 +205,28 @@ public static class CameraSolver
             }
         }
         var front = counted > 0 && sum.Length / counted >= Steady ? sum.Normalized() : new Vec3(0, 0, 1);
+        if (counted > 0 && sum.Length / counted < Steady && figures.Count >= 2 && figures.All(f => Steadiness(f, first, last, joints) >= Steady))
+        {
+            // Each faces one way, but they face each other (M3: a conversation): their front is square to the line between
+            // the first two, on the audience's side. Not "every way in turn": that is one who turns about.
+            var a = MeanHips(figures[0], first, last, joints);
+            var b = MeanHips(figures[1], first, last, joints);
+            var square = (b - a).Flat.Cross(Vec3.Up).Normalized();
+            if (square.Length > 1e-9)
+            {
+                front = square.Z < -1e-9 || (Math.Abs(square.Z) <= 1e-9 && square.X < 0) ? -square : square;
+                counted = -1;   // said: no BM2002
+            }
+        }
+        if (figures.Count == 0 && shot.Look.FirstOrDefault(t => t.IsThing) is { } thing)
+        {
+            // Only things (M3): the front of the first — a held prop's is its holder's — in the middle of the shot.
+            int middle = (first + last) / 2;
+            front = set.FrontOf(thing.Figure, dance, middle, (name, frame) =>
+                dance.Figures.FirstOrDefault(f => f.Name == name) is { } holder ? Facing(holder, frame, joints) : null).Flat.Normalized();
+            if (front.Length < 1e-9)
+                front = new Vec3(0, 0, 1);
+        }
         if (counted > 0 && sum.Length / counted < Steady && shot.At is null && shot.Over is null)
             diagnostics.Add(new Diagnostic("BM2002", DiagnosticSeverity.Info, shot.Syntax.Number.Span,
                 $"In shot {shot.Number} {Subject(shot)} faces every way in turn: its front is taken as the audience's side."));
@@ -212,6 +238,7 @@ public static class CameraSolver
         {
             Shot = shot,
             Dance = dance,
+            Set = set,
             Joints = joints,
             First = first,
             Last = last,
@@ -219,7 +246,7 @@ public static class CameraSolver
             Lens = shot.Lens ?? (shot.Size is { } written ? FocalLength(written) : DefaultLens),
             Front = front,
             TowardCamera = front * Math.Cos(side) + left * Math.Sin(side),
-            PerFrame = FramedPerFrame(shot, dance, first, last, size, joints),
+            PerFrame = FramedPerFrame(shot, dance, first, last, size, joints, set),
         };
 
         // The side the line of action asks this shot to keep (DESIGN.md 5.2, point 3), or 0.
@@ -455,7 +482,7 @@ public static class CameraSolver
             // As far along its track as the fixed camera of that size stands from the subject: the camera
             // keeps its height and heading (a dolly rolls on the floor), so only the distance is the size's.
             var to = move.ToSize?.Value ?? Step(s.Size, move.Way == MoveWay.In ? 1 : -1);
-            var points = FramedPerFrame(s.Shot, s.Dance, s.First, s.Last, to, s.Joints).SelectMany(f => f).ToList();
+            var points = FramedPerFrame(s.Shot, s.Dance, s.First, s.Last, to, s.Joints, s.Set).SelectMany(f => f).ToList();
             var sized = FixedPose(s, to, start.Pitch, start.FocalLength, points, null, null).Pose;
             var centre = Centre(points);
             metres = (centre - start.Position).Dot(heading) - (centre - sized.Position).Dot(heading);
@@ -641,6 +668,13 @@ public static class CameraSolver
     private const double OverBehind = 1.2;
 
     /// <summary>
+    /// How far beside the shoulder the camera may stand, in metres (M3): two who stand close (a conversation, a metre
+    /// apart) cannot be placed as far apart in the picture as <see cref="OverSubjectPlace"/> and <see cref="OverNearEdge"/>
+    /// ask from anywhere near the shoulder, and the search went 1.5 m out, which is no longer over it.
+    /// </summary>
+    private const double OverMostBeside = 0.8;
+
+    /// <summary>
     /// Where alice and the inner edge of bob's head sit across the picture over a shoulder, in shares of the
     /// half picture (+ away from bob). The edge, not the middle: through a long lens the near head is wide.
     /// </summary>
@@ -705,7 +739,7 @@ public static class CameraSolver
             double headRadius = Math.Asin(Math.Min(1, HeadRadius / Math.Max(HeadRadius, (head - at).Flat.Length)));
             return Math.Abs(Math.IEEERemainder(a - b, 2 * Math.PI)) - headRadius;
         }
-        double low = 0.02, high = 1.5;
+        double low = 0.02, high = OverMostBeside;
         for (int i = 0; i < 40; i++)
         {
             double mid = (low + high) / 2;
@@ -872,6 +906,32 @@ public static class CameraSolver
                 $"In shot {s.Shot.Number} {string.Join(" ", s.Shot.Look)} takes {Math.Round(share * 100)}% of the picture on average: the fixed camera stands back to keep all of the movement in. To stay close, follow it (`follow`) or turn after it (`pan`)."));
     }
 
+    /// <summary>How steadily one figure faces one way over frames: the length of the mean of its facings (1 when it never turns).</summary>
+    private static double Steadiness(DanceFigure figure, int first, int last, JointNames j)
+    {
+        var sum = Vec3.Zero;
+        int counted = 0;
+        for (int f = first; f <= last; f++)
+        {
+            if (Facing(figure, f, j) is { } facing)
+            {
+                sum += facing;
+                counted++;
+            }
+        }
+        return counted == 0 ? 0 : sum.Length / counted;
+    }
+
+    /// <summary>Where a figure's hips are on average over frames (the waist, or its first joint, when it has none named).</summary>
+    private static Vec3 MeanHips(DanceFigure figure, int first, int last, JointNames j)
+    {
+        int hips = j.LeftHip >= 0 && j.RightHip >= 0 ? -1 : Math.Max(0, j.Waist);
+        var sum = Vec3.Zero;
+        for (int f = first; f <= last; f++)
+            sum += hips >= 0 ? figure.Joint(f, hips) : (figure.Joint(f, j.LeftHip) + figure.Joint(f, j.RightHip)) * 0.5;
+        return sum * (1.0 / Math.Max(1, last - first + 1));
+    }
+
     /// <summary>Which way a figure faces at a frame, on the floor: square to its hips and shoulders (to its nose when it has none).</summary>
     private static Vec3? Facing(DanceFigure figure, int frame, JointNames j)
     {
@@ -889,17 +949,105 @@ public static class CameraSolver
     /// <summary>Radius of the head about its joint, and of a limb about its line, in metres.</summary>
     internal const double HeadRadius = 0.12, Limb = 0.06;
 
-    internal static List<List<(Vec3 P, double R)>> FramedPerFrame(BoundShot shot, Dance dance, int first, int last, ShotSize size, JointNames joints)
+    internal static List<List<(Vec3 P, double R)>> FramedPerFrame(BoundShot shot, Dance dance, int first, int last, ShotSize size, JointNames joints, Scene? set = null)
     {
         var perFrame = new List<List<(Vec3 P, double R)>>(last - first + 1);
         for (int f = first; f <= last; f++)
         {
             var points = new List<(Vec3 P, double R)>();
             foreach (var target in shot.Look)
-                Framed(points, dance.Figures.First(x => x.Name == target.Figure), f, target, size, joints);
+            {
+                if (target.IsThing)
+                    FramedThing(points, (set ?? Scene.Empty).BoxesOf(target.Figure, dance, f), size);
+                else
+                    Framed(points, dance.Figures.First(x => x.Name == target.Figure), f, target, size, joints);
+            }
             perFrame.Add(points);
         }
         return perFrame;
+    }
+
+    /// <summary>
+    /// What a size frames of a thing (M3, DESIGN.md 6.3): the corners of its box, with room about them — none for an
+    /// insert (the box takes 70% of the picture: <see cref="Fill"/>), a little for close, the thing about its own size
+    /// for medium, and more for wide, so that a small prop seen wide shows where it is.
+    /// </summary>
+    internal static void FramedThing(List<(Vec3, double)> points, IReadOnlyList<Box> boxes, ShotSize size)
+    {
+        foreach (var box in boxes)
+        {
+            double half = Math.Sqrt(box.HalfX * box.HalfX + box.HalfY * box.HalfY + box.HalfZ * box.HalfZ);
+            double room = size switch { ShotSize.Insert => 0, ShotSize.Close => 0.3 * half, ShotSize.Medium => half + 0.25, _ => 2 * half + 0.8 };
+            foreach (var corner in box.Corners())
+                points.Add((corner, room));
+        }
+    }
+
+    /// <summary>
+    /// The camera inside the room (DESIGN.md 6.3): a pose that stands outside the walls (or within 0.15 m of one) or inside a
+    /// set piece comes in along its own line toward what it aims at, to the first place it may stand, and its lens gets
+    /// shorter by as much as keeps the picture (down to 18 mm; BM2005 says so). A moving camera is moved pose by pose (where
+    /// it came in, the lens changes: a zoom). A camera placed by hand (`at`) stays where it was put: BM3009 says it is
+    /// outside or inside something. So does a camera that finds no place on its line.
+    /// </summary>
+    private static SolvedCamera KeepInside(SolvedCamera camera, Scene set, List<Diagnostic> diagnostics)
+    {
+        if (set.Room is null && set.Shapes.Count == 0)
+            return camera;
+        var shot = camera.Shot;
+        string? Blocked(CameraPose pose) => set.Blocked(pose.Position);
+        if (shot.At is not null)
+        {
+            if (camera.Poses.Select(Blocked).FirstOrDefault(b => b is not null) is { } where)
+                diagnostics.Add(new Diagnostic("BM3009", DiagnosticSeverity.Warning, shot.Syntax.At!.Span,
+                    $"The camera of shot {shot.Number} stands {where}. Put it inside the room, clear of the set."));
+            return camera;
+        }
+        const double Shortest = 18, Step = 0.02;
+        bool moved = false, tight = false, stuck = false;
+        string? first = null;
+        double most = 0, lensFrom = camera.Start.FocalLength, lensTo = lensFrom;
+        var poses = new List<CameraPose>(camera.Poses.Count);
+        foreach (var pose in camera.Poses)
+        {
+            if (Blocked(pose) is not { } where)
+            {
+                poses.Add(pose);
+                continue;
+            }
+            first ??= where;
+            var toward = pose.Aim - pose.Position;
+            double distance = toward.Length, reach = distance - Nearest;
+            var along = toward * (1 / Math.Max(distance, 1e-9));
+            double t = Step;
+            while (t <= reach && set.Blocked(pose.Position + along * t) is not null)
+                t += Step;
+            if (t > reach)
+            {
+                stuck = true;
+                poses.Add(pose);
+                continue;
+            }
+            double lens = pose.FocalLength * (distance - t) / distance;
+            if (lens < Shortest)
+            {
+                lens = Shortest;
+                tight = true;
+            }
+            moved = true;
+            most = Math.Max(most, t);
+            lensTo = Math.Min(lensTo, lens);
+            poses.Add(pose with { Position = pose.Position + along * t, FocalLength = lens });
+        }
+        if (stuck)
+            diagnostics.Add(new Diagnostic("BM3009", DiagnosticSeverity.Warning, shot.Syntax.Number.Span,
+                $"The camera of shot {shot.Number} would stand {first}, and no place nearer on its line is free. Film from another side (`from`), or open a wall (open south)."));
+        if (moved)
+            diagnostics.Add(new Diagnostic("BM2005", DiagnosticSeverity.Info, shot.Syntax.Number.Span,
+                $"The camera of shot {shot.Number} would stand {first}: it comes {N(most)} m nearer along its line"
+                + (tight ? $", with the shortest lens ({Shortest} mm), so the picture is tighter than {(shot.Size is { } sz ? Output.Words.Of(sz) : "asked")}. Film from another side, or open a wall (open south)."
+                         : $", with a shorter lens ({N(lensFrom)} → {N(lensTo)} mm) to keep the picture.")));
+        return moved ? camera with { Poses = poses } : camera;
     }
 
     /// <summary>

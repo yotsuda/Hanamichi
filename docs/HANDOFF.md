@@ -3,7 +3,7 @@
 撮影 (カメラとカット) をテキストで書き、動く絵コンテにする言語。Lily# (音)、Shosa (人の動き) の上に重なる 3 つ目。
 リポジトリは `C:\MyProj\Bamen`。下のパスはリポジトリの根から。
 
-## 現在地 (2026-11-23、M2 まで、M3 の案)
+## 現在地 (2026-11-23、M3 を実装、閉じるのはユーザー)
 
 - この日にリポジトリを作った。中身は文書だけで、コードはまだない。
 - 製品の大きな絵、リポジトリを Shosa と分けた理由、名前 (Konte を退けて Bamen) は `docs/DESIGN.md` 1〜2 (ユーザーと決めた)。
@@ -23,12 +23,15 @@
 - M1 の見本 (`camera-moving.bamen`) の shot 4・6 に BM3001 が出るのは本当の越え (5.4)。見本はそのまま。
 - **M3 の案を書いた (2026-11-23、`docs/DESIGN.md` 6)**。部屋の中の立ったままの会話 (手紙を渡す) を撮る。**6.2 の 3 点はユーザーが第 1 案に決めた**：立ったまま先に作る (座るは Shosa の依頼 1 を待たない)、部屋＋少しの組み込みの形 (table、chair、sofa、shelf、bed、box)、`say` を文字だけ M3 に前倒し。細部は 6.3 に自分で決めた。
 - **Shosa への依頼の一覧 `docs/repro/REQUESTS.md`** (Shosa → Lily# と同じ使い方。Shosa の HANDOFF の頭から指した)。1 座る (と立ち上がる)、2 曲がった道の歩き (急がない)。**セッションの頭に状態を見る**：`fixed` なら確かめて `done` に。
-- 次は ROADMAP 15 (M3 の実装。DESIGN.md 6.3 の順に：cast → room と形 → 部屋の中に解くカメラ → prop・put・insert → say → 検査 → 配置図・シート → プレビューの部屋と背景 → 見本 `samples/talk.bamen` と MP4)。
+- **M3 を実装した (2026-11-23、DESIGN.md 6.4)**：`room`・`open`・`window`・`door`、組み込みの形 (table chair sofa shelf bed box)、`prop` (glb の箱を Core が読む。glb なしは灰色の箱)、`put`、`backdrop`、`cast` (1 人ずつを合成した `Dance` に。`Scenes/Casting.cs`)、`insert`、`say`。部屋の中に解くカメラ (BM2005・BM3009)、遮蔽に家具と物、BM1025 (骨が家具を通る)、BM3010・BM1026。check・シート (z バッファで灰色の部屋)・配置図・プレビュー (`editors/vscode/src/preview/set.js`：部屋・glb・背景の球・字幕、MP4 にも字幕) に出る。試験 94 件。
+- 見本 `samples/talk.bamen` + `talk.shosa`、素材は `tools\make-sample-assets.ps1` が作る (`letter.glb`・`lamp.glb`・`dusk.png`)。本物の VS Code で `tools\test-extension-host.ps1 -File talk.bamen` を通し、`out\hosttest\talk.mp4` とカットごとのコマを見た (窓の外の夕暮れ、字幕、手紙の insert)。
+- **次は ROADMAP 16**：ユーザーが MP4 (かプレビュー F5) を見て M3 を閉じるか決める。そのあと 17 (座るの見本、Shosa 依頼 1 待ち)、18 (M4 の案)。
+- 自動で確かめていないこと (M3)：プレビューで背景の向き (`turn` の正負、正距円筒の真ん中が −z に来るか。見本では窓に夕日の側が映ったが、向きは数で確かめていない)、VRM の人を `facing` で回したときの腰の `turns`。
 
 ## よく使うコマンド
 
 ```
-tools\build.ps1                     # ビルド、テスト、見本 3 本の check・cameras・sheet・plan (本物の shosa で、out\sample へ)。-NoTest、-Configuration Release
+tools\build.ps1                     # ビルド、テスト、見本 4 本の check・cameras・sheet・plan (本物の shosa で、out\sample へ)。-NoTest、-Configuration Release
 tools\build.ps1 -Publish            # さらに bamen.exe を自己完結で out\cli へ
 dotnet test Bamen.slnx
 dotnet build Bamen.Cli
@@ -37,6 +40,7 @@ Bamen.Cli\bin\Debug\net10.0\bamen.exe cameras samples\dance.bamen [-o x.json]   
 Bamen.Cli\bin\Debug\net10.0\bamen.exe sheet samples\dance.bamen [-o x.png]      # 各カットの最初・真ん中・最後のコマのシート
 Bamen.Cli\bin\Debug\net10.0\bamen.exe plan samples\line.bamen [-o x.png]       # 上からの配置図 (全カットと各カット)
 Bamen.Cli\bin\Debug\net10.0\bamen.exe preview samples\dance.bamen [--stdin] [-o x.json]   # 拡張が読む JSON
+tools\make-sample-assets.ps1        # 見本の素材 (letter.glb, lamp.glb, dusk.png) を samples\ に作り直す
 cd editors\vscode; npm install; npm run build; npx tsc --noEmit   # 拡張 (F5 は .vscode\launch.json)
 tools\test-extension-host.ps1 [-Lily] [-File camera-moving.bamen]   # 本物の VS Code で拡張を試す。MP4 と各カットのコマを out\hosttest へ (動く shot は始め・終わり近くも)。-Lily で曲つき、-File で samples\ の別の見本
 ```

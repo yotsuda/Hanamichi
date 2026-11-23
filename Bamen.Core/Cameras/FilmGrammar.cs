@@ -1,5 +1,6 @@
 using System.Globalization;
 using Bamen.Core.Dances;
+using Bamen.Core.Scenes;
 using Bamen.Core.Semantics;
 using Bamen.Core.Syntax;
 
@@ -36,11 +37,12 @@ public static class FilmGrammar
             return;
         var joints = new CameraSolver.JointNames(dance);
         var body = Body.Of(dance);
+        var set = bound.Scene;
         for (int i = 0; i < cameras.Count; i++)
         {
             var camera = cameras[i];
-            FrameOut(dance, joints, camera, diagnostics);
-            InTheWay(dance, joints, body, camera, diagnostics);
+            FrameOut(dance, joints, camera, set, diagnostics);
+            InTheWay(dance, joints, body, camera, set, diagnostics);
             Inside(dance, body, camera, diagnostics);
             OffTheBeat(dance, camera.Shot, diagnostics);
             if (i == 0)
@@ -55,7 +57,8 @@ public static class FilmGrammar
     }
 
     private static string When(Dance dance, int first, int last) =>
-        $"from {N(first / dance.Fps)} s to {N((last + 1) / dance.Fps)} s (beats {N(dance.BeatAt(first / dance.Fps) + 1)}-{N(dance.BeatAt((last + 1) / dance.Fps) + 1)})";
+        $"from {N(first / dance.Fps)} s to {N((last + 1) / dance.Fps)} s"
+        + (dance.InSeconds ? "" : $" (beats {N(dance.BeatAt(first / dance.Fps) + 1)}-{N(dance.BeatAt((last + 1) / dance.Fps) + 1)})");
 
     /// <summary>The longest run of frames of a shot for which <paramref name="bad"/> holds, if it lasts <see cref="Lasting"/>.</summary>
     private static (int First, int Last)? Longest(Dance dance, SolvedCamera camera, Func<int, bool> bad, double seconds = Lasting)
@@ -96,22 +99,26 @@ public static class FilmGrammar
     }
 
     /// <summary>BM3003: a point of what the shot looks at outside the picture for <see cref="Lasting"/> or more.</summary>
-    private static void FrameOut(Dance dance, CameraSolver.JointNames joints, SolvedCamera camera, List<Diagnostic> diagnostics)
+    private static void FrameOut(Dance dance, CameraSolver.JointNames joints, SolvedCamera camera, Scene set, List<Diagnostic> diagnostics)
     {
         var shot = camera.Shot;
         var size = shot.Size ?? ShotSize.Medium;
         foreach (var target in shot.Look)
         {
-            var figure = dance.Figures.First(f => f.Name == target.Figure);
-            var kept = Kept(target, size, joints, dance);
+            // A thing (M3): its middle must stay in the picture.
+            var figure = target.IsThing ? null : dance.Figures.First(f => f.Name == target.Figure);
+            var kept = figure is null ? [-1] : Kept(target, size, joints, dance);
             if (kept.Length == 0)
                 continue;
+            Vec3 Point(int frame, int j) => figure is null
+                ? set.BoxesOf(target.Figure, dance, frame).Select(b => b.Centre).DefaultIfEmpty(Vec3.Zero).First()
+                : figure.Joint(frame, j);
             bool Out(int frame)
             {
                 var pose = camera.PoseAt(frame);
                 foreach (int j in kept)
                 {
-                    var (x, y, depth) = pose.Project(figure.Joint(frame, j));
+                    var (x, y, depth) = pose.Project(Point(frame, j));
                     if (depth <= 0 || Math.Abs(x) > 1 || Math.Abs(y) > 1)
                         return true;
                 }
@@ -133,57 +140,132 @@ public static class FilmGrammar
     /// looks over is meant to be in front. Another dancer the same shot looks at may pass in front for a while (that
     /// is the dance): only for a third of the shot or more is it told.
     /// </summary>
-    private static void InTheWay(Dance dance, CameraSolver.JointNames joints, Body body, SolvedCamera camera, List<Diagnostic> diagnostics)
+    private static void InTheWay(Dance dance, CameraSolver.JointNames joints, Body body, SolvedCamera camera, Scene set, List<Diagnostic> diagnostics)
     {
         var shot = camera.Shot;
         foreach (var target in shot.Look)
         {
-            var figure = dance.Figures.First(f => f.Name == target.Figure);
-            int[] points = target.Part is not null ? target.Joints.ToArray() : new[] { joints.Head, joints.Chest }.Where(x => x >= 0).ToArray();
+            // A thing (M3): its middle. A person: the head and chest, or the part's joints.
+            var figure = target.IsThing ? null : dance.Figures.First(f => f.Name == target.Figure);
+            int[] points = figure is null ? [-1] : target.Part is not null ? target.Joints.ToArray() : new[] { joints.Head, joints.Chest }.Where(x => x >= 0).ToArray();
             if (points.Length == 0)
                 continue;
+            Vec3 Point(int frame, int j) => figure is null
+                ? set.BoxesOf(target.Figure, dance, frame).Select(b => b.Centre).DefaultIfEmpty(Vec3.Zero).First()
+                : figure.Joint(frame, j);
             var looked = shot.Look.Select(t => t.Figure).ToHashSet();
+            // A held prop is in its holder's hand: the holder is not in its way.
+            var held = figure is null ? set.Props.FirstOrDefault(p => p.Name == target.Figure) : null;
+            string? HolderAt(int frame) => held?.PlacementAt(frame / dance.Fps) is HeldPlacement h ? h.Figure : null;
             var all = dance.Figures.Where(f => f.Name != target.Figure && f.Name != camera.Over?.Figure).ToList();
             var outside = all.Where(f => !looked.Contains(f.Name)).ToList();
-            if (all.Count == 0)
+            // The set (M3): a set piece or a prop between the camera and the target hides it as a person outside the shot
+            // does. Not the target itself, nor (for a held prop) a prop held by the target.
+            bool hasSet = set.Shapes.Count > 0 || set.Props.Count > 0;
+            if (all.Count == 0 && !hasSet)
                 continue;
             string? who = null;
-            bool Hidden(int frame, List<DanceFigure> others)
+            bool Hidden(int frame, List<DanceFigure> others, bool things)
             {
                 var eye = camera.PoseAt(frame).Position;
                 int hidden = 0;
                 string? by = null;
                 foreach (int j in points)
                 {
-                    var p = figure.Joint(frame, j);
+                    var p = Point(frame, j);
                     var toward = p - eye;
                     double length = toward.Length;
                     if (length < 0.2)
                         continue;
                     var end = eye + toward * ((length - 0.1) / length);
+                    bool hit = false;
+                    string? holding = HolderAt(frame);
                     foreach (var other in others)
                     {
-                        if (body.Hits(other, frame, eye, end))
+                        if (other.Name != holding && body.Hits(other, frame, eye, end))
                         {
                             hidden++;
                             by = other.Name;
+                            hit = true;
+                            break;
+                        }
+                    }
+                    if (hit || !things)
+                        continue;
+                    foreach (var (name, box) in set.Boxes(dance, frame))
+                    {
+                        if (name == target.Figure || box.Contains(p, 0.02))
+                            continue;
+                        if (box.Hits(eye, end))
+                        {
+                            hidden++;
+                            by = "the " + name;
                             break;
                         }
                     }
                 }
-                bool yes = target.Part is null ? hidden == points.Length : hidden * 2 >= points.Length;
+                bool yes = figure is null || target.Part is not null ? hidden * 2 >= points.Length : hidden == points.Length;
                 if (yes)
                     who = by;
                 return yes;
             }
-            var run = Longest(dance, camera, f => Hidden(f, outside));
-            var group = run is null ? Longest(dance, camera, f => Hidden(f, all), Math.Max(Lasting, camera.Shot.Length / 3)) : null;
+            var run = Longest(dance, camera, f => Hidden(f, outside, hasSet));
+            var group = run is null && all.Count > 0 ? Longest(dance, camera, f => Hidden(f, all, false), Math.Max(Lasting, camera.Shot.Length / 3)) : null;
             if ((run ?? group) is { } found)
             {
-                Hidden(found.First, run is null ? all : outside);   // who stands in the way at the start of the run
+                Hidden(found.First, run is null ? all : outside, run is not null && hasSet);   // who stands in the way at the start of the run
                 diagnostics.Add(new Diagnostic("BM3004", DiagnosticSeverity.Warning, target.Span,
-                    $"In shot {shot.Number} {who ?? "another dancer"} stands in front of {target} {When(dance, found.First, found.Last)}. Film from another side, or higher (`high`)."));
+                    $"In shot {shot.Number} {who ?? "another dancer"} {(who?.StartsWith("the ") == true ? "is" : "stands")} in front of {target} {When(dance, found.First, found.Last)}. Film from another side, or higher (`high`)."));
                 return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// BM1025 (M3): someone of the scene going into a wall or a set piece — a joint (the hips, chest, head, knees, ankles)
+    /// past a wall that is there, or a bone of the body through a set piece's box (a leg through a table's top), at some
+    /// moment. Once for each person and thing, at the first moment. Bamen does not change the movement (1.8): move the
+    /// cast (`at`), or the set piece.
+    /// </summary>
+    public static void IntoTheSet(BoundFile bound, List<Diagnostic> diagnostics)
+    {
+        if (bound.Dance is not { } dance)
+            return;
+        var set = bound.Scene;
+        if (set.Room is null && set.Shapes.Count == 0)
+            return;
+        int[] joints = new[] { "pelvis", "chest", "head", "leftKnee", "rightKnee", "leftAnkle", "rightAnkle" }.Select(dance.JointIndex).Where(j => j >= 0).ToArray();
+        var bones = dance.Bones.Count > 0 ? dance.Bones.Select(b => (b.A, b.B)).ToList() : joints.Select(j => (j, j)).ToList();
+        foreach (var figure in dance.Figures)
+        {
+            var span = bound.Cast.FirstOrDefault(c => c.Name == figure.Name)?.Span ?? new TextSpan(0, 0);
+            var told = new HashSet<string>();
+            void Tell(string into, int frame, string what, Vec3 where)
+            {
+                if (told.Add(into))
+                    diagnostics.Add(new Diagnostic("BM1025", DiagnosticSeverity.Warning, span,
+                        $"{figure.Name} goes into {into} at {N(frame / dance.Fps)} s ({what} at {where}). Place them elsewhere (`at`), or move the set."));
+            }
+            for (int f = 0; f < figure.Frames.Count; f += 2)
+            {
+                if (set.Room is { } room)
+                    foreach (int j in joints)
+                    {
+                        var p = figure.Joint(f, j);
+                        if (!room.Inside(p with { Y = Math.Min(p.Y, 1) }, 0.05))
+                            Tell("the walls", f, dance.Joints[j], p);
+                    }
+                foreach (var shape in set.Shapes)
+                    foreach (var (a, b) in bones)
+                    {
+                        var p = figure.Joint(f, a);
+                        var q = figure.Joint(f, b);
+                        if (shape.Boxes.Any(box => box.Hits(p, q, 0.02)))
+                        {
+                            Tell("the " + shape.Name, f, a == b ? dance.Joints[a] : $"{dance.Joints[a]}-{dance.Joints[b]}", (p + q) * 0.5);
+                            break;
+                        }
+                    }
             }
         }
     }
@@ -249,8 +331,10 @@ public static class FilmGrammar
     /// </summary>
     private static void Walk(Dance dance, CameraSolver.JointNames joints, SolvedCamera before, SolvedCamera after, List<Diagnostic> diagnostics)
     {
-        var a = before.Shot.Look.Select(t => t.Figure).Distinct().ToList();
-        var b = after.Shot.Look.Select(t => t.Figure).Distinct().ToList();
+        var a = before.Shot.Look.Where(t => !t.IsThing).Select(t => t.Figure).Distinct().ToList();
+        var b = after.Shot.Look.Where(t => !t.IsThing).Select(t => t.Figure).Distinct().ToList();
+        if (before.Shot.Look.Any(t => t.IsThing) || after.Shot.Look.Any(t => t.IsThing))
+            return;
         if (a.Count != 1 || b.Count != 1 || a[0] != b[0] || after.Shot.Cross)
             return;
         var figure = dance.Figures.First(f => f.Name == a[0]);

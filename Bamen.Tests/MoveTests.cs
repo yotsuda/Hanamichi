@@ -317,7 +317,11 @@ public class MoveTests
         while (!File.Exists(Path.Combine(folder, "Bamen.slnx")))
             folder = Path.GetDirectoryName(folder)!;
         string grammar = File.ReadAllText(Path.Combine(folder, "docs", "GRAMMAR_FOR_LLM.md"));
-        var words = new[] { "title", "dance", "shot", "bars", "beats", "look", "from", "over", "at", "lens", "to", "in", "out", "up", "down", "line", "none", "cross" }
+        var words = new[] { "title", "dance", "shot", "bars", "beats", "look", "from", "over", "at", "lens", "to", "in", "out", "up", "down", "line", "none", "cross",
+                // M3 (DESIGN.md 6): the room, the set, the cast, the lines
+                "room", "height", "open", "window", "door", "width", "sill", "north", "south", "east", "west", "prop", "put", "on", "held",
+                "facing", "size", "backdrop", "turn", "cast", "dancer", "starts", "loop", "say", "front", "stageLeft", "stageRight" }
+            .Concat(Parser.ShapeKinds)
             .Concat(Parser.Moves.Keys).Concat(Parser.Sides.Keys).Concat(Bamen.Core.Semantics.Binder.Parts.Keys)
             .Concat(Enum.GetNames<ShotSize>().Concat(Enum.GetNames<ShotAngle>()).Select(n => n.ToLowerInvariant()));
         // The code in the file: `spans` and ``` blocks; every word of the language is somewhere in it.

@@ -82,7 +82,7 @@ public sealed class LineOfAction
         }
         if (_written)
             return;
-        var looked = shot.Look.Select(t => t.Figure).Distinct().ToList();
+        var looked = shot.Look.Where(t => !t.IsThing).Select(t => t.Figure).Distinct().ToList();
         if (shot.Over is { } over && looked.Count == 1 && looked[0] != over.Figure)
             Draw(over.Figure, looked[0]);
         else if (shot.Over is null && looked.Count == 2)

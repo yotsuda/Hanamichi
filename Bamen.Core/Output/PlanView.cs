@@ -112,6 +112,16 @@ public static class PlanView
                     Add(camera.Poses[i].Position);
             foreach (var camera in compilation.Cameras)
                 Add(camera.End.Position);
+            // The set (M3): the room's walls, and every set piece.
+            var set = compilation.Bound.Scene;
+            if (set.Room is { } room)
+            {
+                Add(new Vec3(-room.Width / 2, 0, -room.Depth / 2));
+                Add(new Vec3(room.Width / 2, 0, room.Depth / 2));
+            }
+            foreach (var shape in set.Shapes)
+                foreach (var corner in shape.Bounds.Corners())
+                    Add(corner);
             if (v.MinX > v.MaxX)
             {
                 v.MinX = v.MinZ = -3;
@@ -208,6 +218,99 @@ public static class PlanView
         return facing.Length < 1e-6 ? null : facing.Normalized();
     }
 
+    private const uint WallInk = 0x5A616C, GlassInk = 0x7FB2E0, DoorInk = 0xB08A5A, PieceFill = 0xD5D9DF, PieceEdge = 0x9AA1AB, PropFill = 0xAEB7C2;
+
+    /// <summary>
+    /// The set from above (M3, DESIGN.md 6.3): the walls thick, a window a thin blue line across its gap, a door a gap with
+    /// a short line where it opens; the set pieces and the props as grey boxes, a held prop a dot at the hand.
+    /// </summary>
+    private static void Set(Canvas canvas, Map map, Scenes.Scene set, Dance dance, int frame, bool names)
+    {
+        if (set.Room is { } room)
+        {
+            foreach (var wall in Enum.GetValues<Syntax.WallSide>())
+            {
+                double half = room.Length(wall) / 2;
+                (double X, double Y) P(double along) => map.At(room.OnWall(wall, along, 0));
+                if (!room.HasWall(wall))
+                {
+                    var a = P(-half);
+                    var b = P(half);
+                    Dashed(canvas, a, b, 1, Faint);
+                    continue;
+                }
+                double at = -half;
+                foreach (var o in room.Openings.Where(o => o.Wall == wall).OrderBy(o => o.At))
+                {
+                    double from = Math.Max(-half, o.At - o.Width / 2), to = Math.Min(half, o.At + o.Width / 2);
+                    if (from > at)
+                    {
+                        var (ax, ay) = P(at);
+                        var (bx, by) = P(from);
+                        canvas.Line(ax, ay, bx, by, 4, WallInk);
+                    }
+                    var (fx, fy) = P(from);
+                    var (tx, ty) = P(to);
+                    if (o.Door)
+                    {
+                        // The leaf, open into the room at a right angle from the near jamb.
+                        var inward = room.OnWall(wall, 0, 0).Flat * -1;
+                        inward = inward.Normalized();
+                        var hinge = room.OnWall(wall, from, 0);
+                        var (lx, ly) = map.At(hinge + inward * (to - from));
+                        canvas.Line(fx, fy, lx, ly, 1.5, DoorInk);
+                    }
+                    else
+                    {
+                        canvas.Line(fx, fy, tx, ty, 1.5, GlassInk);
+                    }
+                    at = Math.Max(at, to);
+                }
+                if (at < half)
+                {
+                    var (ax, ay) = P(at);
+                    var (bx, by) = P(half);
+                    canvas.Line(ax, ay, bx, by, 4, WallInk);
+                }
+            }
+        }
+        void Footprint(Scenes.Box box, uint fill, string? label)
+        {
+            var corners = new[] { box.ToWorld(-box.HalfX, 0, -box.HalfZ), box.ToWorld(box.HalfX, 0, -box.HalfZ), box.ToWorld(box.HalfX, 0, box.HalfZ), box.ToWorld(-box.HalfX, 0, box.HalfZ) }
+                .Select(map.At).ToArray();
+            canvas.FillTriangle((corners[0].X, corners[0].Y, 1), (corners[1].X, corners[1].Y, 1), (corners[2].X, corners[2].Y, 1), fill);
+            canvas.FillTriangle((corners[0].X, corners[0].Y, 1), (corners[2].X, corners[2].Y, 1), (corners[3].X, corners[3].Y, 1), fill);
+            for (int i = 0; i < 4; i++)
+                canvas.Line(corners[i].X, corners[i].Y, corners[(i + 1) % 4].X, corners[(i + 1) % 4].Y, 1, PieceEdge);
+            if (label is not null)
+            {
+                var c = map.At(box.Centre);
+                canvas.Text((int)(c.X - Canvas.TextWidth(label, 1) / 2.0), (int)(c.Y - 3), label, 1, Faint);
+            }
+        }
+        foreach (var shape in set.Shapes)
+            Footprint(shape.Bounds, PieceFill, names ? shape.Name : null);
+        foreach (var prop in set.Props)
+        {
+            var box = set.PropBox(prop, dance, frame);
+            if (prop.PlacementAt(frame / dance.Fps) is Scenes.HeldPlacement)
+            {
+                var (x, y) = map.At(box.Centre);
+                canvas.Disc(x, y, 3, PropFill);
+                canvas.Ring(x, y, 3, 1, PieceEdge);
+            }
+            else
+            {
+                Footprint(box, PropFill, null);
+            }
+            if (names)
+            {
+                var (x, y) = map.At(box.Centre);
+                canvas.Text((int)(x + 5), (int)(y + 2), prop.Name, 1, Faint);
+            }
+        }
+    }
+
     private static void Dancers(Canvas canvas, Map map, Dance dance, int first, int last, ISet<string> looked, bool names)
     {
         int hips = Math.Max(0, dance.JointIndex("pelvis"));
@@ -267,6 +370,7 @@ public static class PlanView
         var map = Map.Of(view, x + 4, y + 4, width - 8, height - 8);
         canvas.Clip = (x, y, width, height);
         Floor(canvas, map, x, y, width, height);
+        Set(canvas, map, compilation.Bound.Scene, dance, camera.FirstFrame, names);
         if (LinePoints(dance, review, camera.FirstFrame) is { } line)
             Line(canvas, map, line, review.Status is LineStatus.Crossed or LineStatus.CrossedOnPurpose ? ColorOf(review.Status) : LineColor, 2);
         var looked = camera.Shot.Look.Select(t => t.Figure).ToHashSet();
@@ -304,6 +408,7 @@ public static class PlanView
         var map = Map.Of(view, x + 4, y + 4, width - 8, height - 8);
         canvas.Clip = (x, y, width, height);
         Floor(canvas, map, x, y, width, height);
+        Set(canvas, map, compilation.Bound.Scene, dance, compilation.Cameras.Min(c => c.FirstFrame), true);
         var cameras = compilation.Cameras;
         int first = cameras.Min(c => c.FirstFrame), last = cameras.Max(c => c.LastFrame);
         var drawn = new HashSet<string>();
