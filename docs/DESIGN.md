@@ -318,3 +318,62 @@ alice と bob は客席 (+z) を向いて横に並ぶので、線は横 (x) に�
 - **M1 の見本で本当の越えが見つかった**：`samples/camera-moving.bamen` と `trials/m1-hand/words.bamen` の shot 4 (`close low look alice.face follow`) は、bob の肩越し (shot 3) から alice の顔へ切るが、bar 6 の alice は客席に背を向けるので、follow のカメラは舞台の奥に立ち、bob–alice の線を越える。shot 6 は客席の側へ戻ってまた越える。配置図で見て正しい。見本はそのまま残す (検査が働く例)。
 - M0 の見本 (`samples/dance.bamen`) では shot 2 → 3 で BM3006 (alice が右へ歩く絵から、左へ歩く絵へ)。alice は小節ごとに 90° 向きを変えるので、shot ごとの「正面」が変わり、カメラが歩く線の反対へ回る。これも正しい。
 - 試験は 77 件 (M2 で 14 件：`Bamen.Tests/LineTests.cs`)。
+
+## 6. M3 の文法 (案、2026-11-23。6.2 はユーザーが決める。6.3 は使う側の細部で自分で決めた)
+
+M3 の目標：**部屋の中の短い会話の場面を撮る**。見せられるもの：部屋で 2 人が向き合って話し、手紙を渡す 15 秒ほどの場面。wide → 肩越しの切り返し 2 本 → 手紙の insert → wide。窓の外に 360 度の背景。
+
+### 6.0 Shosa で書けないこと (案の前提)
+
+Shosa の文法書 (`What the language cannot say (yet)`) によると、**座る・ひざまずく・横になる**、**物を持つ** (マイクを除く)、**曲線の歩き** はまだ書けない。手を相手の手に届かせる (`b.hand`)、うなずく、指さす、腕を組む、まっすぐ歩くは書ける。よって M3 の会話は **立ったまま**。ソファや椅子は置けても座れない (6.2 の 1)。物は Bamen が手の関節に付けて運ぶ (6.3)。**Shosa に依頼を出した** (2026-11-23、ユーザーが「必要なら Shosa に依頼を」と言った)：`docs/repro/REQUESTS.md` の 1 (座る、と立ち上がる。座面の高さを数で受け取る) と 2 (曲がった道の歩き、急がない)。Shosa の HANDOFF から一覧を指した。
+
+### 6.1 見本
+
+```
+title "The letter"
+
+room 5x4 height 2.4                             // 床の真ん中が原点。x は幅 (Shosa の stage left が +)、z は奥行き (+z が客席の側 = south)
+window north at 0 width 1.6                     // 北の壁に窓 (背景が見える)
+door east at -1
+table at 0 -0.9                                 // 組み込みの形 (6.2 の 2)。大きさは既定、size 1.2x0.7 height 0.72 で上書き
+prop lamp "lamp.glb" at 2 -1.6                  // glTF の素材
+backdrop "dusk.png"                             // 360 度の背景 (正距円筒の画像)
+
+cast hanako "talk.shosa" dancer hanako  at -0.6 0  facing taro     // 1 人ずつ。Shosa の譜の 1 人を部屋に置き直す
+cast taro   "talk.shosa" dancer taro    at 0.6 0   facing hanako
+prop letter "letter.glb" held hanako.rightHand
+put letter held taro.rightHand at 6.2s          // 渡す瞬間 (talk.shosa で 2 人の手が会う時刻)
+
+shot 1 wide           0s-3s    look hanako taro
+shot 2 medium         2.5s     over taro  look hanako
+say hanako "ずっと渡せなかった。" 3.2s-5.4s        // 6.2 の 3 (文字だけ。声と口は M5)
+shot 3 medium         2s       over hanako  look taro
+shot 4 insert         1.5s     look letter
+shot 5 wide           3s       look hanako taro
+```
+
+### 6.2 ユーザーが決める点 (製品の向き)
+
+| # | 点 | 第 1 案 (推す) | 第 2 案 |
+|---|---|---|---|
+| 1 | 座る場面 | **M3 は立ったままで作り、座るは Shosa の依頼 1 を待たない**。依頼 1 が入ったら、`chair`・`sofa` の座面に合わせる見本を足す (1.8：人の動きは作らない) | 依頼 1 が入るのを待って、座る会話で M3 を見せる (会話の場面らしくなるが、M3 が Shosa を待つ) |
+| 2 | セットの形 | **部屋 (壁・窓・戸) と、少しの組み込みの形 (table、chair、sofa、shelf、bed、`box`) を灰色で持ち、ほかは glTF**。組み込みは名前つきの箱で、テキストだけで部屋が書ける (AI が素材を探さずに済む) | 部屋だけ組み込み、家具はみな glTF (1.8 の「モデリングしない」に忠実だが、素材がないと何も置けない) |
+| 3 | 台詞 | **`say` を文字だけ M3 に前倒し** (字幕、シートの段の台詞、読む速さの検査)。声 (音声合成) と口の形は M5 のまま。台詞のない「会話の場面」は身ぶりだけになるので | M5 まで待つ (M3 の場面は無言) |
+
+### 6.3 使う側の細部 (自分で決めた。実装で値を詰める)
+
+- **1 ファイル 1 場面**。`room` などはファイルの上の行 (1.4 の `set 居間 { }` と `scene` は、場面を複数持つときに足す)。`dance` と `cast` は並べて書ける (名前は重ならないこと)。`room` を書かなければ今までどおり床だけ。
+- **`cast NAME "x.shosa" [dancer D] [score S] [at X Z] [facing …] [starts 2s] [loop] ["model.vrm"]`**：Shosa の譜の 1 人 (dancer を書かなければ譜に 1 人だけのとき、その人)。`at` と `facing` はその人の道筋をまるごと動かす (始めの足の位置が `at`、始めの向きが `facing` になるよう、平行に動かして回す)。`facing` は人や物の名前 (`facing taro`) か Shosa の語 (front、back、stageLeft、stageRight、`left(30)`)。譜が場面より短ければ最後の姿のまま立つ (情報)、`loop` で繰り返す (Shosa の `loop` の譜はそのまま)。`starts 2s` まで最初の姿で立つ。Bamen は動きを混ぜない (1.8)：身ぶりのつなぎは Shosa の section で書く。
+- **時間**：`cast` だけの場面は秒。`bars` は `dance` (その曲) があるときだけ。cast の譜の曲は使わない (警告)。
+- **部屋**：`room W×D height H`、壁は north (−z、奥)・south (+z、客席の側)・east (+x)・west。`open south` で壁を外す (舞台のセット)。`window 壁 at 位置 width W [height H] [sill 0.9]`、`door 壁 at 位置 [width 0.9]`。四方の壁があっても、カメラは壁の内側に解く (下)。
+- **組み込みの形** (6.2 の 2 が第 1 案なら)：table (1.2×0.7、0.72 m)、chair (0.45×0.45、座 0.45・背 0.9)、sofa (1.8×0.85、座 0.42・背 0.85)、shelf (0.8×0.35、1.8)、bed (1.0×2.0、0.5)、`box NAME`。`at X Z`、`facing`、`size W×D`、`height H` で上書き。どれも当たり判定は箱 (いくつかの箱)。
+- **glTF の素材** (`prop NAME "x.glb"`)：Core は glb の JSON を読み、node の変換と POSITION の min/max から箱を出す (当たり判定、配置図、シート)。シートは面を灰色で描く (Canvas に z バッファの小さな描画器を足す)。プレビューは three.js の GLTFLoader でそのまま。大きさは `height 0.4` で縮尺を上書きできる。見本の素材は自前で作る (`tools` の小さな生成スクリプト。1.9 の権利)。
+- **物の置き場**：`at X Z [height Y]`、`on table` (形の上に)、`held hanako.rightHand` (手の関節に付いて動く。手は握らない。Shosa のマイクと同じ割り切り)。`put NAME (at|on|held) … at 6s` で時刻に置き換わる (瞬時。運ぶのは手が運ぶ)。
+- **`look` は人の部位のほかに物と形も** (`look letter`、`look table`)。**`insert`** は物 (や部位) への大きさの語：物の箱が枠の 70% に入る。人の全身に `insert` は誤り。
+- **背景** (`backdrop "x.png|jpg|hdr" [turn 90]`)：正距円筒の画像を無限遠の球に貼る。プレビューと MP4 で、窓と開いた壁から見える。**シートには描かない** (灰色の絵コンテのまま。窓は淡い面)。見本の背景は自前で生成した PNG。
+- **カメラは部屋の中に解く**：固定カメラの位置が壁の外 (壁から 0.15 m 以内も) か家具の中なら、軸に沿って対象へ寄せ、構図を保つようにレンズを短くする (18 mm まで)。それでも入らなければ 18 mm のまま、情報 BM2005。動くカメラはコマごとに同じ (寄せたコマはレンズが変わる＝ズーム)。`at` で置いたカメラは寄せず、BM3009 で言う。
+- **検査の追加**：BM3004 (遮蔽) に壁・家具・物を足す。BM3009 カメラが壁の外・家具の中 (警告)。BM1025 人が壁や家具にめり込む (警告、cast の道筋と箱)。台詞が入るなら BM3010 読む速さ (日本語は 1 秒 8 字、英語は 1 秒 15 字より速いと情報)、BM1026 同じ人の台詞が重なる (警告)。
+- **台詞** (6.2 の 3 が第 1 案なら)：`say NAME "…" 3s-5s` か `say NAME "…" 2s` (前の台詞の終わりから) か `say NAME "…" shot 2` (その shot の間)。プレビューと MP4 は下に字幕 (話す人の名前つき)、シートは段の下に台詞、`check` に台詞の行。台詞は線 (5.2) を引かない。
+- **配置図**：壁 (太線)、窓と戸 (切れ目)、家具と物の箱 (灰色の面)、持たれた物は手の位置の点。
+- **`docs/GRAMMAR_FOR_LLM.md`** に部屋・形・物・`cast`・`put`・`insert`・背景 (・`say`) と新しい診断を足し、試験が語の漏れを見張る。
+- **見本**：`samples/talk.bamen` (6.1) と `samples/talk.shosa` (2 人が向き合い、hanako が指さし・うなずき、手紙を差し出し、taro の手と会う)、`lamp.glb`・`letter.glb`・`dusk.png` (自前)。見せられるものの動画は `tools\test-extension-host.ps1 -File talk.bamen` の MP4。
