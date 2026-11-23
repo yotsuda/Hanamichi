@@ -5,7 +5,8 @@ moves. The compiler places every camera from the dancers' joints. You write film
 coordinates (you may, with `at`).
 
 Read this file, write a `.bamen`, then run `bamen check` and `bamen sheet` and look at the PNG.
-Everything below is the whole language (M3: a scene in a room, with things and a cast, is below the camera).
+Everything below is the whole language (M3: a scene in a room, with things and a cast, is below the camera;
+M4: words for how things look, and guides for a video model, after it).
 
 ## A file
 
@@ -171,6 +172,49 @@ Sizes of the set pieces (width x depth, height; seat or top): table 1.2x0.7, 0.7
   shot's pictures (Japanese words are not drawn there: the row gives their count; `check` has the words).
   The preview and the MP4 show the set, the props' models, the backdrop, and the lines as subtitles.
 
+## How things look, and guides for a video model (M4)
+
+Bamen does not paint the final picture: it hands a video model what keeps the picture right — the camera, the
+layout and the poses as guide videos, and the words. Add the words to the scene:
+
+```
+style "a quiet Japanese film, 35mm, soft warm dusk light"        // goes into every shot's prompt
+describe room "a small old Tokyo apartment, wooden floor"
+describe hanako "a young woman with short black hair in a navy cardigan" picture "hanako.png"
+describe taro "a young man with glasses in a white shirt"
+describe letter "a cream envelope with a red wax seal"
+describe shot 2 "she hesitates before speaking"                   // this shot only
+```
+
+| statement | words |
+|---|---|
+| style | `style "…"`: how the whole scene looks (film, lens, light). One a file |
+| describe | `describe NAME "…" [picture "x.png"]`: how someone of the cast, a set piece or a prop looks; `picture` is a reference image for the model. `describe room "…"`: the room. `describe shot N "…"`: words for that shot only (no picture) |
+
+Write descriptions in English, the way a prompt says them: a noun phrase ("a young woman in a navy
+cardigan"), not a sentence. The same words go into every shot the person is in: that is what keeps them the
+same person from cut to cut. Then:
+
+```
+bamen guides FILE.bamen [-o DIR] [--size 832x480] [--fps 16] [--shot 2]
+```
+
+writes, for each shot, `DIR/shotNN/` (DIR is FILE.guides when not given):
+
+- `depth/`, `pose/`, `lines/`, `mask/`: numbered PNGs, one a frame at `--fps`, and an MP4 of each when ffmpeg
+  is on the PATH. depth: white near (one scale for the whole shot). pose: OpenPose's 18 points and colours
+  (no face from behind; a point a wall or a table hides is left out). lines: where faces meet. mask: a colour
+  for each person and prop (the table is in `prompt.json`). People are drawn as rounded volumes round their
+  bones; the set and props as boxes.
+- `first.png`: the first frame as the sheet draws it.
+- `prompt.json`: `prompt` (the camera in film words, who and what is in the picture by their `describe`, who
+  is speaking (not the words: a model would write them on the picture), the shot's words, the room, the style),
+  `camera`, `pictures` (the reference images of the people in the picture), `says`, `frames`, the files.
+
+and `DIR/guides.json` (every shot) and `DIR/FILE.otio` (the edit as OpenTimelineIO: a clip for each shot, the
+lines as markers). `bamen otio FILE.bamen --media DIR` writes the edit with the generated videos
+`DIR/shotNN.mp4` as the clips' media.
+
 ## Notes the solver gives (not errors)
 
 - BM2001: a low angle tilts less, or the camera would go under the floor.
@@ -180,6 +224,8 @@ Sizes of the set pieces (width x depth, height; seat or top): table 1.2x0.7, 0.7
   front (up to 45°) to keep them apart. `from left` of three dancers in a row becomes a three-quarter view.
 - BM2005: the camera came in from outside the walls or out of a set piece, with a shorter lens (M3).
 - BM1027: someone of the cast stands still after their movement ends (`loop` to go round).
+- BM1043: a shot films someone with no `describe` (only once the file has a `style` or a `describe`): the
+  prompt calls them "a person".
 
 ## Film grammar (warnings: the shot is still filmed)
 
@@ -215,7 +261,9 @@ BM1019: a shoulder is left or right. BM1020: over bob's shoulder, look at someon
 twice; BM1032 another skeleton; BM1033 a place that cannot be (a cast `on` something, facing oneself); BM1034
 `open`, `window` or `door` without a room; BM1035 an opening past the wall's end; BM1036 (warning) a set piece
 through the walls; BM1037 a prop with no place; BM1038 `say … shot N` of a shot that is not there; BM1002 a
-model or backdrop file not found (a grey box stands in).
+model or backdrop file not found (a grey box stands in). M4: BM1039 `describe` of no one; BM1040 (warning)
+described twice; BM1041 `describe shot N` of a shot that is not there; BM1042 (warning) a picture on a shot;
+BM1002 a `picture` not found.
 
 ## Working
 
@@ -225,6 +273,7 @@ bamen sheet FILE.bamen -o FILE.png           # each shot at its first, middle an
 bamen sheet A.bamen --against B.bamen -o x.png   # two versions, shot by shot
 bamen plan FILE.bamen -o FILE.plan.png       # the plan from above: all shots, then each shot
 bamen cameras FILE.bamen                     # the solved cameras as JSON (a pose per frame for a moving one)
+bamen guides FILE.bamen                      # guides and prompts for a video model, and the edit (.otio)
 ```
 
 In the sheet the dancers a shot looks at are in colour (left limbs blue, right red), the others grey. The

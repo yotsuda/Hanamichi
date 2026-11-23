@@ -55,8 +55,11 @@ public sealed record BoundShot(
 /// statements, in source order; the set, the cast and the lines spoken.
 /// </summary>
 public sealed record BoundFile(string? Title, Dance? Dance, string? DanceFile, IReadOnlyList<BoundShot> Shots, IReadOnlyList<BoundLine>? Lines = null,
-    Scene? Set = null, IReadOnlyList<BoundCast>? Casts = null, IReadOnlyList<BoundSay>? Says = null)
+    Scene? Set = null, IReadOnlyList<BoundCast>? Casts = null, IReadOnlyList<BoundSay>? Says = null, Looks? Described = null)
 {
+    /// <summary>The words for how things look (M4): `style` and `describe`.</summary>
+    public Looks Looks => Described ?? Looks.None;
+
     public IReadOnlyList<BoundLine> LineStatements => Lines ?? [];
     public Scene Scene => Set ?? Scene.Empty;
     public IReadOnlyList<BoundCast> Cast => Casts ?? [];
@@ -212,7 +215,8 @@ public static class Binder
         }
 
         var says = SceneBinder.BindSays(scene, dance, shots, Say);
-        return new BoundFile(tree.Titles.Count > 0 ? tree.Titles[0].Value : null, dance, danceFile, shots, lines, set, casts, says);
+        var looks = Looks.Bind(tree, dance, set, shots, folder, Say);
+        return new BoundFile(tree.Titles.Count > 0 ? tree.Titles[0].Value : null, dance, danceFile, shots, lines, set, casts, says, looks);
     }
 
     /// <summary>

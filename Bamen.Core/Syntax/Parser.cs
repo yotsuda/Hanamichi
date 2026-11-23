@@ -105,13 +105,17 @@ internal sealed partial class Parser
             {
                 // room, open, window, door, a shape, prop, put, backdrop, cast, say (M3): Parser.Scene.cs
             }
+            else if (first.Kind == TokenKind.Word && ParseLooksStatement(first.Text))
+            {
+                // style, describe (M4): Parser.Describe.cs
+            }
             else
             {
-                Error("BM0001", first.Span, $"'{first.Text}' does not begin a statement. A line is `title \"…\"`, `dance \"file.shosa\"`, `cast …`, `room …`, a set piece (table, chair, sofa, shelf, bed, box), `prop …`, `put …`, `backdrop \"…\"`, `say …`, `line alice bob` or `shot N …`.");
+                Error("BM0001", first.Span, $"'{first.Text}' does not begin a statement. A line is `title \"…\"`, `dance \"file.shosa\"`, `cast …`, `room …`, a set piece (table, chair, sofa, shelf, bed, box), `prop …`, `put …`, `backdrop \"…\"`, `say …`, `style \"…\"`, `describe …`, `line alice bob` or `shot N …`.");
                 SkipLine();
             }
         }
-        return new SyntaxTree(_text, titles, dances, shots, lines, _diagnostics, SceneTree());
+        return new SyntaxTree(_text, titles, dances, shots, lines, _diagnostics, SceneTree(), _styles, _describes);
     }
 
     /// <summary>`line alice bob` or `line none`.</summary>

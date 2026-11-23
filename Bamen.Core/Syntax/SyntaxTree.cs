@@ -143,12 +143,25 @@ public sealed record SceneSyntax(
     public static readonly SceneSyntax Empty = new([], [], [], [], [], [], [], []);
 }
 
+/// <summary>`style "…"`: words for how the whole scene looks, put in every shot's prompt (M4, DESIGN.md 7.2, point 3).</summary>
+public sealed record StyleSyntax(TextSpan Span, Located<string> Text);
+
+/// <summary>
+/// `describe hanako "…" [picture "hanako.png"]` (a person, a thing or `room`), or `describe shot 2 "…"`: words for how
+/// it looks, which the prompts of the shots it is in carry (M4, DESIGN.md 7.2, point 3). <see cref="Shot"/> is set
+/// for `describe shot N` (and <see cref="Name"/> is then `shot`).
+/// </summary>
+public sealed record DescribeSyntax(TextSpan Span, Located<string> Name, Located<int>? Shot, Located<string> Text, Located<string>? Picture);
+
 /// <summary>A parsed .bamen file: what it says, as written, in source order.</summary>
 public sealed class SyntaxTree
 {
     internal SyntaxTree(string text, IReadOnlyList<Located<string>> titles, IReadOnlyList<Located<string>> dances, IReadOnlyList<ShotSyntax> shots,
-        IReadOnlyList<LineSyntax> lines, IReadOnlyList<Diagnostic> diagnostics, SceneSyntax? scene = null)
+        IReadOnlyList<LineSyntax> lines, IReadOnlyList<Diagnostic> diagnostics, SceneSyntax? scene = null,
+        IReadOnlyList<StyleSyntax>? styles = null, IReadOnlyList<DescribeSyntax>? describes = null)
     {
+        Styles = styles ?? [];
+        Describes = describes ?? [];
         Text = text;
         Titles = titles;
         Dances = dances;
@@ -157,6 +170,12 @@ public sealed class SyntaxTree
         Diagnostics = diagnostics;
         Scene = scene ?? SceneSyntax.Empty;
     }
+
+    /// <summary>Every `style` line (one is expected; M4).</summary>
+    public IReadOnlyList<StyleSyntax> Styles { get; }
+
+    /// <summary>Every `describe` line, in source order (M4).</summary>
+    public IReadOnlyList<DescribeSyntax> Describes { get; }
 
     /// <summary>The set, the cast and the dialogue (M3).</summary>
     public SceneSyntax Scene { get; }

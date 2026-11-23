@@ -3,7 +3,7 @@ using Bamen.Core.Dances;
 using Bamen.Core.Output;
 
 const string Usage = """
-    bamen — camera and cuts in text, for a moving storyboard (prototype, M2)
+    bamen — camera and cuts in text, for a moving storyboard (prototype, M4)
 
       bamen check FILE            diagnostics, then the dance and what each shot came to:
                                   when it plays (seconds and beats), size, angle, side, what it
@@ -19,6 +19,16 @@ const string Usage = """
                                   what the VS Code preview draws, as one JSON: the dance's clip,
                                   every shot's time, line and camera, and the diagnostics.
                                   --stdin: the text from the input (unsaved), FILE for its folder
+      bamen guides FILE [-o DIR] [--size 832x480] [--fps 16] [--shot N]
+                                  guides for a video model (M4): for each shot a folder shotNN
+                                  with depth, pose (OpenPose), lines and mask as numbered PNGs
+                                  (and MP4s when ffmpeg is on the PATH), first.png, prompt.json
+                                  (the words: camera, describe, style); guides.json, and the
+                                  edit as FILE.otio. DIR is FILE with .guides when not given.
+                                  --shot: only that shot (again for more)
+      bamen otio FILE [-o F] [--fps 16] [--media DIR]
+                                  the edit as OpenTimelineIO: a clip for each shot. Its media is
+                                  DIR\shotNN.mp4 (a generated video), or else the depth guide
 
     The `dance` line names a Shosa file; bamen reads it with `shosa clip`. shosa is found in
     BAMEN_SHOSA, then the PATH, then the Shosa extension for VS Code.
@@ -31,8 +41,11 @@ if (args.Length < 2 || args[0] is "-h" or "--help")
 }
 
 string command = args[0], path = args[1];
-string? output = null, against = null;
+string? output = null, against = null, media = null;
 bool fromInput = false;
+int guideWidth = 832, guideHeight = 480;
+double guideFps = 16;
+var onlyShots = new List<int>();
 for (int i = 2; i < args.Length; i++)
 {
     if (args[i] is "-o" or "--output" && i + 1 < args.Length)
@@ -47,13 +60,44 @@ for (int i = 2; i < args.Length; i++)
     {
         fromInput = true;
     }
+    else if (args[i] == "--size" && command == "guides" && i + 1 < args.Length)
+    {
+        var size = args[++i].Split('x', 'X');
+        if (size.Length != 2 || !int.TryParse(size[0], out guideWidth) || !int.TryParse(size[1], out guideHeight)
+            || guideWidth < 64 || guideHeight < 64 || guideWidth > 4096 || guideHeight > 4096 || guideWidth % 2 != 0 || guideHeight % 2 != 0)
+        {
+            Console.Error.WriteLine("bamen: --size is WIDTHxHEIGHT, even, from 64 to 4096: --size 832x480");
+            return 2;
+        }
+    }
+    else if (args[i] == "--fps" && command is "guides" or "otio" && i + 1 < args.Length)
+    {
+        if (!double.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out guideFps) || guideFps < 1 || guideFps > 120)
+        {
+            Console.Error.WriteLine("bamen: --fps is a number from 1 to 120: --fps 16");
+            return 2;
+        }
+    }
+    else if (args[i] == "--shot" && command == "guides" && i + 1 < args.Length)
+    {
+        if (!int.TryParse(args[++i], out int number) || number < 1)
+        {
+            Console.Error.WriteLine("bamen: --shot is a shot's number: --shot 2");
+            return 2;
+        }
+        onlyShots.Add(number);
+    }
+    else if (args[i] == "--media" && command == "otio" && i + 1 < args.Length)
+    {
+        media = args[++i];
+    }
     else
     {
         Console.Error.WriteLine($"bamen: unknown option '{args[i]}'");
         return 2;
     }
 }
-if (command is not ("check" or "cameras" or "sheet" or "plan" or "preview"))
+if (command is not ("check" or "cameras" or "sheet" or "plan" or "preview" or "guides" or "otio"))
 {
     Console.Error.WriteLine($"bamen: unknown command '{command}'");
     Console.WriteLine(Usage);
@@ -120,6 +164,43 @@ switch (command)
         }
         break;
 
+    case "guides":
+    {
+        if (compilation.HasErrors || compilation.Cameras.Count == 0)
+        {
+            Console.Error.WriteLine("bamen: no guides: fix the errors first (bamen check)");
+            return 1;
+        }
+        string directory = output ?? Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path) + ".guides");
+        var shots = Guides.Write(compilation, directory, guideWidth, guideHeight, guideFps, onlyShots);
+        string? ffmpeg = FindFfmpeg();
+        foreach (var shot in shots)
+        {
+            if (ffmpeg is not null)
+            {
+                foreach (string kind in Guides.Kinds)
+                    Movie(ffmpeg, Path.Combine(shot.Folder, kind, "%04d.png"), Path.Combine(shot.Folder, kind + ".mp4"), guideFps);
+            }
+            Console.WriteLine($"{shot.Folder}  ({shot.Frames} frames{(ffmpeg is null ? "; no ffmpeg on the PATH: PNGs only" : "")})");
+        }
+        string otio = Path.Combine(directory, Path.GetFileNameWithoutExtension(path) + ".otio");
+        File.WriteAllText(otio, Guides.Otio(compilation, guideFps, n => Path.Combine(directory, Guides.FolderName(n), "depth.mp4")) + Environment.NewLine);
+        Console.WriteLine(Path.Combine(directory, "guides.json"));
+        Console.WriteLine(otio);
+        break;
+    }
+
+    case "otio":
+    {
+        string otio = output ?? Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path) + ".otio");
+        string guidesDir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)) ?? "", Path.GetFileNameWithoutExtension(path) + ".guides");
+        File.WriteAllText(otio, Guides.Otio(compilation, guideFps, n => media is not null
+            ? Path.Combine(media, Guides.FolderName(n) + ".mp4")
+            : Path.Combine(guidesDir, Guides.FolderName(n), "depth.mp4")) + Environment.NewLine);
+        Console.WriteLine(otio);
+        break;
+    }
+
     case "plan":
         string planPng = output ?? Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path) + ".plan.png");
         PlanView.Render(compilation).SavePng(planPng);
@@ -149,3 +230,37 @@ switch (command)
 }
 
 return compilation.HasErrors ? 1 : 0;
+
+// ffmpeg on the PATH (`bamen guides` makes MP4s of its PNGs with it), or null.
+static string? FindFfmpeg()
+{
+    string name = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
+    foreach (string dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+    {
+        string candidate = Path.Combine(dir.Trim('"'), name);
+        if (File.Exists(candidate))
+            return candidate;
+    }
+    return null;
+}
+
+// Numbered PNGs into an H.264 MP4 of high quality (a guide is read by a model: little loss).
+static void Movie(string ffmpeg, string pattern, string mp4, double fps)
+{
+    var start = new System.Diagnostics.ProcessStartInfo(ffmpeg)
+    {
+        RedirectStandardError = true,
+        RedirectStandardInput = true,
+        UseShellExecute = false,
+        CreateNoWindow = true,
+    };
+    foreach (string a in new[] { "-y", "-loglevel", "error", "-framerate", fps.ToString(System.Globalization.CultureInfo.InvariantCulture), "-i", pattern,
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "12", mp4 })
+        start.ArgumentList.Add(a);
+    using var process = System.Diagnostics.Process.Start(start)!;
+    process.StandardInput.Close();
+    string problem = process.StandardError.ReadToEnd();
+    process.WaitForExit();
+    if (process.ExitCode != 0)
+        Console.Error.WriteLine($"bamen: ffmpeg could not make {mp4}: {problem.Trim()}");
+}

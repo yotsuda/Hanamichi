@@ -43,6 +43,9 @@ if (-not $NoTest) {
         & $bamen plan "$root\samples\$name.bamen" -o "$sample\$name.plan.png"
         if ($LASTEXITCODE -ne 0) { throw "bamen plan samples\$name.bamen failed (exit $LASTEXITCODE)" }
     }
+    # The guides for a video model (M4), one shot small, to look at: out\sample\talk.guides.
+    & $bamen guides "$root\samples\talk.bamen" -o "$sample\talk.guides" --size 416x240 --shot 4
+    if ($LASTEXITCODE -ne 0) { throw "bamen guides samples\talk.bamen failed (exit $LASTEXITCODE)" }
 }
 
 if ($Publish) {

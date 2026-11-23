@@ -457,4 +457,19 @@ bamen otio talk.bamen -o talk.otio      # 編集の時間割：shot の切れ目
 - **生成の道具** (7.2 の 2 が第 1 案なら)：`tools\generate.ps1` が ComfyUI の API に workflow の JSON を送る。workflow は `tools\comfy\` に置く。
 - **試験**：下絵の数 (人の画素が人の投影の所にある、深度の前後が正しい、pose の点がカメラの投影と合う)、OTIO の形と時刻、文の組み立て。`docs/GRAMMAR_FOR_LLM.md` に `describe`・`style`・`guides`・`otio` を足し、試験が語の漏れを見張る。
 
+### 7.4 実装 1：describe・style・guides・otio (2026-11-23、ROADMAP 20。細部は 4.6 の方針で自分で決めた)
+
+- **作り**：構文は `Syntax/Parser.Describe.cs` (`style`、`describe NAME|room|shot N "…" [picture "x.png"]`)、束縛は `Semantics/Looks.cs` (`BoundFile.Looks`)。下絵は `Output/GuideRender.cs` (z バッファと持ち主・面の番号の小さな描画器。セットは三角形、人は骨ごとのカプセルを画素ごとの光線で当てる：丸い輪郭と正しい深度)、文は `Output/GuidePrompt.cs`、書き出しと OTIO は `Output/Guides.cs`、CLI は `bamen guides`・`bamen otio` (ffmpeg は CLI が PATH から探す)。シートの 1 枚を任意の大きさで描く `StoryboardSheet.Still` (各 shot の `first.png`)。
+- **7.3 から決めた細部**：
+  - 投影は幅で画角を保つ (36 mm の横)。16:9 でない大きさ (既定の 832×480) は上下が少し広い。シートの絵も同じ投影に揃えた (16:9 では前と同じ)。
+  - 深度は shot ごとに最初・真ん中・最後のコマの 2〜98 パーセンタイルで近い・遠いを決め、逆数で正規化して 0.7 乗で持ち上げる (奥の壁が空と同じ黒にならない)。窓は穴 (空 = 黒)。
+  - pose：顔の点 (鼻・目・耳) は頭のうちカメラに向いた側だけ (後ろ姿に顔を描かない)。セットに隠れた点と枠の外の点は出さない。人に隠れた点は出す (検出器もたいてい出す)。目と耳は頭と鼻の関節と肩の向きから置く。
+  - mask は人と物だけに色 (セットと空は黒)。色の表は `prompt.json` の `mask`。
+  - 文：カメラ (大きさ、角度、肩越し)、見るもの (物なら「Close on …, held in the hand of …」)、人は describe (なければ "a person"、BM1043)、2 人が向き合えば "facing each other" (肩の向きで 45° 以内)、話す人は ", speaking" (台詞の文字は入れない：絵に字を書かれる)、画面の外の話し手、`describe shot N`、部屋、見えている describe つきの物、カメラの動き、style。同じ人の説明は 1 つの文に 1 回だけ。
+  - `--shot N` は描く shot を絞るが、`guides.json` には全部の shot を載せる。描き直す shot の古い PNG は消す。
+  - OTIO は shot の時刻どおりに置き、切れ目の空きは `Gap.1`。台詞は clip の `Marker.2` (comment に文字)。
+- **見たこと**：`talk.bamen` (describe と style を足した) の 5 カットで 192 コマ × 4 種と MP4 が 33 秒。wide の深度は部屋・テーブル・椅子・棚・ランプ・窓の穴が深度推定の絵のように出た。肩越しの線画は人の輪郭とセットの稜線。insert のマスクで手紙・ランプ・2 人の腕が色で分かれる。
+- 試験は 104 件 (M4 で 10 件：`Bamen.Tests/GuideTests.cs`)。文法書に `style`・`describe`・`guides`・`otio` と BM1039〜1043 を足した (試験が `style`・`describe`・`picture` の漏れも見張る)。`tools\build.ps1` は `talk.bamen` の shot 4 の下絵を小さく `out\sample\talk.guides` へ。
+- **まだのこと**：glb の物は箱のまま (模型の形の深度は後で)、人の体は VRM の形でなくカプセル、下絵を本当に生成に通すのは ROADMAP 21。
+
 

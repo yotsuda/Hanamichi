@@ -10,7 +10,7 @@ namespace Bamen.Tests;
 /// <summary>M3 (DESIGN.md 6): the room, the set pieces and props, the cast one by one, the lines spoken.</summary>
 public class SceneTests
 {
-    private static readonly string[] Joints =
+    internal static readonly string[] Joints =
     [
         "pelvis", "waist", "chest", "head", "nose",
         "leftShoulder", "leftElbow", "leftHand", "rightShoulder", "rightElbow", "rightHand",
@@ -18,14 +18,14 @@ public class SceneTests
     ];
 
     // A 1.7 m figure standing, facing +z, as Shosa's rig has it (x is its left).
-    private static readonly double[][] Standing =
+    internal static readonly double[][] Standing =
     [
         [0, 0.96, 0], [0, 1.21, 0], [0, 1.46, 0], [0, 1.70, 0], [0, 1.70, 0.12],
         [0.19, 1.43, 0], [0.21, 1.15, 0], [0.22, 0.86, 0], [-0.19, 1.43, 0], [-0.21, 1.15, 0], [-0.22, 0.86, 0],
         [0.10, 0.96, 0], [0.10, 0.53, 0], [0.10, 0.08, 0], [0.10, 0, 0.17], [-0.10, 0.96, 0], [-0.10, 0.53, 0], [-0.10, 0.08, 0], [-0.10, 0, 0.17],
     ];
 
-    private static readonly DanceBone[] Bones =
+    internal static readonly DanceBone[] Bones =
     [
         new(0, 1, 'c'), new(1, 2, 'c'), new(2, 3, 'c'), new(3, 4, 'c'), new(2, 5, 'c'), new(5, 6, 'l'), new(6, 7, 'l'),
         new(2, 8, 'c'), new(8, 9, 'r'), new(9, 10, 'r'), new(0, 11, 'l'), new(11, 12, 'l'), new(12, 13, 'l'), new(13, 14, 'l'),
@@ -33,7 +33,7 @@ public class SceneTests
     ];
 
     /// <summary>The standing figure at (x, z), turned <paramref name="degrees"/> from +z toward +x, its right hand <paramref name="reach"/> m forward.</summary>
-    private static float[] Pose(double x, double z, double degrees, double reach = 0)
+    internal static float[] Pose(double x, double z, double degrees, double reach = 0)
     {
         double a = degrees * Math.PI / 180, c = Math.Cos(a), s = Math.Sin(a);
         var frame = new float[Joints.Length * 3];
@@ -53,17 +53,17 @@ public class SceneTests
     /// talk.shosa as a test has it: 6 s at 10 frames a second (61 frames); a at the origin facing +z, its right hand going
     /// forward from 2 s to 3 s; b 1 m to stage left (+x) of it, facing +z too.
     /// </summary>
-    private static Dance Talk() =>
+    internal static Dance Talk() =>
         new("talk", 10, 6, [new TempoChange(0, 60)], [new MeterChange(0, 4)], Joints,
         [
             new DanceFigure("a", Enumerable.Range(0, 61).Select(f => Pose(0, 0, 0, Math.Clamp((f - 20) / 10.0, 0, 1) * 0.4)).ToList()),
             new DanceFigure("b", Enumerable.Range(0, 61).Select(f => Pose(1, 0, 0)).ToList()),
         ], null, Bones);
 
-    private static BamenCompilation Compile(string text) =>
+    internal static BamenCompilation Compile(string text) =>
         BamenCompilation.Compile(text, (_, _) => new DanceLoad(Talk(), null), Path.GetTempPath());
 
-    private const string Cast = "cast hanako \"talk.shosa\" dancer a at -0.5 0 facing taro\ncast taro \"talk.shosa\" dancer b at 0.5 0 facing hanako\n";
+    internal const string Cast = "cast hanako \"talk.shosa\" dancer a at -0.5 0 facing taro\ncast taro \"talk.shosa\" dancer b at 0.5 0 facing hanako\n";
 
     private static Vec3 Hips(Dance dance, string name, int frame) => dance.Figures.First(f => f.Name == name).Joint(frame, 0);
 

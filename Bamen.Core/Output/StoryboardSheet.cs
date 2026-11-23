@@ -170,16 +170,29 @@ public static class StoryboardSheet
             yield return current;
     }
 
-    private static void DrawPicture(Canvas canvas, Dance dance, Scenes.Scene set, SolvedCamera solved, int frame, int left, int top)
+    /// <summary>
+    /// One picture of a shot at a frame, as the sheet draws it, at any size (M4: the first frame beside each shot's guides).
+    /// The width keeps the camera's field of view across; another shape than 16:9 shows more or less above and below.
+    /// </summary>
+    public static Canvas Still(BamenCompilation compilation, SolvedCamera camera, int frame, int width, int height)
+    {
+        var canvas = new Canvas(width, height);
+        if (compilation.Bound.Dance is { } dance)
+            DrawPicture(canvas, dance, compilation.Bound.Scene, camera, frame, 0, 0, width, height, border: false);
+        return canvas;
+    }
+
+    private static void DrawPicture(Canvas canvas, Dance dance, Scenes.Scene set, SolvedCamera solved, int frame, int left, int top,
+        int width = PictureWidth, int height = PictureHeight, bool border = true)
     {
         var camera = solved.PoseAt(frame);
         var looked = solved.Shot.Look.Select(t => t.Figure).ToHashSet();
-        canvas.Clip = (left, top, PictureWidth, PictureHeight);
-        double perMetre = camera.FocalLength / (SolvedCamera.SensorHeight / 2) * PictureHeight / 2;   // pixels a metre is, one metre away
+        canvas.Clip = (left, top, width, height);
+        double perMetre = camera.FocalLength / (SolvedCamera.SensorWidth / 2) * width / 2;   // pixels a metre is, one metre away
         (double X, double Y, double Depth) At(Vec3 p)
         {
-            var (x, y, depth) = camera.Project(p);
-            return (left + PictureWidth / 2.0 * (1 + x), top + PictureHeight / 2.0 * (1 - y), depth);
+            var (x, y, depth) = GuideRender.Project(camera, p, width, height);
+            return (left + x, top + y, depth);
         }
 
         // The floor: a one-metre grid about the dancers (inside the room, when there is one), each line cut where it
@@ -248,10 +261,12 @@ public static class StoryboardSheet
         canvas.DropDepth();
 
         canvas.Clip = null;
-        canvas.Rect(left, top, PictureWidth, 1, Border);
-        canvas.Rect(left, top + PictureHeight - 1, PictureWidth, 1, Border);
-        canvas.Rect(left, top, 1, PictureHeight, Border);
-        canvas.Rect(left + PictureWidth - 1, top, 1, PictureHeight, Border);
+        if (!border)
+            return;
+        canvas.Rect(left, top, width, 1, Border);
+        canvas.Rect(left, top + height - 1, width, 1, Border);
+        canvas.Rect(left, top, 1, height, Border);
+        canvas.Rect(left + width - 1, top, 1, height, Border);
     }
 
     private static void FloorSegment(Canvas canvas, CameraPose camera, Vec3 from, Vec3 to, Func<Vec3, (double X, double Y, double Depth)> at)

@@ -320,7 +320,9 @@ public class MoveTests
         var words = new[] { "title", "dance", "shot", "bars", "beats", "look", "from", "over", "at", "lens", "to", "in", "out", "up", "down", "line", "none", "cross",
                 // M3 (DESIGN.md 6): the room, the set, the cast, the lines
                 "room", "height", "open", "window", "door", "width", "sill", "north", "south", "east", "west", "prop", "put", "on", "held",
-                "facing", "size", "backdrop", "turn", "cast", "dancer", "starts", "loop", "say", "front", "stageLeft", "stageRight" }
+                "facing", "size", "backdrop", "turn", "cast", "dancer", "starts", "loop", "say", "front", "stageLeft", "stageRight",
+                // M4 (DESIGN.md 7): the words for how things look
+                "style", "describe", "picture" }
             .Concat(Parser.ShapeKinds)
             .Concat(Parser.Moves.Keys).Concat(Parser.Sides.Keys).Concat(Bamen.Core.Semantics.Binder.Parts.Keys)
             .Concat(Enum.GetNames<ShotSize>().Concat(Enum.GetNames<ShotAngle>()).Select(n => n.ToLowerInvariant()));

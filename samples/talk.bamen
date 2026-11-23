@@ -1,6 +1,7 @@
 // The letter (M3, DESIGN.md 6): a room, two people cast one by one from talk.shosa, a letter that
 // changes hands at 6.5 s, and the lines they say. wide, the two shoulders, the letter, wide.
 title "The letter"
+style "a quiet Japanese film, 35mm, soft warm dusk light through the window"   // M4: in every shot's prompt (bamen guides)
 
 room 6x5 height 2.4                       // the middle of the floor is 0 0; +z is the south wall, where the audience would be
 window north at 0 width 1.6               // the backdrop shows through it
@@ -10,11 +11,16 @@ chair at -0.9 -1.9 facing table
 shelf at -2.6 -2.0 facing front
 prop lamp "lamp.glb" on table
 backdrop "dusk.png"
+describe room "a small old Tokyo apartment, wooden floor, plaster walls, a window over the city"
+describe lamp "a brass table lamp"
 
 cast hanako "talk.shosa" dancer hanako  at -0.5 -0.3  facing taro
 cast taro   "talk.shosa" dancer taro    at 0.5 -0.3   facing hanako
 prop letter "letter.glb" held hanako.rightHand
 put letter held taro.rightHand at 6.5s    // the hands meet at 6 s (talk.shosa)
+describe hanako "a young woman with short black hair in a navy cardigan"
+describe taro "a young man with glasses in a white shirt"
+describe letter "a cream envelope with a red wax seal"
 
 shot 1 wide           0s-3s    look hanako taro
 shot 2 medium         2.5s     over taro  look hanako
