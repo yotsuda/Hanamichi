@@ -8,7 +8,7 @@
 | M1 | カメラの解決：肩越し、dolly、pan、tilt、orbit、follow、動く対象を追う | 「撮影の言葉で書くとカメラが解かれる」デモ。手で置いたカメラと見比べる | 文法決定 (DESIGN.md 4.2)。実装した (4.4)：コマごとのカメラ、dolly・truck・crane・pan・tilt・orbit・follow、肩越し、`at`・`lens`、BM2003。見比べの試行 (4.5)、試行の後の直し (4.6)。**閉じた (2026-11-23)** |
 | M2 | 映像の文法の検査 (DESIGN.md 1.5) と診断、上からの配置図 | 180 度の線を越えると配置図が赤くなるデモ | 文法決定 (DESIGN.md 5.2、判断を任された)。実装した (5.3、5.4)：`line`・`cross`、BM3001〜3008、`bamen plan`、シートとプレビュー・MP4 の配置図。見本 `samples/line.bamen`。**閉じた (2026-11-23)** |
 | M3 | セットと物：テキストの部屋、glTF の素材、360 度の背景、1 人ずつの `cast` (と台詞の文字) | 短い会話の場面 | 文法決定 (DESIGN.md 6.2、3 点とも第 1 案)。細部は 6.3。Shosa に依頼 1・2。**実装した (6.4)**：見本 `samples/talk.bamen`、MP4 は `tools\test-extension-host.ps1 -File talk.bamen`。背景の向きを直した (6.4.1)。**閉じた (2026-11-23)** |
-| M4 | 書き出し：glTF (カメラ込み)、OpenTimelineIO、動画生成 AI 向けの下絵 (深度・骨格・線画) | Bamen の V コンテ → 動画生成 AI の本番の絵 | 案を書いた (DESIGN.md 7)。決める点は 7.2 |
+| M4 | 書き出し：glTF (カメラ込み)、OpenTimelineIO、動画生成 AI 向けの下絵 (深度・骨格・線画) | Bamen の V コンテ → 動画生成 AI の本番の絵 | 文法決定 (DESIGN.md 7.2、3 点とも第 1 案：下絵＋OTIO で glTF は後、この PC で生成を走らせる、`describe`・`style`) |
 | M5 | 台詞：字幕、音声合成、口の形 (Shosa の歌の口を流用) | 台詞つきの V コンテ | — |
 | M6 | 人型以外の骨のあるモデル (動物、乗り物) | — | — |
 
@@ -34,4 +34,6 @@
 16. ~~ユーザーが `out\hosttest\talk.mp4` (またはプレビュー F5 で `samples/talk.bamen`) を見て M3 を閉じるか決める。~~ (2026-11-23、背景の向きを直した MP4 で閉じた)
 17. Shosa の依頼 1 (座る) が `fixed` になったら、`chair`・`sofa` の座面に合わせて座る会話の見本を足す (DESIGN.md 6.2 の 1)。
 18. ~~M4 の文法の案 (書き出し：glTF、OpenTimelineIO、動画生成 AI 向けの下絵)。製品の向きに関わるので案をユーザーに見せる。~~ (2026-11-23。DESIGN.md 7：決める点 7.2、自分で決める細部 7.3)
-19. ユーザーが M4 の 3 点 (DESIGN.md 7.2：範囲、生成をこの PC で走らせるか、`describe`・`style` を言語に持つか) を決める。
+19. ~~ユーザーが M4 の 3 点 (DESIGN.md 7.2：範囲、生成をこの PC で走らせるか、`describe`・`style` を言語に持つか) を決める。~~ (2026-11-23、3 点とも第 1 案)
+20. M4 の実装 1：`describe`・`style`、`bamen guides` (depth・pose・lines・mask の連番と MP4、`prompt.json`)、`bamen otio`。見本は `samples/talk.bamen` に describe を足す。
+21. M4 の実装 2：ComfyUI と開いたモデル (Wan2.2 Fun Control か LTX-2.3、許諾を見て) をこの PC に入れ、`tools\generate.ps1` で `talk.bamen` の 2〜3 カットを生成し、灰色の V コンテと本番の絵を並べた動画にする。

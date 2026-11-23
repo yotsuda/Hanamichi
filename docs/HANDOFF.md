@@ -26,7 +26,7 @@
 - **M3 を実装した (2026-11-23、DESIGN.md 6.4)**：`room`・`open`・`window`・`door`、組み込みの形 (table chair sofa shelf bed box)、`prop` (glb の箱を Core が読む。glb なしは灰色の箱)、`put`、`backdrop`、`cast` (1 人ずつを合成した `Dance` に。`Scenes/Casting.cs`)、`insert`、`say`。部屋の中に解くカメラ (BM2005・BM3009)、遮蔽に家具と物、BM1025 (骨が家具を通る)、BM3010・BM1026。check・シート (z バッファで灰色の部屋)・配置図・プレビュー (`editors/vscode/src/preview/set.js`：部屋・glb・背景の球・字幕、MP4 にも字幕) に出る。試験 94 件。
 - 見本 `samples/talk.bamen` + `talk.shosa`、素材は `tools\make-sample-assets.ps1` が作る (`letter.glb`・`lamp.glb`・`dusk.png`)。本物の VS Code で `tools\test-extension-host.ps1 -File talk.bamen` を通し、`out\hosttest\talk.mp4` とカットごとのコマを見た (窓の外の夕暮れ、字幕、手紙の insert)。
 - **M3 はユーザーが閉じた (2026-11-23)**。17 (座るの見本) は Shosa 依頼 1 待ち。
-- **M4 の案を書いた (2026-11-23、`docs/DESIGN.md` 7)**：書き出し。**次は ROADMAP 19**：ユーザーが 7.2 の 3 点 (範囲、生成をこの PC で走らせるか、`describe`・`style`) を決める。細部は 7.3 に自分で決めた。
+- **M4 の案を書いた (2026-11-23、`docs/DESIGN.md` 7)**：書き出し。**7.2 の 3 点はユーザーが第 1 案に決めた**：下絵＋OTIO (glTF は後)、この PC で生成を走らせる (モデルを入れるのも許された)、`describe`・`style` を持つ。細部は 7.3。**次は ROADMAP 20** (guides・otio・describe の実装)、そのあと 21 (ComfyUI で生成)。
 - 背景の向きを数で確かめたら、真ん中が東で鏡像だった → 直した (DESIGN.md 6.4.1：真ん中が北、`turn 90` で東。試験は `editors\vscode` の `npm test`、`tools\build.ps1` からも)。MP4 を撮り直し、北の窓に夕日が正面から映る。
 - 自動で確かめていないこと (M3)：VRM の人を `facing` で回したときの腰の `turns`。
 
