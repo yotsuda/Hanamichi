@@ -60,8 +60,10 @@ public static class CheckReport
                 {
                     var p = pose.Position;
                     double pitch = Math.Round(pose.Pitch, 1);
+                    var a = pose.Aim;
                     return $"({N(p.X)}, {N(p.Y)}, {N(p.Z)}), {N((pose.Aim - p).Length)} m from what it frames, "
-                        + $"{(pitch == 0 ? "level" : pitch > 0 ? $"looking up {N(pitch)}°" : $"looking down {N(-pitch)}°")}, {N(pose.FocalLength)} mm";
+                        + $"{(pitch == 0 ? "level" : pitch > 0 ? $"looking up {N(pitch)}°" : $"looking down {N(-pitch)}°")}, {N(pose.FocalLength)} mm, "
+                        + $"aiming at ({N(a.X)}, {N(a.Y)}, {N(a.Z)})";
                 }
                 yield return $"    camera at {Pose(camera.Start)}";
                 if (camera.Moves)

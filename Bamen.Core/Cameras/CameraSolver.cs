@@ -209,6 +209,8 @@ public static class CameraSolver
             return SolveAt(s, at);
         if (shot.Over is { } over)
             return SolveOver(s, over);
+        if (figures.Count >= 2)
+            KeepApart(s, side, left, figures, diagnostics);
 
         var move = shot.Move;
         switch (move?.Kind)
@@ -691,6 +693,109 @@ public static class CameraSolver
         double pitch = Math.Atan2(toward.Y, toward.Flat.Length);
         var pose = CameraPose.Looking(stand, CameraPose.Direction(yaw, pitch), lens, toward.Length);
         return new SolvedCamera(s.Shot, [pose], pose.Pitch, s.Front, s.First, s.Last);
+    }
+
+    /// <summary>Above this overlap the dancers of a shot are taken to stand one behind another; below <see cref="ApartEnough"/>, apart (DESIGN.md 4.6).</summary>
+    private const double Overlapping = 0.5, ApartEnough = 0.15;
+
+    /// <summary>Room about each body, in metres, when telling whether dancers stand apart: apart means a gap between them, not bodies just touching.</summary>
+    private const double ApartGap = 0.1;
+
+    /// <summary>How far round a side may be turned to keep the dancers apart, and the step, in degrees.</summary>
+    private const double MostTurn = 45, TurnStep = 5;
+
+    /// <summary>
+    /// DESIGN.md 4.6: several dancers seen from the side asked for may stand one behind another (three in a
+    /// row facing the audience, filmed `from left`). Then the side turns toward the subject's front by steps of
+    /// 5°, up to 45°, until they stand apart in the picture (a three-quarter view still reads as from the
+    /// left), or to the turn where they overlap least; BM2004 says so. From the front or the back, it tries
+    /// both ways.
+    /// </summary>
+    private static void KeepApart(Setup s, double side, Vec3 left, List<DanceFigure> figures, List<Diagnostic> diagnostics)
+    {
+        var points = s.All.ToList();
+        double pitch = Pitch(s.Shot.Angle);
+        Vec3 Toward(double a) => s.Front * Math.Cos(a) + left * Math.Sin(a);
+        double Overlap(double a) => MeanOverlap(s, Place(s.Size, s.WholeFigure, -Toward(a), pitch, s.Lens, points), figures);
+
+        double first = Overlap(side);
+        if (first <= Overlapping)
+            return;
+        // Toward the front: from the left (+) that is back toward 0, from the right (−) too.
+        double towardFront = Math.Sin(side) > 1e-9 ? -1 : 1;
+        double best = side, bestOverlap = first;
+        for (double turn = TurnStep; turn <= MostTurn + 1e-9 && bestOverlap >= ApartEnough; turn += TurnStep)
+        {
+            foreach (double way in Math.Abs(Math.Sin(side)) > 1e-9 ? [towardFront] : new[] { 1.0, -1.0 })
+            {
+                double a = side + way * turn * Math.PI / 180, overlap = Overlap(a);
+                if (overlap < bestOverlap - 1e-9)
+                {
+                    best = a;
+                    bestOverlap = overlap;
+                }
+                if (bestOverlap < ApartEnough)
+                    break;
+            }
+        }
+        if (best == side)
+            return;
+        s.TowardCamera = Toward(best);
+        double degrees = Math.Abs(best - side) * 180 / Math.PI;
+        string from = Output.Words.Of(s.Shot.Side);
+        string names = string.Join(", ", figures.Select(f => f.Name));
+        diagnostics.Add(new Diagnostic("BM2004", DiagnosticSeverity.Info, s.Shot.Syntax.Side?.Span ?? s.Shot.Syntax.Number.Span,
+            $"Shot {s.Shot.Number} is filmed {Math.Round(degrees)}° round from {from}{(Math.Abs(Math.Sin(side)) > 1e-9 ? " toward the front" : "")}: "
+            + $"from {from} itself {names} stand one behind another (they overlap {Math.Round(first * 100)}% in the picture, now {Math.Round(bestOverlap * 100)}%)."));
+    }
+
+    /// <summary>
+    /// How much the dancers stand one behind another in a pose's picture: at every third frame, the most any
+    /// two of them overlap across the picture (the shared width over the narrower one's), averaged over the
+    /// frames. Across, not by area: from high the one behind stands above the one in front, apart in a box
+    /// but still crowded in the picture (DESIGN.md 4.6). The arms are left out: held out over a neighbour,
+    /// they do not stand behind them.
+    /// </summary>
+    private static double MeanOverlap(Setup s, CameraPose pose, List<DanceFigure> figures)
+    {
+        double kx = pose.FocalLength / (SolvedCamera.SensorWidth / 2);
+        var body = Enumerable.Range(0, s.Joints.Count)
+            .Where(j => !s.Dance.Joints[j].Contains("Elbow") && !s.Dance.Joints[j].Contains("Hand")).ToArray();
+        double total = 0;
+        int frames = 0;
+        for (int f = s.First; f <= s.Last; f += 3)
+        {
+            var spans = new List<(double Low, double High)>();
+            foreach (var figure in figures)
+            {
+                double low = double.MaxValue, high = double.MinValue;
+                foreach (int j in body)
+                {
+                    var (x, _, depth) = pose.Project(figure.Joint(f, j));
+                    if (depth <= 0)
+                        continue;
+                    double r = ((j == s.Joints.Head ? HeadRadius : Limb) + ApartGap) / depth * kx;
+                    low = Math.Min(low, x - r);
+                    high = Math.Max(high, x + r);
+                }
+                if (high > low)
+                    spans.Add((low, high));
+            }
+            double most = 0;
+            for (int a = 0; a < spans.Count; a++)
+            {
+                for (int b = a + 1; b < spans.Count; b++)
+                {
+                    double shared = Math.Min(spans[a].High, spans[b].High) - Math.Max(spans[a].Low, spans[b].Low);
+                    double narrower = Math.Min(spans[a].High - spans[a].Low, spans[b].High - spans[b].Low);
+                    if (shared > 0 && narrower > 0)
+                        most = Math.Max(most, shared / narrower);
+                }
+            }
+            total += most;
+            frames++;
+        }
+        return frames == 0 ? 0 : total / frames;
     }
 
     /// <summary>

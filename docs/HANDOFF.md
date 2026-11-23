@@ -16,7 +16,9 @@
 - リポジトリを GitHub に public で出した (2026-11-23、`yotsuda/Bamen`。push はユーザー)。
 - **M1 の文法はユーザーが 9 点とも第 1 案に決めた** (`docs/DESIGN.md` 4.2)。**実装した** (4.4)：カメラはコマごとの姿 (`SolvedCamera.Poses`)、dolly・truck・crane・pan・tilt・orbit・follow、肩越し (`over`)、手で置くカメラ (`at`、`lens`)、BM2003 (固定カメラで対象が小さい)、組み合わせの誤り BM1017〜1023。JSON と拡張のプレビュー・MP4 も動くカメラをなぞる。見本は `samples/camera-moving.bamen` (シートは `tools\build.ps1` が `out\sample\camera-moving.png` に)。試験 60 件。本物の VS Code で `tools\test-extension-host.ps1 -Lily -File camera-moving.bamen` を通し、動くコマを見た。
 - 見比べ (ROADMAP 8) は済んだ：`bamen sheet A --against B`、試行は `trials/m1-hand/` と DESIGN.md 4.5。**手で置いたカメラも 3 回見て直せばほぼ同じ質** (別のエージェント、39 回の呼び出し・7 分)。`from left` の群れは解いた方が一列に重なり、手の方が良かった。
-- ユーザーがプレビュー (F5) で M1 の動きを見るのはこれから。次は ROADMAP 9 (M1 を閉じるか、`from` の重なり、1.1 の言い方)。
+- **ユーザーの方針 (2026-11-23)**：「これはあなた (Claude) が使う道具だから、便利だと思うように直して」。道具の使い勝手 (解き方の細部、診断、出力、文法書) は自分で決めて実装し、判断を仰がない。大きな方向 (段の目標、製品の絵) は従来どおり案を見せる。
+- その方針で直した (DESIGN.md 4.6)：群れを横から撮ると重なる → 側を正面寄りへ回す (BM2004)、`check` が見る点を出す、1.1 の値打ちの言い方を改めた、**`docs/GRAMMAR_FOR_LLM.md`** (エージェント向けの文法書。試験が語の漏れを見張る)。**M1 は閉じた**。試験 63 件。
+- ユーザーがプレビュー (F5) で M1 の動きを見るのはいつでも。次は ROADMAP 10 (M2 の案：映像の文法の検査と上からの配置図)。
 
 ## よく使うコマンド
 
@@ -37,6 +39,7 @@ tools\test-extension-host.ps1 [-Lily] [-File camera-moving.bamen]   # 本物の 
 
 - `docs/ROADMAP.md` — 段の計画と次の一手。
 - `docs/DESIGN.md` — 設計の決定とその理由。
+- `docs/GRAMMAR_FOR_LLM.md` — 言語の全体 (エージェント向け、手で書く。語を足したら直す。試験が見張る)。
 - 隣のリポジトリ：`C:\MyProj\Shosa` (動きの供給元。`shosa clip` を読む。拡張の基盤もここから写す)、`C:\MyProj\LilySharp` (曲)。
 
 ## 決まりごと

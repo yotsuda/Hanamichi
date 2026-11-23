@@ -277,6 +277,26 @@ public class MoveTests
     }
 
     [Fact]
+    public void FromTheSideARowOfDancersIsFilmedFromAThreeQuarterView()
+    {
+        // Three in a row across the stage, facing the audience: from the left they stand one behind another.
+        var row = Dance(("alice", _ => Pose(0, 0)), ("bob", _ => Pose(-1.6, 0)), ("carol", _ => Pose(1.6, 0)));
+        var front = Compile("shot 1 wide bars 1-4 look alice bob carol", row);
+        Assert.DoesNotContain(front.Diagnostics, d => d.Code == "BM2004");
+        Assert.True(front.Cameras[0].Position.Z > 3 && Math.Abs(front.Cameras[0].Position.X) < 0.5);
+
+        var side = Compile("shot 1 wide bars 1-4 look alice bob carol from left", row);
+        NoErrors(side);
+        Assert.Contains(side.Diagnostics, d => d.Code == "BM2004" && d.Severity == DiagnosticSeverity.Info);
+        // Still on the left (+x), but turned toward the front (+z), and the three apart across the picture.
+        var camera = side.Cameras[0];
+        double degrees = Math.Atan2(camera.Position.X, camera.Position.Z) * 180 / Math.PI;
+        Assert.InRange(degrees, 45, 85);
+        var xs = new[] { "bob", "alice", "carol" }.Select(n => camera.Project(Joint(row, n, 0, "chest")).X).Order().ToArray();
+        Assert.True(xs[1] - xs[0] > 0.15 && xs[2] - xs[1] > 0.15);
+    }
+
+    [Fact]
     public void TheComparisonPairsTheShotsByNumber()
     {
         var words = Compile("shot 1 wide bars 1-2 look alice\nshot 2 medium bars 3-4 look alice", Still);
@@ -288,6 +308,23 @@ public class MoveTests
         Assert.True(row > 200);
         Assert.Equal(one.Height + 2 * row, both.Height);
         Assert.Equal(one.Width, both.Width);
+    }
+
+    [Fact]
+    public void TheGrammarForAgentsNamesEveryWordOfTheLanguage()
+    {
+        string folder = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(folder, "Bamen.slnx")))
+            folder = Path.GetDirectoryName(folder)!;
+        string grammar = File.ReadAllText(Path.Combine(folder, "docs", "GRAMMAR_FOR_LLM.md"));
+        var words = new[] { "title", "dance", "shot", "bars", "beats", "look", "from", "over", "at", "lens", "to", "in", "out", "up", "down" }
+            .Concat(Parser.Moves.Keys).Concat(Parser.Sides.Keys).Concat(Bamen.Core.Semantics.Binder.Parts.Keys)
+            .Concat(Enum.GetNames<ShotSize>().Concat(Enum.GetNames<ShotAngle>()).Select(n => n.ToLowerInvariant()));
+        // The code in the file: `spans` and ``` blocks; every word of the language is somewhere in it.
+        string code = string.Join("\n", System.Text.RegularExpressions.Regex.Matches(grammar, "```.*?```|`[^`\n]+`",
+            System.Text.RegularExpressions.RegexOptions.Singleline).Select(m => m.Value));
+        foreach (string word in words)
+            Assert.Matches($@"(?<![\w-]){System.Text.RegularExpressions.Regex.Escape(word)}(?![\w-])", code);
     }
 
     [Fact]

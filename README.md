@@ -34,7 +34,8 @@ out of frame or hidden behind a wall).
   name, and one shot changed while the rest stay. The frames can go to a video model as guides.
 - **Music videos and dance videos** from Lily# songs and Shosa choreography.
 - **Cutscenes** for small game teams, exported with the camera.
-- **Agents.** The whole language is one text an agent reads; the compiler checks what it wrote and draws it.
+- **Agents.** The whole language is one text an agent reads ([docs/GRAMMAR_FOR_LLM.md](docs/GRAMMAR_FOR_LLM.md));
+  the compiler checks what it wrote and draws it.
 
 It does not render the final picture, model in 3D, or make movement (Shosa and other sources do).
 
