@@ -47,12 +47,25 @@ public static class CheckReport
             double startBeat = dance.BeatAt(shot.Start), endBeat = dance.BeatAt(shot.End);
             string where = $"{N(shot.Start)}-{N(shot.End)} s ({N(shot.Length)} s), beats {N(startBeat + 1)}-{N(endBeat)}";
             string look = shot.Look.Count > 0 ? string.Join(" ", shot.Look) : "(nothing)";
-            yield return $"  shot {shot.Number}: {where}; {Words.Of(shot.Size)} {Words.Of(shot.Angle)} from {Words.Of(shot.Side)}; look {look}";
+            string how = shot.At is null && shot.Over is null
+                ? $"{(shot.Size is { } size ? Words.Of(size) + " " : "")}{Words.Of(shot.Angle)} from {Words.Of(shot.Side)}"
+                : shot.At is { } at ? FormattableString.Invariant($"{(shot.Size is { } s ? Words.Of(s) + " " : "")}at {N(at.X)} {N(at.Y)} {N(at.Z)}") + (shot.Lens is { } l ? $" lens {N(l)}" : "")
+                : $"{(shot.Size is { } s2 ? Words.Of(s2) + " " : "")}{Words.Of(shot.Angle)}";
+            if (shot.Over is { } over)
+                how += $" over {over}";
+            yield return $"  shot {shot.Number}: {where}; {how}; look {look}" + (shot.Move is { } move ? $"; {Words.Of(move)}" : "");
             if (compilation.Cameras.FirstOrDefault(c => c.Shot == shot) is { } camera)
             {
-                var p = camera.Position;
-                yield return $"    camera at ({N(p.X)}, {N(p.Y)}, {N(p.Z)}), {N((camera.Aim - p).Length)} m from what it frames, "
-                    + $"{(camera.Pitch == 0 ? "level" : camera.Pitch > 0 ? $"looking up {N(camera.Pitch)}°" : $"looking down {N(-camera.Pitch)}°")}, {camera.FocalLength} mm";
+                string Pose(Cameras.CameraPose pose)
+                {
+                    var p = pose.Position;
+                    double pitch = Math.Round(pose.Pitch, 1);
+                    return $"({N(p.X)}, {N(p.Y)}, {N(p.Z)}), {N((pose.Aim - p).Length)} m from what it frames, "
+                        + $"{(pitch == 0 ? "level" : pitch > 0 ? $"looking up {N(pitch)}°" : $"looking down {N(-pitch)}°")}, {N(pose.FocalLength)} mm";
+                }
+                yield return $"    camera at {Pose(camera.Start)}";
+                if (camera.Moves)
+                    yield return $"    ends at {Pose(camera.End)}";
             }
         }
     }

@@ -4,11 +4,12 @@
 #
 #   tools\test-extension-host.ps1          only the extension in editors\vscode: the MP4 is silent (no Lily#)
 #   tools\test-extension-host.ps1 -Lily    with the Lily# extensions installed on this PC: the MP4 has the song
+#   tools\test-extension-host.ps1 -File camera-moving.bamen    another file of samples\ (its name names the MP4)
 #
 # A window of VS Code opens for a minute or so, with its own empty profile (a temp folder), so the VS Code
 # you have open is not touched. The MP4 is left in out\hosttest\dance.mp4, and with ffmpeg on the PATH a
-# frame of each shot beside it (shot1.png …).
-param([switch]$Lily)
+# frame of each shot beside it (shot1.png …; a moving shot also shot1a.png and shot1b.png, near its start and end).
+param([switch]$Lily, [string]$File = 'dance.bamen')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -21,7 +22,7 @@ New-Item -ItemType Directory -Force $work | Out-Null
 Copy-Item (Join-Path $root 'samples\*') $work   # a copy: the test edits dance.bamen (and undoes it)
 $keep = Join-Path $root 'out\hosttest'
 New-Item -ItemType Directory -Force $keep | Out-Null
-$mp4 = Join-Path $keep 'dance.mp4'
+$mp4 = Join-Path $keep ([IO.Path]::ChangeExtension($File, '.mp4'))
 Remove-Item $mp4, (Join-Path $keep 'shot*.png') -ErrorAction SilentlyContinue
 
 $arguments = @(
@@ -46,6 +47,7 @@ $arguments += $work
 
 $env:BAMEN_HOSTTEST_OUT = Join-Path $temp 'report.json'
 $env:BAMEN_HOSTTEST_MP4 = $mp4
+$env:BAMEN_HOSTTEST_FILE = $File
 try {
     $process = Start-Process $exe -ArgumentList ($arguments | ForEach-Object { '"' + $_ + '"' }) -PassThru -Wait
     if (Test-Path $env:BAMEN_HOSTTEST_OUT) {
@@ -65,16 +67,23 @@ try {
 
     # A frame from the middle of each shot, to look at.
     if ((Test-Path $mp4) -and (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-        $cameras = & (Join-Path $root 'Bamen.Cli\bin\Debug\net10.0\bamen.exe') cameras (Join-Path $root 'samples\dance.bamen') | ConvertFrom-Json
+        $cameras = & (Join-Path $root 'Bamen.Cli\bin\Debug\net10.0\bamen.exe') cameras (Join-Path $root "samples\$File") | ConvertFrom-Json
         foreach ($shot in $cameras.shots) {
-            $at = ($shot.start + $shot.end) / 2
-            $png = Join-Path $keep "shot$($shot.shot).png"
-            cmd /d /s /c "ffmpeg -v error -y -ss $at -i `"$mp4`" -frames:v 1 -vf scale=640:-2 `"$png`" < NUL"
-            if (Test-Path $png) { $png }
+            $times = [ordered]@{ '' = ($shot.start + $shot.end) / 2 }
+            if ($shot.frames) {
+                $times['a'] = $shot.start + 0.1
+                $times['b'] = $shot.end - 0.1
+            }
+            foreach ($suffix in $times.Keys) {
+                $png = Join-Path $keep "shot$($shot.shot)$suffix.png"
+                $at = [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0:0.###}', $times[$suffix])
+                cmd /d /s /c "ffmpeg -v error -y -ss $at -i `"$mp4`" -frames:v 1 -vf scale=640:-2 `"$png`" < NUL"
+                if (Test-Path $png) { $png }
+            }
         }
         cmd /d /s /c "ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,duration -of compact `"$mp4`" < NUL"
     }
 } finally {
-    Remove-Item Env:\BAMEN_HOSTTEST_OUT, Env:\BAMEN_HOSTTEST_MP4
+    Remove-Item Env:\BAMEN_HOSTTEST_OUT, Env:\BAMEN_HOSTTEST_MP4, Env:\BAMEN_HOSTTEST_FILE
     Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue
 }

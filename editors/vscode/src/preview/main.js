@@ -3,7 +3,8 @@
 //   - the 'clip' message also has `shots` ({ shot, start, end, src, len, label, position, aim, up, verticalFov },
 //     seconds and metres) and `title`. With the Shots box on (the default) the camera is the shot's at every
 //     moment, the frame is 16:9 (the shots are solved for it), and play and the MP4 end with the last shot.
-//     With it off, the camera is Shosa's free one.
+//     With it off, the camera is Shosa's free one. A moving camera (M1) also has `firstFrame` and `frames`
+//     ([position, aim, up, verticalFov] flat, one array a frame of the clip).
 //   - 'active' lights up the line of the shot shown, and 'cursor' on a shot line goes to that shot: the
 //     spans and sections of the clip are offsets into the Shosa file, not this one, so they are not used.
 //   - no Model or Audio export, no click on a limb.
@@ -191,11 +192,23 @@ function endBeat() {
 function cutCamera(seconds) {
   const shot = shotAt(seconds);
   if (!shot) return;
-  camera.position.fromArray(shot.position);
-  controls.target.fromArray(shot.aim);
+  let fov = shot.verticalFov;
+  if (shot.frames && shot.frames.length > 1 && clip) {
+    // A moving camera (Bamen M1): its pose at every frame from firstFrame, between two frames by a straight line.
+    const at = Math.min(Math.max(seconds * clip.fps - shot.firstFrame, 0), shot.frames.length - 1);
+    const i = Math.min(Math.floor(at), shot.frames.length - 2), t = at - i;
+    const a = shot.frames[i], b = shot.frames[i + 1];
+    const v = k => a[k] + (b[k] - a[k]) * t;
+    camera.position.set(v(0), v(1), v(2));
+    controls.target.set(v(3), v(4), v(5));   // the up (6-8) is level, as three.js's own: no roll
+    fov = v(9);
+  } else {
+    camera.position.fromArray(shot.position);
+    controls.target.fromArray(shot.aim);
+  }
   camera.lookAt(controls.target);
-  if (Math.abs(camera.fov - shot.verticalFov) > 1e-6) {
-    camera.fov = shot.verticalFov;
+  if (Math.abs(camera.fov - fov) > 1e-6) {
+    camera.fov = fov;
     camera.updateProjectionMatrix();
   }
   const label = shot.shot + '  ' + shot.label;

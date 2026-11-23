@@ -37,25 +37,30 @@ public static class CamerasJson
                 w.WriteNumber("end", R(shot.End));
                 w.WriteNumber("firstFrame", c.FirstFrame);
                 w.WriteNumber("lastFrame", c.LastFrame);
-                w.WriteString("size", Words.Of(shot.Size));
+                if (shot.Size is { } size)
+                    w.WriteString("size", Words.Of(size));
                 w.WriteString("angle", Words.Of(shot.Angle));
                 w.WriteString("from", Words.Of(shot.Side));
+                if (shot.Move is { } move)
+                    w.WriteString("move", Words.Of(move));
+                if (shot.Over is { } over)
+                    w.WriteString("over", over.ToString());
+                if (shot.At is { } at)
+                    Vector(w, "at", at);
                 w.WriteStartArray("look");
                 foreach (var t in shot.Look)
                     w.WriteStringValue(t.ToString());
                 w.WriteEndArray();
                 Vector(w, "facing", c.Facing);
-                w.WriteStartObject("camera");
-                Vector(w, "position", c.Position);
-                Vector(w, "aim", c.Aim);
-                Vector(w, "forward", c.Forward);
-                Vector(w, "up", c.Up);
-                w.WriteNumber("focalLength", c.FocalLength);
-                w.WriteNumber("verticalFov", R(c.VerticalFov));
-                w.WriteNumber("horizontalFov", R(c.HorizontalFov));
-                w.WriteNumber("pitch", R(c.Pitch));
-                w.WriteNumber("distance", R((c.Aim - c.Position).Length));
-                w.WriteEndObject();
+                Pose(w, "camera", c.Start);
+                if (c.Moves)
+                {
+                    // A moving camera: its pose at every frame from firstFrame to lastFrame.
+                    w.WriteStartArray("frames");
+                    foreach (var pose in c.Poses)
+                        Pose(w, null, pose);
+                    w.WriteEndArray();
+                }
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -65,6 +70,24 @@ public static class CamerasJson
     }
 
     private static double R(double value) => Math.Round(value, 4);
+
+    private static void Pose(Utf8JsonWriter w, string? name, CameraPose c)
+    {
+        if (name is null)
+            w.WriteStartObject();
+        else
+            w.WriteStartObject(name);
+        Vector(w, "position", c.Position);
+        Vector(w, "aim", c.Aim);
+        Vector(w, "forward", c.Forward);
+        Vector(w, "up", c.Up);
+        w.WriteNumber("focalLength", R(c.FocalLength));
+        w.WriteNumber("verticalFov", R(c.VerticalFov));
+        w.WriteNumber("horizontalFov", R(c.HorizontalFov));
+        w.WriteNumber("pitch", R(c.Pitch));
+        w.WriteNumber("distance", R((c.Aim - c.Position).Length));
+        w.WriteEndObject();
+    }
 
     private static void Vector(Utf8JsonWriter w, string name, Vec3 v)
     {

@@ -1,0 +1,10 @@
+// M1: the camera moving (DESIGN.md 4.1), on Shosa's 8-bar dance.
+title "Dance, the camera moving"
+dance "dance.shosa"
+
+shot 1 wide   eye   bars 1-2   look alice bob carol  dolly in
+shot 2 medium       bars 3-4   look alice  orbit left 90
+shot 3 medium       bars 5     look alice  over bob
+shot 4 close  low   bars 6     look alice.face  follow
+shot 5 wide         bars 7     look carol  pan
+shot 6 medium       bars 8     at 3 1.5 4  lens 50  look bob

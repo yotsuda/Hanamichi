@@ -42,13 +42,13 @@ exports.run = async function run() {
 
   try {
     const folder = vscode.workspace.workspaceFolders[0].uri.fsPath;
-    const document = await vscode.workspace.openTextDocument(path.join(folder, 'dance.bamen'));
+    const document = await vscode.workspace.openTextDocument(path.join(folder, process.env.BAMEN_HOSTTEST_FILE || 'dance.bamen'));
     const editor = await vscode.window.showTextDocument(document);
     report.lily = !!vscode.extensions.getExtension('yotsuda.lilysharp');
 
     // An unsaved edit: a shot that looks at no one. Its diagnostic comes from the text as the editor has it.
     const end = document.positionAt(document.getText().length);
-    await editor.edit(edit => edit.insert(end, '\nshot 4 wide 1s look nobody\n'));
+    await editor.edit(edit => edit.insert(end, '\nshot 99 wide 1s look nobody\n'));
     const found = await until('the diagnostic of the edit', () =>
       vscode.languages.getDiagnostics(document.uri).find(d => /nobody/.test(d.message)), 60).catch(() => undefined);
     check('an unsaved edit is read, and its diagnostic shown', found,

@@ -4,8 +4,8 @@ param(
     [switch]$Publish,                   # also publish bamen.exe self-contained for win-x64 into -Out
     [string]$Out = "$PSScriptRoot\..\out\cli"
 )
-# Builds the solution (Bamen.slnx), runs the tests, then `bamen check` on samples\dance.bamen (and its
-# cameras and sheet into out\sample): the sample
+# Builds the solution (Bamen.slnx), runs the tests, then `bamen check` on samples\dance.bamen and
+# samples\camera-moving.bamen (and their cameras and sheets into out\sample): the samples
 # is read through `shosa clip` (BAMEN_SHOSA, the PATH, then the Shosa extension for VS Code), so this also
 # says whether a shosa is found. With -Publish, bamen.exe goes to out\cli. Publishes nothing anywhere else.
 $ErrorActionPreference = 'Stop'
@@ -21,18 +21,20 @@ if (-not $NoTest) {
     cmd /d /s /c "dotnet test `"$root\Bamen.slnx`" -c $Configuration --no-build -v q -nologo < NUL"
     if ($LASTEXITCODE -ne 0) { throw "dotnet test failed" }
 
-    # The whole way through, with the real shosa: the sample has no problems.
+    # The whole way through, with the real shosa: the samples have no errors.
     $bamen = "$root\Bamen.Cli\bin\$Configuration\net10.0\bamen.exe"
-    "checking samples\dance.bamen"
-    & $bamen check "$root\samples\dance.bamen"
-    if ($LASTEXITCODE -ne 0) { throw "bamen check samples\dance.bamen failed (exit $LASTEXITCODE)" }
-    # Its cameras and its sheet, into out\sample, to look at.
     $sample = "$root\out\sample"
     New-Item -ItemType Directory -Force $sample | Out-Null
-    & $bamen cameras "$root\samples\dance.bamen" -o "$sample\dance.cameras.json"
-    if ($LASTEXITCODE -ne 0) { throw "bamen cameras samples\dance.bamen failed (exit $LASTEXITCODE)" }
-    & $bamen sheet "$root\samples\dance.bamen" -o "$sample\dance.png"
-    if ($LASTEXITCODE -ne 0) { throw "bamen sheet samples\dance.bamen failed (exit $LASTEXITCODE)" }
+    foreach ($name in 'dance', 'camera-moving') {
+        "checking samples\$name.bamen"
+        & $bamen check "$root\samples\$name.bamen"
+        if ($LASTEXITCODE -ne 0) { throw "bamen check samples\$name.bamen failed (exit $LASTEXITCODE)" }
+        # Its cameras and its sheet, into out\sample, to look at.
+        & $bamen cameras "$root\samples\$name.bamen" -o "$sample\$name.cameras.json"
+        if ($LASTEXITCODE -ne 0) { throw "bamen cameras samples\$name.bamen failed (exit $LASTEXITCODE)" }
+        & $bamen sheet "$root\samples\$name.bamen" -o "$sample\$name.png"
+        if ($LASTEXITCODE -ne 0) { throw "bamen sheet samples\$name.bamen failed (exit $LASTEXITCODE)" }
+    }
 }
 
 if ($Publish) {

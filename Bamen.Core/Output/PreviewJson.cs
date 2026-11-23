@@ -41,19 +41,32 @@ public static class PreviewJson
                 w.WriteNumber("end", R(shot.End));
                 w.WriteNumber("src", shot.Syntax.Span.Start);
                 w.WriteNumber("len", shot.Syntax.Span.Length);
-                // What the stage says while it plays: "2  medium low  alice".
-                var words = new List<string> { Words.Of(shot.Size) };
-                if (shot.Angle != ShotAngle.Eye)
-                    words.Add(Words.Of(shot.Angle));
-                if (shot.Side != ShotSide.Front)
-                    words.Add("from " + Words.Of(shot.Side));
-                words.Add(string.Join(" ", shot.Look.Select(t => t.ToString())));
-                w.WriteString("label", string.Join("  ", words));
+                // What the stage says while it plays: "2  medium low  alice  dolly in".
+                w.WriteString("label", Words.Label(shot));
                 Vector(w, "position", c.Position);
                 Vector(w, "aim", c.Aim);
                 Vector(w, "up", c.Up);
                 w.WriteNumber("verticalFov", R(c.VerticalFov));
-                w.WriteNumber("focalLength", c.FocalLength);
+                w.WriteNumber("focalLength", R(c.FocalLength));
+                if (c.Moves)
+                {
+                    // A moving camera: [position, aim, up, verticalFov] flat, one array a frame from firstFrame.
+                    w.WriteNumber("firstFrame", c.FirstFrame);
+                    w.WriteStartArray("frames");
+                    foreach (var pose in c.Poses)
+                    {
+                        w.WriteStartArray();
+                        foreach (var v in new[] { pose.Position, pose.Aim, pose.Up })
+                        {
+                            w.WriteNumberValue(R(v.X));
+                            w.WriteNumberValue(R(v.Y));
+                            w.WriteNumberValue(R(v.Z));
+                        }
+                        w.WriteNumberValue(R(pose.VerticalFov));
+                        w.WriteEndArray();
+                    }
+                    w.WriteEndArray();
+                }
                 w.WriteEndObject();
             }
             w.WriteEndArray();

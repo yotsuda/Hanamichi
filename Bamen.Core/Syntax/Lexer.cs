@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Bamen.Core.Syntax;
 
-public enum TokenKind { Word, Number, Seconds, String, Dash, Dot, Newline, Bad, End }
+public enum TokenKind { Word, Number, Seconds, Metres, String, Dash, Dot, Newline, Bad, End }
 
 /// <summary>
 /// A token. <see cref="Value"/> is the number for Number and Seconds, <see cref="Text"/> the word
@@ -14,7 +14,7 @@ public readonly record struct Token(TokenKind Kind, TextSpan Span, string Text, 
 /// Splits a .bamen file into tokens. A statement is one line, so line ends are tokens. `//` starts a
 /// comment to the end of the line. A word begins with a letter (any script: 花子 is a word) and may
 /// hold letters, digits, `_` and inner `-` (`front-left`). A number directly followed by `s` is
-/// seconds (`2s`, `1.5s`).
+/// seconds (`2s`, `1.5s`), by `m` metres (`0.5m`).
 /// </summary>
 public static class Lexer
 {
@@ -71,6 +71,11 @@ public static class Lexer
                 {
                     i++;
                     tokens.Add(new Token(TokenKind.Seconds, TextSpan.FromBounds(start, i), text[start..i], value));
+                }
+                else if (i < text.Length && text[i] == 'm' && !(i + 1 < text.Length && IsWordPart(text[i + 1])))
+                {
+                    i++;
+                    tokens.Add(new Token(TokenKind.Metres, TextSpan.FromBounds(start, i), text[start..i], value));
                 }
                 else
                 {

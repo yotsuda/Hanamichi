@@ -9,7 +9,8 @@ namespace Bamen.Core.Syntax;
 /// </code>
 /// After `shot N` the clauses come in any order, each at most once: a size (wide, medium, close),
 /// an angle (eye, low, high), a time (`bars A-B`, `beats A-B`, `2s-4s`, `2s`), `look` and its
-/// targets, `from` and a side. `look` takes the words after it up to the next clause word.
+/// targets, `from` and a side, and (M1, DESIGN.md 4.2) a movement, `over` and a dancer, `at X Y Z` and
+/// `lens N`. `look` takes the words after it up to the next clause word.
 /// </summary>
 internal sealed class Parser
 {
@@ -21,9 +22,16 @@ internal sealed class Parser
         ["back"] = ShotSide.Back, ["back-right"] = ShotSide.BackRight, ["right"] = ShotSide.Right, ["front-right"] = ShotSide.FrontRight,
     };
 
+    internal static readonly Dictionary<string, MoveKind> Moves = new()
+    {
+        ["dolly"] = MoveKind.Dolly, ["truck"] = MoveKind.Truck, ["crane"] = MoveKind.Crane, ["pan"] = MoveKind.Pan,
+        ["tilt"] = MoveKind.Tilt, ["orbit"] = MoveKind.Orbit, ["follow"] = MoveKind.Follow,
+    };
+
     /// <summary>The words that begin a clause of a shot: `look` stops at them.</summary>
     internal static bool IsClauseWord(string word) =>
-        Sizes.ContainsKey(word) || Angles.ContainsKey(word) || word is "bars" or "beats" or "look" or "from";
+        Sizes.ContainsKey(word) || Angles.ContainsKey(word) || Moves.ContainsKey(word)
+        || word is "bars" or "beats" or "look" or "from" or "over" or "at" or "lens";
 
     private readonly string _text;
     private readonly List<Token> _tokens;
@@ -123,6 +131,10 @@ internal sealed class Parser
         ShotTime? time = null;
         TextSpan? lookSpan = null;
         var look = new List<LookTarget>();
+        MoveSyntax? move = null;
+        OverSyntax? over = null;
+        AtSyntax? at = null;
+        Located<double>? lens = null;
 
         bool Once(bool already, Token token, string what)
         {
@@ -187,14 +199,276 @@ internal sealed class Parser
                         _at++;
                 }
             }
+            else if (token.Kind == TokenKind.Word && Moves.TryGetValue(token.Text, out var kind))
+            {
+                _at++;
+                var parsed = ParseMove(token, kind);
+                if (parsed is not null && Once(move is not null, token, "a movement (one a shot)"))
+                    move = parsed;
+            }
+            else if (token.Kind == TokenKind.Word && token.Text == "over")
+            {
+                _at++;
+                var parsed = ParseOver(token);
+                if (parsed is not null && Once(over is not null, token, "an `over`"))
+                    over = parsed;
+            }
+            else if (token.Kind == TokenKind.Word && token.Text == "at")
+            {
+                _at++;
+                var parsed = ParseAt(token);
+                if (parsed is not null && Once(at is not null, token, "a place (`at`)"))
+                    at = parsed;
+            }
+            else if (token.Kind == TokenKind.Word && token.Text == "lens")
+            {
+                _at++;
+                if (Current.Kind == TokenKind.Number)
+                {
+                    var value = Current;
+                    _at++;
+                    int lensEnd = value.Span.End;
+                    if (Current.Kind == TokenKind.Word && Current.Text == "mm" && Current.Span.Start == value.Span.End)
+                    {
+                        lensEnd = Current.Span.End;
+                        _at++;
+                    }
+                    if (Once(lens is not null, token, "a lens"))
+                        lens = new Located<double>(value.Value, TextSpan.FromBounds(token.Span.Start, lensEnd));
+                }
+                else
+                {
+                    Error("BM0002", Here, "`lens` is followed by the focal length in mm (35 mm full frame): lens 50.");
+                }
+            }
             else
             {
-                Error("BM0006", token.Span, $"'{token.Text}' is not part of a shot. A shot takes a size (wide, medium, close), an angle (eye, low, high), a time (bars 1-4, beats 1-8, 2s-4s, 2s), `look` and what it looks at, and `from` and a side.");
+                Error("BM0006", token.Span, $"'{token.Text}' is not part of a shot. A shot takes a size (wide, medium, close), an angle (eye, low, high), a time (bars 1-4, beats 1-8, 2s-4s, 2s), `look` and what it looks at, `from` and a side, a movement (dolly, truck, crane, pan, tilt, orbit, follow), `over` and a dancer, `at X Y Z` and `lens N`.");
                 _at++;
             }
         }
         int end = _tokens[_at - 1].Span.End;
-        return new ShotSyntax(TextSpan.FromBounds(start, end), number, size, angle, time, lookSpan, look, side);
+        return new ShotSyntax(TextSpan.FromBounds(start, end), number, size, angle, time, lookSpan, look, side, move, over, at, lens);
+    }
+
+    private bool TakeWord(string word)
+    {
+        if (Current.Kind == TokenKind.Word && Current.Text == word)
+        {
+            _at++;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// A movement and what follows it (DESIGN.md 4.2): `dolly in|out [to SIZE | Nm]`, `truck left|right [Nm]`,
+    /// `crane up|down [to ANGLE | Nm]`, `pan [left|right N]`, `tilt [up|down N]`, `orbit left|right [N]`, `follow`.
+    /// </summary>
+    private MoveSyntax? ParseMove(Token keyword, MoveKind kind)
+    {
+        int end = keyword.Span.End;
+        MoveWay Way(params (string Word, MoveWay Way)[] ways)
+        {
+            foreach (var (word, way) in ways)
+            {
+                if (Current.Kind == TokenKind.Word && Current.Text == word)
+                {
+                    end = Current.Span.End;
+                    _at++;
+                    return way;
+                }
+            }
+            return MoveWay.None;
+        }
+
+        string name = keyword.Text;
+        MoveWay way;
+        double? amount = null;
+        Located<ShotSize>? toSize = null;
+        Located<ShotAngle>? toAngle = null;
+
+        // Metres for dolly, truck and crane: `0.5m`. A bare number is a slip worth naming.
+        bool Metres()
+        {
+            if (Current.Kind == TokenKind.Metres)
+            {
+                amount = Current.Value;
+                end = Current.Span.End;
+                _at++;
+                return true;
+            }
+            if (Current.Kind == TokenKind.Number)
+            {
+                Error("BM0002", Current.Span, $"Write the distance in metres: {name} … {Current.Text}m.");
+                _at++;
+                return true;
+            }
+            return false;
+        }
+        // Degrees for pan, tilt and orbit: a bare number.
+        bool Degrees()
+        {
+            if (Current.Kind == TokenKind.Number)
+            {
+                amount = Current.Value;
+                end = Current.Span.End;
+                _at++;
+                return true;
+            }
+            if (Current.Kind == TokenKind.Metres)
+            {
+                Error("BM0002", Current.Span, $"`{name}` turns by degrees, a bare number: {name} … 30.");
+                _at++;
+                return true;
+            }
+            return false;
+        }
+
+        switch (kind)
+        {
+            case MoveKind.Dolly:
+                way = Way(("in", MoveWay.In), ("out", MoveWay.Out));
+                if (way == MoveWay.None)
+                {
+                    Error("BM0002", Here, "`dolly` is followed by `in` or `out`: dolly in, dolly in to close, dolly out 0.5m.");
+                    return null;
+                }
+                if (TakeWord("to"))
+                {
+                    if (Current.Kind == TokenKind.Word && Sizes.TryGetValue(Current.Text, out var s))
+                    {
+                        toSize = new Located<ShotSize>(s, Current.Span);
+                        end = Current.Span.End;
+                        _at++;
+                    }
+                    else
+                    {
+                        Error("BM0002", Here, "`to` is followed by the size the dolly ends at: wide, medium or close.");
+                    }
+                }
+                else
+                {
+                    Metres();
+                }
+                break;
+            case MoveKind.Truck:
+                way = Way(("left", MoveWay.Left), ("right", MoveWay.Right));
+                if (way == MoveWay.None)
+                {
+                    Error("BM0002", Here, "`truck` is followed by `left` or `right` (the camera's own): truck left, truck right 1m.");
+                    return null;
+                }
+                Metres();
+                break;
+            case MoveKind.Crane:
+                way = Way(("up", MoveWay.Up), ("down", MoveWay.Down));
+                if (way == MoveWay.None)
+                {
+                    Error("BM0002", Here, "`crane` is followed by `up` or `down`: crane up, crane up to high, crane down 0.5m.");
+                    return null;
+                }
+                if (TakeWord("to"))
+                {
+                    if (Current.Kind == TokenKind.Word && Angles.TryGetValue(Current.Text, out var a))
+                    {
+                        toAngle = new Located<ShotAngle>(a, Current.Span);
+                        end = Current.Span.End;
+                        _at++;
+                    }
+                    else
+                    {
+                        Error("BM0002", Here, "`to` is followed by the angle the crane ends at: low, eye or high.");
+                    }
+                }
+                else
+                {
+                    Metres();
+                }
+                break;
+            case MoveKind.Pan:
+            case MoveKind.Tilt:
+                way = kind == MoveKind.Pan ? Way(("left", MoveWay.Left), ("right", MoveWay.Right)) : Way(("up", MoveWay.Up), ("down", MoveWay.Down));
+                if (way != MoveWay.None && !Degrees())
+                {
+                    Error("BM0002", Here, kind == MoveKind.Pan
+                        ? "Say how far it pans, in degrees: pan left 30. Without a way and an amount, `pan` follows what it looks at."
+                        : "Say how far it tilts, in degrees: tilt up 15. Without a way and an amount, `tilt` follows what it looks at.");
+                }
+                else if (way == MoveWay.None && Current.Kind is TokenKind.Number or TokenKind.Metres)
+                {
+                    Error("BM0002", Current.Span, kind == MoveKind.Pan ? "Say which way it pans: pan left 30." : "Say which way it tilts: tilt up 15.");
+                    _at++;
+                }
+                break;
+            case MoveKind.Orbit:
+                way = Way(("left", MoveWay.Left), ("right", MoveWay.Right));
+                if (way == MoveWay.None)
+                {
+                    Error("BM0002", Here, "`orbit` is followed by `left` or `right` (the camera's own): orbit left, orbit right 45.");
+                    return null;
+                }
+                Degrees();
+                break;
+            default:
+                way = MoveWay.None;
+                break;
+        }
+        return new MoveSyntax(TextSpan.FromBounds(keyword.Span.Start, end), kind, way, amount, toSize, toAngle);
+    }
+
+    /// <summary>`over bob` or `over bob.left`.</summary>
+    private OverSyntax? ParseOver(Token keyword)
+    {
+        if (Current.Kind != TokenKind.Word || IsClauseWord(Current.Text))
+        {
+            Error("BM0002", Here, "`over` is followed by the dancer whose shoulder the camera looks over: over bob look alice.");
+            return null;
+        }
+        var name = new Located<string>(Current.Text, Current.Span);
+        _at++;
+        Located<string>? shoulder = null;
+        if (Current.Kind == TokenKind.Dot)
+        {
+            _at++;
+            if (Current.Kind == TokenKind.Word)
+            {
+                shoulder = new Located<string>(Current.Text, Current.Span);
+                _at++;
+            }
+            else
+            {
+                Error("BM0002", Here, $"After '{name.Value}.' comes the shoulder: {name.Value}.left or {name.Value}.right.");
+            }
+        }
+        return new OverSyntax(TextSpan.FromBounds(keyword.Span.Start, shoulder?.Span.End ?? name.Span.End), name, shoulder);
+    }
+
+    /// <summary>`at X Y Z`: three numbers (metres; `-` before one is allowed, and so is `m` after).</summary>
+    private AtSyntax? ParseAt(Token keyword)
+    {
+        var values = new double[3];
+        int end = keyword.Span.End;
+        for (int k = 0; k < 3; k++)
+        {
+            double sign = 1;
+            int back = _at;
+            if (Current.Kind == TokenKind.Dash && Next.Kind is TokenKind.Number or TokenKind.Metres)
+            {
+                sign = -1;
+                _at++;
+            }
+            if (Current.Kind is not (TokenKind.Number or TokenKind.Metres))
+            {
+                _at = back;
+                Error("BM0002", Here, "`at` is followed by where the camera stands, x y z in metres (y up, the audience toward +z): at 3 1.5 4.");
+                return null;
+            }
+            values[k] = sign * Current.Value;
+            end = Current.Span.End;
+            _at++;
+        }
+        return new AtSyntax(TextSpan.FromBounds(keyword.Span.Start, end), values[0], values[1], values[2]);
     }
 
     /// <summary>`bars 1-4`, `bars 5`, `beats 1-8`: whole numbers from 1.</summary>

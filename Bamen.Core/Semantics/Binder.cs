@@ -1,5 +1,7 @@
 using System.Globalization;
+using Bamen.Core.Cameras;
 using Bamen.Core.Dances;
+using Bamen.Core.Output;
 using Bamen.Core.Syntax;
 
 namespace Bamen.Core.Semantics;
@@ -10,16 +12,29 @@ public sealed record BoundTarget(string Figure, string? Part, IReadOnlyList<int>
     public override string ToString() => Part is null ? Figure : $"{Figure}.{Part}";
 }
 
-/// <summary>A shot as the camera solver is given it: everything said or defaulted, time in seconds.</summary>
+/// <summary>`over bob.left`, bound: the dancer whose shoulder the camera looks over, and which.</summary>
+public sealed record BoundOver(string Figure, bool LeftShoulder, TextSpan Span)
+{
+    public override string ToString() => LeftShoulder ? $"{Figure}.left" : Figure;
+}
+
+/// <summary>
+/// A shot as the camera solver is given it: everything said or defaulted, time in seconds. Size is null
+/// only for a camera placed by hand (`at`), which needs none.
+/// </summary>
 public sealed record BoundShot(
     int Number,
-    ShotSize Size,
+    ShotSize? Size,
     ShotAngle Angle,
     ShotSide Side,
     double Start,
     double End,
     IReadOnlyList<BoundTarget> Look,
-    ShotSyntax Syntax)
+    ShotSyntax Syntax,
+    MoveSyntax? Move = null,
+    BoundOver? Over = null,
+    Vec3? At = null,
+    double? Lens = null)
 {
     public double Length => End - Start;
 }
@@ -91,8 +106,8 @@ public static class Binder
                 Say("BM1011", DiagnosticSeverity.Warning, shot.Number.Span, $"Shot {shot.Number.Value} comes after shot {lastNumber}: number the shots in the order they play.");
             lastNumber = Math.Max(lastNumber, shot.Number.Value);
 
-            if (shot.Size is null)
-                Say("BM1004", DiagnosticSeverity.Error, shot.Number.Span, $"Shot {shot.Number.Value} has no size: wide, medium or close.");
+            if (shot.Size is null && shot.At is null)
+                Say("BM1004", DiagnosticSeverity.Error, shot.Number.Span, $"Shot {shot.Number.Value} has no size: wide, medium or close (or a camera placed by hand: at 3 1.5 4).");
             if (shot.Time is null)
                 Say("BM1005", DiagnosticSeverity.Error, shot.Number.Span, $"Shot {shot.Number.Value} has no time: bars 1-4, beats 1-8, 2s-4s, or a length (2s).");
             if (shot.LookSpan is null)
@@ -120,15 +135,158 @@ public static class Binder
                 previous = shot;
             }
 
-            if (span is { } s && shot.Size is not null)
-                shots.Add(new BoundShot(shot.Number.Value, shot.Size.Value.Value, shot.Angle?.Value ?? ShotAngle.Eye, shot.Side?.Value ?? ShotSide.Front,
-                    s.Start, s.End, targets, shot));
+            bool cameraOk = CheckCamera(shot, Say);
+            var over = dance is null ? null : BindOver(shot, dance, targets, Say);
+            if (span is { } s && (shot.Size is not null || shot.At is not null) && cameraOk && (shot.Over is null || over is not null))
+                shots.Add(new BoundShot(shot.Number.Value, shot.Size?.Value, shot.Angle?.Value ?? ShotAngle.Eye, shot.Side?.Value ?? ShotSide.Front,
+                    s.Start, s.End, targets, shot, shot.Move, over,
+                    shot.At is { } at ? new Vec3(at.X, at.Y, at.Z) : null, shot.Lens?.Value));
         }
 
         if (dance is not null && previous is not null && previousEnd is { } last && last < dance.TotalSeconds - 1e-3)
             Say("BM1016", DiagnosticSeverity.Info, previous.Time!.Span, $"The dance goes on to {N(dance.TotalSeconds)} s; the shots end at {N(last)} s.");
 
         return new BoundFile(tree.Titles.Count > 0 ? tree.Titles[0].Value : null, dance, danceFile, shots);
+    }
+
+    /// <summary>The sizes from wide to close, the angles from low to high: what `dolly` and `crane` step through.</summary>
+    private static int Rank(ShotSize size) => size switch { ShotSize.Wide => 0, ShotSize.Medium => 1, _ => 2 };
+    private static int Rank(ShotAngle angle) => angle switch { ShotAngle.Low => 0, ShotAngle.Eye => 1, _ => 2 };
+
+    /// <summary>
+    /// Whether the camera clauses of a shot go together (DESIGN.md 4.2): a movement whose composition can
+    /// be found, a hand-placed camera (`at`) that moves only by pan or tilt, `over` without a movement, a
+    /// lens a camera can have. False when the shot cannot be solved.
+    /// </summary>
+    private static bool CheckCamera(ShotSyntax shot, Action<string, DiagnosticSeverity, TextSpan, string> say)
+    {
+        bool ok = true;
+        var size = shot.Size?.Value;
+        var angle = shot.Angle?.Value ?? ShotAngle.Eye;
+        if (shot.Lens is { } lens && (lens.Value < 8 || lens.Value > 1200))
+        {
+            say("BM1023", DiagnosticSeverity.Error, lens.Span, "A lens is from 8 mm to 1200 mm (35 mm full frame): lens 50.");
+            ok = false;
+        }
+        if (shot.At is { } at)
+        {
+            if (shot.Over is { } o)
+            {
+                say("BM1021", DiagnosticSeverity.Error, o.Span, "A camera placed by hand (`at`) does not also look over a shoulder.");
+                ok = false;
+            }
+            if (shot.Move is { Kind: not (MoveKind.Pan or MoveKind.Tilt) } m)
+            {
+                say("BM1021", DiagnosticSeverity.Error, m.Span, "A camera placed by hand (`at`) turns (pan, tilt) but does not move in M1.");
+                ok = false;
+            }
+            if (shot.Side is { } side)
+                say("BM1022", DiagnosticSeverity.Warning, side.Span, "A camera placed by hand (`at`) stands where it is put: `from` is not used.");
+            if (shot.Angle is { } a)
+                say("BM1022", DiagnosticSeverity.Warning, a.Span, "A camera placed by hand (`at`) looks from where it is put: the angle is not used.");
+        }
+        if (shot.Over is { } over)
+        {
+            if (shot.Move is { } m)
+            {
+                say("BM1021", DiagnosticSeverity.Error, m.Span, "A shot over a shoulder does not move in M1.");
+                ok = false;
+            }
+            if (shot.Side is { } side)
+                say("BM1022", DiagnosticSeverity.Warning, side.Span, "Over a shoulder, the camera stands behind that dancer: `from` is not used.");
+        }
+        if (shot.Move is not { } move || size is null)
+            return ok;
+
+        if (move.Kind == MoveKind.Dolly && move.Amount is null)
+        {
+            int from = Rank(size.Value);
+            if (move.ToSize is { } to)
+            {
+                int target = Rank(to.Value);
+                if (move.Way == MoveWay.In ? target <= from : target >= from)
+                {
+                    say("BM1018", DiagnosticSeverity.Error, to.Span, move.Way == MoveWay.In
+                        ? $"`dolly in` goes to a closer size than {Words.Of(size.Value)}."
+                        : $"`dolly out` goes to a wider size than {Words.Of(size.Value)}.");
+                    ok = false;
+                }
+            }
+            else if (move.Way == MoveWay.In ? from == 2 : from == 0)
+            {
+                say("BM1017", DiagnosticSeverity.Error, move.Span, move.Way == MoveWay.In
+                    ? "Nothing is closer than close: say how far, dolly in 0.5m."
+                    : "Nothing is wider than wide: say how far, dolly out 1m.");
+                ok = false;
+            }
+        }
+        if (move.Kind == MoveKind.Crane && move.Amount is null)
+        {
+            int from = Rank(angle);
+            if (move.ToAngle is { } to)
+            {
+                int target = Rank(to.Value);
+                if (move.Way == MoveWay.Up ? target <= from : target >= from)
+                {
+                    say("BM1018", DiagnosticSeverity.Error, to.Span, move.Way == MoveWay.Up
+                        ? $"`crane up` goes to a higher angle than {Words.Of(angle)}."
+                        : $"`crane down` goes to a lower angle than {Words.Of(angle)}.");
+                    ok = false;
+                }
+            }
+            else if (move.Way == MoveWay.Up ? from == 2 : from == 0)
+            {
+                say("BM1017", DiagnosticSeverity.Error, move.Span, move.Way == MoveWay.Up
+                    ? "Nothing is higher than high: say how far, crane up 1m."
+                    : "Nothing is lower than low: say how far, crane down 0.5m.");
+                ok = false;
+            }
+        }
+        if (move.Amount is { } amount && amount <= 0)
+        {
+            say("BM1012", DiagnosticSeverity.Error, move.Span, "The amount is more than 0: the way (in, out, left, right, up, down) says the direction.");
+            ok = false;
+        }
+        if (move.Kind == MoveKind.Orbit && move.Amount > 360)
+        {
+            say("BM1012", DiagnosticSeverity.Error, move.Span, "An orbit is at most once round: 360 degrees.");
+            ok = false;
+        }
+        if (move.Kind == MoveKind.Tilt && move.Amount > 120)
+        {
+            say("BM1012", DiagnosticSeverity.Error, move.Span, "A tilt is at most 120 degrees.");
+            ok = false;
+        }
+        return ok;
+    }
+
+    /// <summary>`over bob.left`: bob must be a dancer, the shoulder left or right, and the shot must look at someone else.</summary>
+    private static BoundOver? BindOver(ShotSyntax shot, Dance dance, List<BoundTarget> targets, Action<string, DiagnosticSeverity, TextSpan, string> say)
+    {
+        if (shot.Over is not { } over)
+            return null;
+        var names = dance.Figures.Select(f => f.Name).ToList();
+        if (!names.Contains(over.Name.Value))
+        {
+            say("BM1007", DiagnosticSeverity.Error, over.Name.Span, $"The dance has no dancer '{over.Name.Value}'. Its dancers: {string.Join(", ", names)}.");
+            return null;
+        }
+        bool left = false;
+        if (over.Shoulder is { } shoulder)
+        {
+            if (shoulder.Value is not ("left" or "right"))
+            {
+                say("BM1019", DiagnosticSeverity.Error, shoulder.Span, $"Over a shoulder: {over.Name.Value}.left or {over.Name.Value}.right.");
+                return null;
+            }
+            left = shoulder.Value == "left";
+        }
+        if (targets.Count > 0 && targets.All(t => t.Figure == over.Name.Value))
+        {
+            say("BM1020", DiagnosticSeverity.Error, over.Span, $"Over {over.Name.Value}'s shoulder, the shot looks at someone else: over {over.Name.Value} look alice.");
+            return null;
+        }
+        return new BoundOver(over.Name.Value, left, over.Span);
     }
 
     private static List<BoundTarget> BindTargets(ShotSyntax shot, Dance dance, Action<string, DiagnosticSeverity, TextSpan, string> say)

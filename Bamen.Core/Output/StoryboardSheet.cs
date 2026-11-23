@@ -63,15 +63,23 @@ public static class StoryboardSheet
         string written = shot.Syntax.Time is { } time ? compilation.Tree.Text.Substring(time.Span.Start, time.Span.Length) : "";
         canvas.Text(x, y, $"shot {shot.Number}", 3, Ink);
         int line = y + Canvas.GlyphHeight * 3 + 8;
-        var lines = new List<string>
+        var lines = new List<string>();
+        if (shot.At is { } at)
         {
-            $"{Words.Of(shot.Size)} {Words.Of(shot.Angle)}",
-            $"from {Words.Of(shot.Side)}",
-            written,
-            $"{N(shot.Start)}-{N(shot.End)} s",
-        };
+            lines.Add((shot.Size is { } size ? Words.Of(size) + " " : "") + FormattableString.Invariant($"at {N(at.X)} {N(at.Y)} {N(at.Z)}"));
+        }
+        else
+        {
+            lines.Add(shot.Size is { } size ? $"{Words.Of(size)} {Words.Of(shot.Angle)}" : Words.Of(shot.Angle));
+            lines.Add(shot.Over is { } over ? $"over {over}" : $"from {Words.Of(shot.Side)}");
+        }
+        lines.Add(written);
+        lines.Add($"{N(shot.Start)}-{N(shot.End)} s");
         lines.AddRange(Wrap("look " + string.Join(" ", shot.Look), InfoWidth - 12));
-        lines.Add($"{camera.FocalLength} mm, {N((camera.Aim - camera.Position).Length)} m");
+        if (shot.Move is { } move)
+            lines.Add("  " + Words.Of(move));
+        string Lens(CameraPose pose) => $"{N(pose.FocalLength)} mm, {N((pose.Aim - pose.Position).Length)} m";
+        lines.Add(camera.Moves && Math.Abs(camera.Start.FocalLength - camera.End.FocalLength) > 0.05 ? $"{N(camera.Start.FocalLength)}-{N(camera.End.FocalLength)} mm" : Lens(camera.Start));
         foreach (string text in lines)
         {
             if (line + LineHeight > y + PictureHeight + Under)
@@ -101,8 +109,10 @@ public static class StoryboardSheet
             yield return current;
     }
 
-    private static void DrawPicture(Canvas canvas, Dance dance, SolvedCamera camera, int frame, int left, int top)
+    private static void DrawPicture(Canvas canvas, Dance dance, SolvedCamera solved, int frame, int left, int top)
     {
+        var camera = solved.PoseAt(frame);
+        var looked = solved.Shot.Look.Select(t => t.Figure).ToHashSet();
         canvas.Clip = (left, top, PictureWidth, PictureHeight);
         double perMetre = camera.FocalLength / (SolvedCamera.SensorHeight / 2) * PictureHeight / 2;   // pixels a metre is, one metre away
         (double X, double Y, double Depth) At(Vec3 p)
@@ -119,7 +129,6 @@ public static class StoryboardSheet
         }
 
         // Far things first, so that the near ones are drawn over them: every bone and head of every dancer.
-        var looked = camera.Shot.Look.Select(t => t.Figure).ToHashSet();
         var items = new List<(double Depth, Action Draw)>();
         int head = dance.JointIndex("head"), nose = dance.JointIndex("nose");
         foreach (var figure in dance.Figures)
@@ -174,7 +183,7 @@ public static class StoryboardSheet
         canvas.Rect(left + PictureWidth - 1, top, 1, PictureHeight, Border);
     }
 
-    private static void FloorSegment(Canvas canvas, SolvedCamera camera, Vec3 from, Vec3 to, Func<Vec3, (double X, double Y, double Depth)> at)
+    private static void FloorSegment(Canvas canvas, CameraPose camera, Vec3 from, Vec3 to, Func<Vec3, (double X, double Y, double Depth)> at)
     {
         const double near = 0.2;
         double d0 = (from - camera.Position).Dot(camera.Forward), d1 = (to - camera.Position).Dot(camera.Forward);
