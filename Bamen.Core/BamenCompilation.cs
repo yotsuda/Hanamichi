@@ -11,13 +11,30 @@ namespace Bamen.Core;
 /// </summary>
 public sealed class BamenCompilation
 {
-    private BamenCompilation(SyntaxTree tree, BoundFile bound, IReadOnlyList<SolvedCamera> cameras, List<Diagnostic> diagnostics)
+    private BamenCompilation(SyntaxTree tree, BoundFile bound, IReadOnlyList<SolvedCamera> cameras, IReadOnlyList<LineReview> lines, List<Diagnostic> diagnostics)
     {
         Tree = tree;
         Bound = bound;
         Cameras = cameras;
+        Lines = lines;
         Diagnostics = diagnostics;
     }
+
+    /// <summary>How each camera stands to the line of action (DESIGN.md 5), one for each of <see cref="Cameras"/>.</summary>
+    public IReadOnlyList<LineReview> Lines { get; }
+
+    /// <summary>The line review of a camera of this compilation.</summary>
+    public LineReview LineOf(SolvedCamera camera)
+    {
+        for (int i = 0; i < Cameras.Count; i++)
+            if (ReferenceEquals(Cameras[i], camera))
+                return Lines[i];
+        return LineReview.Nothing;
+    }
+
+    /// <summary>The film-grammar diagnostics (BM3xxx) on a shot's line.</summary>
+    public IEnumerable<Diagnostic> ProblemsOf(SolvedCamera camera) =>
+        Diagnostics.Where(d => d.Code.StartsWith("BM3") && d.Span.Start >= camera.Shot.Syntax.Span.Start && d.Span.End <= camera.Shot.Syntax.Span.End);
 
     public SyntaxTree Tree { get; }
     public BoundFile Bound { get; }
@@ -37,8 +54,9 @@ public sealed class BamenCompilation
         var tree = SyntaxTree.Parse(text);
         var diagnostics = new List<Diagnostic>(tree.Diagnostics);
         var bound = Binder.Bind(tree, dances, folder, diagnostics);
-        var cameras = CameraSolver.Solve(bound, diagnostics);
-        return new BamenCompilation(tree, bound, cameras, diagnostics.OrderBy(d => d.Span.Start).ToList());
+        var cameras = CameraSolver.Solve(bound, diagnostics, out var lines);
+        FilmGrammar.Check(bound, cameras, lines, diagnostics);
+        return new BamenCompilation(tree, bound, cameras, lines, diagnostics.OrderBy(d => d.Span.Start).ToList());
     }
 
     /// <summary>1-based line and column of a position in the text.</summary>

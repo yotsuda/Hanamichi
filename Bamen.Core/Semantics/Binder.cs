@@ -13,10 +13,16 @@ public sealed record BoundTarget(string Figure, string? Part, IReadOnlyList<int>
 }
 
 /// <summary>`over bob.left`, bound: the dancer whose shoulder the camera looks over, and which.</summary>
-public sealed record BoundOver(string Figure, bool LeftShoulder, TextSpan Span)
+public sealed record BoundOver(string Figure, bool LeftShoulder, TextSpan Span, bool ShoulderSaid = false)
 {
     public override string ToString() => LeftShoulder ? $"{Figure}.left" : Figure;
 }
+
+/// <summary>
+/// `line alice bob` (or `line none`: A and B null), bound: from <see cref="SourceStart"/> on, the line of action
+/// is this one (DESIGN.md 5.2, point 1).
+/// </summary>
+public sealed record BoundLine(string? A, string? B, int SourceStart, TextSpan Span);
 
 /// <summary>
 /// A shot as the camera solver is given it: everything said or defaulted, time in seconds. Size is null
@@ -34,13 +40,17 @@ public sealed record BoundShot(
     MoveSyntax? Move = null,
     BoundOver? Over = null,
     Vec3? At = null,
-    double? Lens = null)
+    double? Lens = null,
+    bool Cross = false)
 {
     public double Length => End - Start;
 }
 
-/// <summary>What the binder made of a file: the dance it shoots and its shots, in source order.</summary>
-public sealed record BoundFile(string? Title, Dance? Dance, string? DanceFile, IReadOnlyList<BoundShot> Shots);
+/// <summary>What the binder made of a file: the dance it shoots, its shots and its `line` statements, in source order.</summary>
+public sealed record BoundFile(string? Title, Dance? Dance, string? DanceFile, IReadOnlyList<BoundShot> Shots, IReadOnlyList<BoundLine>? Lines = null)
+{
+    public IReadOnlyList<BoundLine> LineStatements => Lines ?? [];
+}
 
 /// <summary>
 /// Gives the parsed file its meaning: reads the dance, turns bars and beats into seconds, finds the
@@ -140,13 +150,42 @@ public static class Binder
             if (span is { } s && (shot.Size is not null || shot.At is not null) && cameraOk && (shot.Over is null || over is not null))
                 shots.Add(new BoundShot(shot.Number.Value, shot.Size?.Value, shot.Angle?.Value ?? ShotAngle.Eye, shot.Side?.Value ?? ShotSide.Front,
                     s.Start, s.End, targets, shot, shot.Move, over,
-                    shot.At is { } at ? new Vec3(at.X, at.Y, at.Z) : null, shot.Lens?.Value));
+                    shot.At is { } at ? new Vec3(at.X, at.Y, at.Z) : null, shot.Lens?.Value, shot.Cross is not null));
         }
 
         if (dance is not null && previous is not null && previousEnd is { } last && last < dance.TotalSeconds - 1e-3)
             Say("BM1016", DiagnosticSeverity.Info, previous.Time!.Span, $"The dance goes on to {N(dance.TotalSeconds)} s; the shots end at {N(last)} s.");
 
-        return new BoundFile(tree.Titles.Count > 0 ? tree.Titles[0].Value : null, dance, danceFile, shots);
+        var lines = new List<BoundLine>();
+        foreach (var line in tree.Lines)
+        {
+            if (line.A is not { } a || line.B is not { } b)
+            {
+                lines.Add(new BoundLine(null, null, line.Span.Start, line.Span));
+                continue;
+            }
+            if (dance is null)
+                continue;
+            var names = dance.Figures.Select(f => f.Name).ToList();
+            bool ok = true;
+            foreach (var name in new[] { a, b })
+            {
+                if (!names.Contains(name.Value))
+                {
+                    Say("BM1007", DiagnosticSeverity.Error, name.Span, $"The dance has no dancer '{name.Value}'. Its dancers: {string.Join(", ", names)}.");
+                    ok = false;
+                }
+            }
+            if (ok && a.Value == b.Value)
+            {
+                Say("BM1024", DiagnosticSeverity.Error, line.Span, "A line of action runs between two dancers: line alice bob.");
+                ok = false;
+            }
+            if (ok)
+                lines.Add(new BoundLine(a.Value, b.Value, line.Span.Start, line.Span));
+        }
+
+        return new BoundFile(tree.Titles.Count > 0 ? tree.Titles[0].Value : null, dance, danceFile, shots, lines);
     }
 
     /// <summary>The sizes from wide to close, the angles from low to high: what `dolly` and `crane` step through.</summary>
@@ -286,7 +325,7 @@ public static class Binder
             say("BM1020", DiagnosticSeverity.Error, over.Span, $"Over {over.Name.Value}'s shoulder, the shot looks at someone else: over {over.Name.Value} look alice.");
             return null;
         }
-        return new BoundOver(over.Name.Value, left, over.Span);
+        return new BoundOver(over.Name.Value, left, over.Span, over.Shoulder is not null);
     }
 
     private static List<BoundTarget> BindTargets(ShotSyntax shot, Dance dance, Action<string, DiagnosticSeverity, TextSpan, string> say)

@@ -31,7 +31,7 @@ internal sealed class Parser
     /// <summary>The words that begin a clause of a shot: `look` stops at them.</summary>
     internal static bool IsClauseWord(string word) =>
         Sizes.ContainsKey(word) || Angles.ContainsKey(word) || Moves.ContainsKey(word)
-        || word is "bars" or "beats" or "look" or "from" or "over" or "at" or "lens";
+        || word is "bars" or "beats" or "look" or "from" or "over" or "at" or "lens" or "cross";
 
     private readonly string _text;
     private readonly List<Token> _tokens;
@@ -67,6 +67,7 @@ internal sealed class Parser
         var titles = new List<Located<string>>();
         var dances = new List<Located<string>>();
         var shots = new List<ShotSyntax>();
+        var lines = new List<LineSyntax>();
         while (Current.Kind != TokenKind.End)
         {
             if (Current.Kind == TokenKind.Newline)
@@ -94,13 +95,44 @@ internal sealed class Parser
                 if (ParseShot() is { } shot)
                     shots.Add(shot);
             }
+            else if (first.Kind == TokenKind.Word && first.Text == "line")
+            {
+                if (ParseLine() is { } line)
+                    lines.Add(line);
+                ExpectLineEnd();
+            }
             else
             {
-                Error("BM0001", first.Span, $"'{first.Text}' does not begin a statement. A line is `title \"…\"`, `dance \"file.shosa\"` or `shot N …`.");
+                Error("BM0001", first.Span, $"'{first.Text}' does not begin a statement. A line is `title \"…\"`, `dance \"file.shosa\"`, `line alice bob` or `shot N …`.");
                 SkipLine();
             }
         }
-        return new SyntaxTree(_text, titles, dances, shots, _diagnostics);
+        return new SyntaxTree(_text, titles, dances, shots, lines, _diagnostics);
+    }
+
+    /// <summary>`line alice bob` or `line none`.</summary>
+    private LineSyntax? ParseLine()
+    {
+        var keyword = Current;
+        _at++;
+        if (Current.Kind == TokenKind.Word && Current.Text == "none")
+        {
+            var none = new LineSyntax(TextSpan.FromBounds(keyword.Span.Start, Current.Span.End), null, null);
+            _at++;
+            return none;
+        }
+        var names = new List<Located<string>>();
+        while (names.Count < 2 && Current.Kind == TokenKind.Word)
+        {
+            names.Add(new Located<string>(Current.Text, Current.Span));
+            _at++;
+        }
+        if (names.Count < 2)
+        {
+            Error("BM0002", Here, "`line` is followed by the two dancers the line of action runs between (line alice bob), or `none`.");
+            return null;
+        }
+        return new LineSyntax(TextSpan.FromBounds(keyword.Span.Start, names[1].Span.End), names[0], names[1]);
     }
 
     private void ExpectLineEnd()
@@ -135,6 +167,7 @@ internal sealed class Parser
         OverSyntax? over = null;
         AtSyntax? at = null;
         Located<double>? lens = null;
+        TextSpan? cross = null;
 
         bool Once(bool already, Token token, string what)
         {
@@ -241,14 +274,20 @@ internal sealed class Parser
                     Error("BM0002", Here, "`lens` is followed by the focal length in mm (35 mm full frame): lens 50.");
                 }
             }
+            else if (token.Kind == TokenKind.Word && token.Text == "cross")
+            {
+                _at++;
+                if (Once(cross is not null, token, "a `cross`"))
+                    cross = token.Span;
+            }
             else
             {
-                Error("BM0006", token.Span, $"'{token.Text}' is not part of a shot. A shot takes a size (wide, medium, close), an angle (eye, low, high), a time (bars 1-4, beats 1-8, 2s-4s, 2s), `look` and what it looks at, `from` and a side, a movement (dolly, truck, crane, pan, tilt, orbit, follow), `over` and a dancer, `at X Y Z` and `lens N`.");
+                Error("BM0006", token.Span, $"'{token.Text}' is not part of a shot. A shot takes a size (wide, medium, close), an angle (eye, low, high), a time (bars 1-4, beats 1-8, 2s-4s, 2s), `look` and what it looks at, `from` and a side, a movement (dolly, truck, crane, pan, tilt, orbit, follow), `over` and a dancer, `at X Y Z`, `lens N` and `cross`.");
                 _at++;
             }
         }
         int end = _tokens[_at - 1].Span.End;
-        return new ShotSyntax(TextSpan.FromBounds(start, end), number, size, angle, time, lookSpan, look, side, move, over, at, lens);
+        return new ShotSyntax(TextSpan.FromBounds(start, end), number, size, angle, time, lookSpan, look, side, move, over, at, lens, cross);
     }
 
     private bool TakeWord(string word)

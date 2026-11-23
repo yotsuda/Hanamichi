@@ -16,7 +16,8 @@ public class CompilationTests
     private static BamenCompilation Compile(string text, Dance? dance = null) =>
         BamenCompilation.Compile(text, (_, _) => new DanceLoad(dance ?? Sample(), null));
 
-    private static string[] Codes(BamenCompilation c) => c.Diagnostics.Select(d => d.Code).ToArray();
+    // Film grammar (BM3xxx) aside: every joint of this dance is at one point, which no cut films well.
+    private static string[] Codes(BamenCompilation c) => c.Diagnostics.Where(d => !d.Code.StartsWith("BM3")).Select(d => d.Code).ToArray();
 
     [Fact]
     public void TheM0SampleHasNoProblems()
@@ -64,10 +65,10 @@ public class CompilationTests
         var c = Compile("""
             dance "d.shosa"
             shot 1 wide beats 1-4 look alice
-            shot 2 wide 2s look alice
-            shot 3 wide 4s-16s look alice
+            shot 2 medium 2s look alice
+            shot 3 close 4s-16s look alice
             """);
-        Assert.Empty(c.Diagnostics);
+        Assert.Empty(Codes(c));
         var s = c.Bound.Shots;
         Assert.Equal((0, 2), (s[0].Start, s[0].End));
         Assert.Equal((2, 4), (s[1].Start, s[1].End));        // a length follows the shot before
@@ -140,8 +141,8 @@ public class CompilationTests
         var c = Compile("""
             dance "d.shosa"
             shot 2 wide bars 1-4 look alice
-            shot 1 wide bars 5-6 look alice
-            shot 1 wide bars 7-8 look alice
+            shot 1 medium bars 5-6 look alice
+            shot 1 close bars 7-8 look alice
             """);
         Assert.Equal(["BM1011", "BM1010"], Codes(c));
     }

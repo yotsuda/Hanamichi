@@ -68,6 +68,11 @@ public sealed record SolvedCamera(
     /// <summary>The picture is 16:9: a full-frame sensor (36 mm wide) cut to 36 x 20.25 mm.</summary>
     public const double SensorWidth = 36, SensorHeight = 20.25, Aspect = SensorWidth / SensorHeight;
 
+    /// <summary>Over whose shoulder, as solved: the line of action may choose the shoulder that was not said (DESIGN.md 5.2, point 3).</summary>
+    public BoundOver? OverSolved { get; init; }
+
+    public BoundOver? Over => OverSolved ?? Shot.Over;
+
     public CameraPose Start => Poses[0];
     public CameraPose End => Poses[^1];
     public bool Moves => Poses.Count > 1;
@@ -129,16 +134,28 @@ public static class CameraSolver
 
     private static string N(double value) => Math.Round(value, 1).ToString(CultureInfo.InvariantCulture);
 
-    public static List<SolvedCamera> Solve(BoundFile bound, List<Diagnostic> diagnostics)
+    public static List<SolvedCamera> Solve(BoundFile bound, List<Diagnostic> diagnostics) => Solve(bound, diagnostics, out _);
+
+    /// <summary>
+    /// Every shot's camera, in order, following the line of action as it goes (DESIGN.md 5): a shot over a
+    /// shoulder whose shoulder is not said takes the one on the side the line has, and a group turned apart
+    /// (BM2004) from the front or the back turns that way too. <paramref name="lines"/>: each camera's review.
+    /// </summary>
+    public static List<SolvedCamera> Solve(BoundFile bound, List<Diagnostic> diagnostics, out List<LineReview> lines)
     {
         var cameras = new List<SolvedCamera>();
+        lines = [];
         if (bound.Dance is not { } dance)
             return cameras;
+        var line = new LineOfAction(dance, bound.LineStatements);
         foreach (var shot in bound.Shots)
         {
             if (shot.Look.Count == 0)
                 continue;
-            cameras.Add(SolveShot(shot, dance, diagnostics));
+            line.Enter(shot);
+            var camera = SolveShot(shot, dance, diagnostics, line);
+            cameras.Add(camera);
+            lines.Add(line.Leave(camera, diagnostics));
         }
         return cameras;
     }
@@ -163,7 +180,7 @@ public static class CameraSolver
         public bool WholeFigure => Shot.Look.Any(t => t.Part is null);
     }
 
-    public static SolvedCamera SolveShot(BoundShot shot, Dance dance, List<Diagnostic> diagnostics)
+    public static SolvedCamera SolveShot(BoundShot shot, Dance dance, List<Diagnostic> diagnostics, LineOfAction? line = null)
     {
         var joints = new JointNames(dance);
         var (first, last) = dance.FramesOf(shot.Start, shot.End);
@@ -205,12 +222,23 @@ public static class CameraSolver
             PerFrame = FramedPerFrame(shot, dance, first, last, size, joints),
         };
 
+        // The side the line of action asks this shot to keep (DESIGN.md 5.2, point 3), or 0.
+        int keep = line is not null && line.Side != 0 && line.Concerns(shot) ? line.Side : 0;
         if (shot.At is { } at)
             return SolveAt(s, at);
         if (shot.Over is { } over)
-            return SolveOver(s, over);
+        {
+            var solved = SolveOver(s, over);
+            if (keep != 0 && !over.ShoulderSaid && line!.SideOf(solved.Position, first) == -keep)
+            {
+                var other = SolveOver(s, over with { LeftShoulder = !over.LeftShoulder });
+                if (line.SideOf(other.Position, first) != -keep)
+                    return other with { OverSolved = over with { LeftShoulder = !over.LeftShoulder } };
+            }
+            return solved;
+        }
         if (figures.Count >= 2)
-            KeepApart(s, side, left, figures, diagnostics);
+            KeepApart(s, side, left, figures, diagnostics, keep == 0 ? null : p => line!.SideOf(p, first) != -keep);
 
         var move = shot.Move;
         switch (move?.Kind)
@@ -711,22 +739,31 @@ public static class CameraSolver
     /// left), or to the turn where they overlap least; BM2004 says so. From the front or the back, it tries
     /// both ways.
     /// </summary>
-    private static void KeepApart(Setup s, double side, Vec3 left, List<DanceFigure> figures, List<Diagnostic> diagnostics)
+    private static void KeepApart(Setup s, double side, Vec3 left, List<DanceFigure> figures, List<Diagnostic> diagnostics, Func<Vec3, bool>? sideAllowed = null)
     {
         var points = s.All.ToList();
         double pitch = Pitch(s.Shot.Angle);
         Vec3 Toward(double a) => s.Front * Math.Cos(a) + left * Math.Sin(a);
-        double Overlap(double a) => MeanOverlap(s, Place(s.Size, s.WholeFigure, -Toward(a), pitch, s.Lens, points), figures);
+        CameraPose PoseAt(double a) => Place(s.Size, s.WholeFigure, -Toward(a), pitch, s.Lens, points);
+        double Overlap(double a) => MeanOverlap(s, PoseAt(a), figures);
 
         double first = Overlap(side);
         if (first <= Overlapping)
             return;
-        // Toward the front: from the left (+) that is back toward 0, from the right (−) too.
+        // Toward the front: from the left (+) that is back toward 0, from the right (−) too. From the front or
+        // the back either way; the line of action, when it has a side, keeps to the way on that side (DESIGN.md 5.2, point 3).
         double towardFront = Math.Sin(side) > 1e-9 ? -1 : 1;
+        double[] ways = Math.Abs(Math.Sin(side)) > 1e-9 ? [towardFront] : [1.0, -1.0];
+        if (sideAllowed is not null && ways.Length == 2)
+        {
+            var kept = ways.Where(w => sideAllowed(PoseAt(side + w * TurnStep * Math.PI / 180).Position)).ToArray();
+            if (kept.Length > 0)
+                ways = kept;
+        }
         double best = side, bestOverlap = first;
         for (double turn = TurnStep; turn <= MostTurn + 1e-9 && bestOverlap >= ApartEnough; turn += TurnStep)
         {
-            foreach (double way in Math.Abs(Math.Sin(side)) > 1e-9 ? [towardFront] : new[] { 1.0, -1.0 })
+            foreach (double way in ways)
             {
                 double a = side + way * turn * Math.PI / 180, overlap = Overlap(a);
                 if (overlap < bestOverlap - 1e-9)
@@ -850,9 +887,9 @@ public static class CameraSolver
     }
 
     /// <summary>Radius of the head about its joint, and of a limb about its line, in metres.</summary>
-    private const double HeadRadius = 0.12, Limb = 0.06;
+    internal const double HeadRadius = 0.12, Limb = 0.06;
 
-    private static List<List<(Vec3 P, double R)>> FramedPerFrame(BoundShot shot, Dance dance, int first, int last, ShotSize size, JointNames joints)
+    internal static List<List<(Vec3 P, double R)>> FramedPerFrame(BoundShot shot, Dance dance, int first, int last, ShotSize size, JointNames joints)
     {
         var perFrame = new List<List<(Vec3 P, double R)>>(last - first + 1);
         for (int f = first; f <= last; f++)
@@ -870,7 +907,7 @@ public static class CameraSolver
     /// needs about it. A whole figure: wide, all of it; medium, from the waist up; close, from the chest
     /// up. A part (alice.face): close, the part filling the picture; medium and wide, more room about it.
     /// </summary>
-    private static void Framed(List<(Vec3, double)> points, DanceFigure figure, int frame, BoundTarget target, ShotSize size, JointNames j)
+    internal static void Framed(List<(Vec3, double)> points, DanceFigure figure, int frame, BoundTarget target, ShotSize size, JointNames j)
     {
         double Room(int joint) => joint == j.Head ? HeadRadius : Limb;
         if (target.Part is { } part)
@@ -900,7 +937,7 @@ public static class CameraSolver
     }
 
     /// <summary>The joints the solver needs, found by name in the clip (-1 when it has none).</summary>
-    private sealed class JointNames
+    internal sealed class JointNames
     {
         public JointNames(Dance dance)
         {

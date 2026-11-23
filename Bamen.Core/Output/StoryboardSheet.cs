@@ -16,7 +16,7 @@ public static class StoryboardSheet
 {
     private const uint Ink = 0x30343A, LeftColor = 0x2F6FDF, RightColor = 0xD9482B, Faint = 0x9AA1AB, Other = 0xC2C7CF,
         FloorLine = 0xE6E9EE, Border = 0x30343A, Title = 0x7A4FBF;
-    private const int PictureWidth = 384, PictureHeight = 216, InfoWidth = 260, Margin = 16, Gap = 10, Under = 26, Header = 40;
+    private const int PictureWidth = 384, PictureHeight = 216, InfoWidth = 260, PlanWidth = 216, Margin = 16, Gap = 10, Under = 26, Header = 40;
     private const int TextScale = 2, LineHeight = Canvas.GlyphHeight * TextScale + 4;
     private const double HeadRadius = 0.095;
 
@@ -46,7 +46,7 @@ public static class StoryboardSheet
     private static Canvas Render(BamenCompilation first, List<(BamenCompilation Compilation, SolvedCamera Camera, string? Tag)> rows, string? title)
     {
         int rowHeight = PictureHeight + Under + Gap;
-        int width = Margin * 2 + InfoWidth + 3 * PictureWidth + 2 * Gap;
+        int width = Margin * 2 + InfoWidth + PlanWidth + Gap + 3 * PictureWidth + 2 * Gap;
         int height = Margin * 2 + Header + Math.Max(1, rows.Count) * rowHeight;
         var canvas = new Canvas(width, height);
 
@@ -57,16 +57,25 @@ public static class StoryboardSheet
             return canvas;
         }
 
+        var views = new Dictionary<BamenCompilation, PlanView.View>();
         for (int row = 0; row < rows.Count; row++)
         {
             var (compilation, camera, tag) = rows[row];
             var dance = compilation.Bound.Dance!;
             int y = Margin + Header + row * rowHeight;
             DrawInfo(canvas, compilation, camera, Margin, y, tag);
+            // The plan from above (DESIGN.md 5.3): the dancers, the line of action and the camera; red when it crosses.
+            if (!views.TryGetValue(compilation, out var view))
+                views[compilation] = view = PlanView.View.Of(compilation);
+            PlanView.DrawShot(canvas, compilation, view, camera, Margin + InfoWidth, y, PlanWidth, PictureHeight, names: false);
+            var review = compilation.LineOf(camera);
+            if (review.Status is not (Cameras.LineStatus.None or Cameras.LineStatus.Unrelated))
+                canvas.Text(Margin + InfoWidth, y + PictureHeight + 6, Fit(PlanView.Describe(review), PlanWidth),
+                    1, review.Status is Cameras.LineStatus.Crossed or Cameras.LineStatus.CrossedOnPurpose ? PlanView.ColorOf(review.Status) : Faint);
             int[] frames = [camera.FirstFrame, (camera.FirstFrame + camera.LastFrame) / 2, camera.LastFrame];
             for (int i = 0; i < 3; i++)
             {
-                int x = Margin + InfoWidth + i * (PictureWidth + Gap);
+                int x = Margin + InfoWidth + PlanWidth + Gap + i * (PictureWidth + Gap);
                 DrawPicture(canvas, dance, camera, frames[i], x, y);
                 double seconds = frames[i] / dance.Fps;
                 string label = $"beat {N(dance.BeatAt(seconds) + 1)}  {N(seconds)} s";
@@ -77,6 +86,12 @@ public static class StoryboardSheet
     }
 
     private static string N(double value) => Math.Round(value, 2).ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Fit(string text, int width)
+    {
+        int most = Math.Max(4, width / Canvas.GlyphAdvance);
+        return text.Length <= most ? text : text[..(most - 2)] + "..";
+    }
 
     private static void DrawInfo(Canvas canvas, BamenCompilation compilation, SolvedCamera camera, int x, int y, string? tag)
     {
@@ -94,7 +109,7 @@ public static class StoryboardSheet
         else
         {
             lines.Add(shot.Size is { } size ? $"{Words.Of(size)} {Words.Of(shot.Angle)}" : Words.Of(shot.Angle));
-            lines.Add(shot.Over is { } over ? $"over {over}" : $"from {Words.Of(shot.Side)}");
+            lines.Add(camera.Over is { } over ? $"over {over}" : $"from {Words.Of(shot.Side)}");
         }
         lines.Add(written);
         lines.Add($"{N(shot.Start)}-{N(shot.End)} s");

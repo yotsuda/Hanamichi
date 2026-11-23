@@ -1,0 +1,9 @@
+// M2: the line of action (DESIGN.md 5.1), on Shosa's 8-bar dance.
+title "Dance, the line"
+dance "dance.shosa"
+
+line alice bob                                          // the line runs between alice and bob
+shot 1 wide          bars 1-2   look alice bob          // from the audience's side
+shot 2 medium        bars 3-4   look alice  over bob    // the shoulder on that side
+shot 3 medium        bars 5-6   look bob  from back  cross   // from upstage: across the line, meant (orange)
+shot 4 close         bars 7-8   look alice.face         // back to the audience's side: across again, unsaid (red, BM3001)

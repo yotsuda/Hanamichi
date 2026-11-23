@@ -19,7 +19,7 @@ public static class Words
     };
 
     /// <summary>What a shot is, in short, as the preview shows it while it plays: "medium  low  over bob  alice  dolly in".</summary>
-    public static string Label(Semantics.BoundShot shot)
+    public static string Label(Semantics.BoundShot shot, Semantics.BoundOver? solvedOver = null)
     {
         var words = new List<string>();
         if (shot.Size is { } size)
@@ -32,7 +32,7 @@ public static class Words
             words.Add(FormattableString.Invariant($"lens {lens}"));
         if (shot.At is null && shot.Over is null && shot.Side != ShotSide.Front)
             words.Add("from " + Of(shot.Side));
-        if (shot.Over is { } over)
+        if ((solvedOver ?? shot.Over) is { } over)
             words.Add("over " + over);
         words.Add(string.Join(" ", shot.Look.Select(t => t.ToString())));
         if (shot.Move is { } move)

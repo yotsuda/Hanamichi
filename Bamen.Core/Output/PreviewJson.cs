@@ -42,12 +42,35 @@ public static class PreviewJson
                 w.WriteNumber("src", shot.Syntax.Span.Start);
                 w.WriteNumber("len", shot.Syntax.Span.Length);
                 // What the stage says while it plays: "2  medium low  alice  dolly in".
-                w.WriteString("label", Words.Label(shot));
+                w.WriteString("label", Words.Label(shot, c.Over));
+                w.WriteStartArray("look");
+                foreach (string figure in shot.Look.Select(t => t.Figure).Distinct())
+                    w.WriteStringValue(figure);
+                w.WriteEndArray();
+                if (c.Over is { } over)
+                    w.WriteString("over", over.Figure);
                 Vector(w, "position", c.Position);
                 Vector(w, "aim", c.Aim);
                 Vector(w, "up", c.Up);
                 w.WriteNumber("verticalFov", R(c.VerticalFov));
                 w.WriteNumber("focalLength", R(c.FocalLength));
+                // How it stands to the line of action (DESIGN.md 5): the corner plan draws it, red when it crosses.
+                var review = compilation.LineOf(c);
+                if (review.HasLine)
+                {
+                    w.WriteStartObject("line");
+                    w.WriteString("a", review.A);
+                    w.WriteString("b", review.B);
+                    w.WriteString("status", review.Status.ToString().ToLowerInvariant());
+                    if (review.Against is { } against)
+                        w.WriteNumber("against", against);
+                    w.WriteString("text", PlanView.Describe(review));
+                    w.WriteEndObject();
+                }
+                w.WriteStartArray("problems");
+                foreach (string code in compilation.ProblemsOf(c).Select(d => d.Code).Distinct())
+                    w.WriteStringValue(code);
+                w.WriteEndArray();
                 if (c.Moves)
                 {
                     // A moving camera: [position, aim, up, verticalFov] flat, one array a frame from firstFrame.

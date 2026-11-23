@@ -51,10 +51,12 @@ public static class CheckReport
                 ? $"{(shot.Size is { } size ? Words.Of(size) + " " : "")}{Words.Of(shot.Angle)} from {Words.Of(shot.Side)}"
                 : shot.At is { } at ? FormattableString.Invariant($"{(shot.Size is { } s ? Words.Of(s) + " " : "")}at {N(at.X)} {N(at.Y)} {N(at.Z)}") + (shot.Lens is { } l ? $" lens {N(l)}" : "")
                 : $"{(shot.Size is { } s2 ? Words.Of(s2) + " " : "")}{Words.Of(shot.Angle)}";
-            if (shot.Over is { } over)
-                how += $" over {over}";
-            yield return $"  shot {shot.Number}: {where}; {how}; look {look}" + (shot.Move is { } move ? $"; {Words.Of(move)}" : "");
-            if (compilation.Cameras.FirstOrDefault(c => c.Shot == shot) is { } camera)
+            var camera = compilation.Cameras.FirstOrDefault(c => ReferenceEquals(c.Shot, shot));
+            // The shoulder as solved: the line of action may have chosen it (DESIGN.md 5.2, point 3).
+            if ((camera?.Over ?? shot.Over) is { } over)
+                how += $" over {over}" + (camera?.Over is { ShoulderSaid: false, LeftShoulder: true } ? " (the line's side)" : "");
+            yield return $"  shot {shot.Number}: {where}; {how}; look {look}" + (shot.Move is { } move ? $"; {Words.Of(move)}" : "") + (shot.Cross ? "; cross" : "");
+            if (camera is not null)
             {
                 string Pose(Cameras.CameraPose pose)
                 {
@@ -68,6 +70,13 @@ public static class CheckReport
                 yield return $"    camera at {Pose(camera.Start)}";
                 if (camera.Moves)
                     yield return $"    ends at {Pose(camera.End)}";
+                var line = compilation.LineOf(camera);
+                if (line.HasLine)
+                {
+                    string Seen(int side) => side == 0 ? "on the line" : $"{line.A} on the {(side > 0 ? "left" : "right")} of {line.B}";
+                    string seen = line.Status == Cameras.LineStatus.Unrelated ? "" : $" ({Seen(line.StartSide)}" + (line.EndSide != line.StartSide ? $", ending {Seen(line.EndSide)})" : ")");
+                    yield return $"    line{(line.Written ? "" : " (inferred)")}: {PlanView.Describe(line)}{seen}";
+                }
             }
         }
     }

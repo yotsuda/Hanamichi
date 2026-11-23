@@ -65,19 +65,31 @@ public sealed record ShotSyntax(
     MoveSyntax? Move = null,
     OverSyntax? Over = null,
     AtSyntax? At = null,
-    Located<double>? Lens = null);
+    Located<double>? Lens = null,
+    TextSpan? Cross = null);
+
+/// <summary>
+/// `line alice bob`: the line of action from here on (DESIGN.md 5.2, point 1), until the next `line`.
+/// `line none` (A and B null): no line from here on.
+/// </summary>
+public sealed record LineSyntax(TextSpan Span, Located<string>? A, Located<string>? B);
 
 /// <summary>A parsed .bamen file: what it says, as written, in source order.</summary>
 public sealed class SyntaxTree
 {
-    internal SyntaxTree(string text, IReadOnlyList<Located<string>> titles, IReadOnlyList<Located<string>> dances, IReadOnlyList<ShotSyntax> shots, IReadOnlyList<Diagnostic> diagnostics)
+    internal SyntaxTree(string text, IReadOnlyList<Located<string>> titles, IReadOnlyList<Located<string>> dances, IReadOnlyList<ShotSyntax> shots,
+        IReadOnlyList<LineSyntax> lines, IReadOnlyList<Diagnostic> diagnostics)
     {
         Text = text;
         Titles = titles;
         Dances = dances;
         Shots = shots;
+        Lines = lines;
         Diagnostics = diagnostics;
     }
+
+    /// <summary>Every `line` statement, in source order (where each stands among the shots is its span).</summary>
+    public IReadOnlyList<LineSyntax> Lines { get; }
 
     public string Text { get; }
 

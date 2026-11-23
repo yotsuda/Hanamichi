@@ -3,7 +3,7 @@
 撮影 (カメラとカット) をテキストで書き、動く絵コンテにする言語。Lily# (音)、Shosa (人の動き) の上に重なる 3 つ目。
 リポジトリは `C:\MyProj\Bamen`。下のパスはリポジトリの根から。
 
-## 現在地 (2026-11-23)
+## 現在地 (2026-11-23、M2 まで)
 
 - この日にリポジトリを作った。中身は文書だけで、コードはまだない。
 - 製品の大きな絵、リポジトリを Shosa と分けた理由、名前 (Konte を退けて Bamen) は `docs/DESIGN.md` 1〜2 (ユーザーと決めた)。
@@ -19,18 +19,21 @@
 - **ユーザーの方針 (2026-11-23)**：「これはあなた (Claude) が使う道具だから、便利だと思うように直して」。道具の使い勝手 (解き方の細部、診断、出力、文法書) は自分で決めて実装し、判断を仰がない。大きな方向 (段の目標、製品の絵) は従来どおり案を見せる。
 - その方針で直した (DESIGN.md 4.6)：群れを横から撮ると重なる → 側を正面寄りへ回す (BM2004)、`check` が見る点を出す、1.1 の値打ちの言い方を改めた、**`docs/GRAMMAR_FOR_LLM.md`** (エージェント向けの文法書。試験が語の漏れを見張る)。**M1 は閉じた**。試験 63 件。
 - ユーザーがプレビュー (F5) で M1 の動きを見るのはいつでも。
-- **M2 の文法の案を書いた** (`docs/DESIGN.md` 5：見本 5.1、ユーザーが決める 5 点 5.2、自分で決める細部 5.3)。次は ROADMAP 11 (ユーザーが 5.2 を決める) → 12 (実装)。
+- **M2 を実装して閉じた (2026-11-23)**。文法の 5 点はユーザーが「あなたのツールだから、あなたが使いやすいように」と任せ、第 1 案にした (`docs/DESIGN.md` 5.2)。`line alice bob` / `line none`、shot の `cross`、線の追跡 (`Cameras/LineOfAction.cs`、肩越しの肩と BM2004 の向きも線で決める)、映像の文法の検査 BM3001〜3008 (`Cameras/FilmGrammar.cs`)、配置図 (`Output/PlanView.cs`：`bamen plan`、シートの各段の左) とプレビュー・MP4 の左下の配置図 (`editors/vscode/src/preview/plan.js`、Plan の箱)。細部と値は 5.3、見たことは 5.4。見本 `samples/line.bamen`。試験 77 件。本物の VS Code で MP4 の左下の図が越えたカットで赤くなるのを見た。
+- M1 の見本 (`camera-moving.bamen`) の shot 4・6 に BM3001 が出るのは本当の越え (5.4)。見本はそのまま。
+- 次は ROADMAP 13 (M3 の案：セットと物、1 人ずつの `cast`、会話の場面)。製品の向きに関わるので案を見せる。
 
 ## よく使うコマンド
 
 ```
-tools\build.ps1                     # ビルド、テスト、見本の check・cameras・sheet (本物の shosa で、out\sample へ)。-NoTest、-Configuration Release
+tools\build.ps1                     # ビルド、テスト、見本 3 本の check・cameras・sheet・plan (本物の shosa で、out\sample へ)。-NoTest、-Configuration Release
 tools\build.ps1 -Publish            # さらに bamen.exe を自己完結で out\cli へ
 dotnet test Bamen.slnx
 dotnet build Bamen.Cli
 Bamen.Cli\bin\Debug\net10.0\bamen.exe check samples\dance.bamen   # shosa は BAMEN_SHOSA → PATH → VS Code の Shosa 拡張の順に探す
 Bamen.Cli\bin\Debug\net10.0\bamen.exe cameras samples\dance.bamen [-o x.json]   # 解いたカメラの JSON
 Bamen.Cli\bin\Debug\net10.0\bamen.exe sheet samples\dance.bamen [-o x.png]      # 各カットの最初・真ん中・最後のコマのシート
+Bamen.Cli\bin\Debug\net10.0\bamen.exe plan samples\line.bamen [-o x.png]       # 上からの配置図 (全カットと各カット)
 Bamen.Cli\bin\Debug\net10.0\bamen.exe preview samples\dance.bamen [--stdin] [-o x.json]   # 拡張が読む JSON
 cd editors\vscode; npm install; npm run build; npx tsc --noEmit   # 拡張 (F5 は .vscode\launch.json)
 tools\test-extension-host.ps1 [-Lily] [-File camera-moving.bamen]   # 本物の VS Code で拡張を試す。MP4 と各カットのコマを out\hosttest へ (動く shot は始め・終わり近くも)。-Lily で曲つき、-File で samples\ の別の見本

@@ -3,7 +3,7 @@ using Bamen.Core.Dances;
 using Bamen.Core.Output;
 
 const string Usage = """
-    bamen — camera and cuts in text, for a moving storyboard (prototype, M1)
+    bamen — camera and cuts in text, for a moving storyboard (prototype, M2)
 
       bamen check FILE            diagnostics, then the dance and what each shot came to:
                                   when it plays (seconds and beats), size, angle, side, what it
@@ -13,6 +13,8 @@ const string Usage = """
                                   the storyboard sheet: each shot at its first, middle and last
                                   frame through its camera, as PNG (FILE with .png, or F).
                                   --against: OTHER's shots under FILE's, paired by shot number
+      bamen plan FILE [-o F]      the plan from above, as PNG (FILE with .plan.png, or F): all the
+                                  shots, then each shot's dancers, line of action and camera
       bamen preview FILE [--stdin] [-o F]
                                   what the VS Code preview draws, as one JSON: the dance's clip,
                                   every shot's time, line and camera, and the diagnostics.
@@ -51,7 +53,7 @@ for (int i = 2; i < args.Length; i++)
         return 2;
     }
 }
-if (command is not ("check" or "cameras" or "sheet" or "preview"))
+if (command is not ("check" or "cameras" or "sheet" or "plan" or "preview"))
 {
     Console.Error.WriteLine($"bamen: unknown command '{command}'");
     Console.WriteLine(Usage);
@@ -116,6 +118,12 @@ switch (command)
             File.WriteAllText(output, json + Environment.NewLine);
             Console.WriteLine(output);
         }
+        break;
+
+    case "plan":
+        string planPng = output ?? Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path) + ".plan.png");
+        PlanView.Render(compilation).SavePng(planPng);
+        Console.WriteLine(planPng);
         break;
 
     case "sheet":

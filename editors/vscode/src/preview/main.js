@@ -7,6 +7,8 @@
 //     ([position, aim, up, verticalFov] flat, one array a frame of the clip).
 //   - 'active' lights up the line of the shot shown, and 'cursor' on a shot line goes to that shot: the
 //     spans and sections of the clip are offsets into the Shosa file, not this one, so they are not used.
+//   - the Plan box (M2, plan.js): the plan from above over the bottom left of the picture and of the MP4, from
+//     each shot's `look`, `over`, `line` ({ a, b, status, against, text }) and `problems`.
 //   - no Model or Audio export, no click on a limb.
 // What follows is Shosa's description of the page.
 //
@@ -52,6 +54,7 @@ import { createSynthPort } from './synth.js';
 import { barAt, beatAt, clicksOf, markText, marksAt, secondsAt, tempoAt } from './time.js';
 import { renderSong } from './songaudio.js';
 import { encodeVideo } from './video.js';
+import { drawPlan, planBounds } from './plan.js';
 
 const vscode = acquireVsCodeApi();
 
@@ -90,6 +93,8 @@ style.textContent = `
   #shotName { position: absolute; right: 12px; top: 8px; font-weight: 600; pointer-events: none; white-space: pre;
               padding: 1px 8px; border-radius: 3px; color: #fff; background: #0008; }
   #shotName:empty { display: none; }
+  #plan { position: absolute; pointer-events: none; }
+  #plan[hidden] { display: none; }
   body { --mark: #1e8e5a; }
   body.vscode-dark, body.vscode-high-contrast { --mark: #4fd08f; }
   #beat { font-variant-numeric: tabular-nums; min-width: 13ch; color: var(--vscode-descriptionForeground, #777); }
@@ -123,6 +128,7 @@ document.body.innerHTML = `
     <span id="space"></span>
     <span id="modelProblem" hidden></span>
     <label id="shotsLabel" hidden title="Film through the cameras of the shots, cut by cut (16:9). Off: the free camera."><input id="shotsBox" type="checkbox" checked> Shots</label>
+    <label id="planLabel" hidden title="The plan from above in the corner (and in the MP4): the dancers, the line of action and the camera; red when a cut crosses the line."><input id="planBox" type="checkbox" checked> Plan</label>
     <label id="modelLabel" hidden title="Show the dancers as the characters their dancer lines name (dancer alice humanoid &quot;girl.vrm&quot;), or as sticks."><input id="modelBox" type="checkbox" checked> Character</label>
     <select id="shape" aria-label="Video shape" title="The shape of the MP4: the view as it is, or a frame the view shows (16:9 is 1920×1080; 9:16 is 1080×1920, for YouTube Shorts).">
       <option value="view">View</option><option value="wide">16:9</option><option value="tall">9:16</option></select>
@@ -130,7 +136,7 @@ document.body.innerHTML = `
     <button id="exportAudio" hidden>Audio</button>
     <button id="exportModel" hidden>Model</button>
   </header>
-  <div id="stage"><div id="empty">Nothing to film yet: the file needs a dance line and a shot.</div><div id="marks"></div><div id="shotName"></div>
+  <div id="stage"><div id="empty">Nothing to film yet: the file needs a dance line and a shot.</div><div id="marks"></div><div id="shotName"></div><canvas id="plan" hidden></canvas>
     <div id="mixer" hidden><div id="mixerRows"></div><div id="mixerNotes"></div></div>
     <div id="camera" hidden><div id="cameraRows">
       <div id="cameraButtons">
@@ -167,11 +173,43 @@ const modelLabel = document.getElementById('modelLabel'), modelBox = document.ge
 const audioButton = document.getElementById('exportAudio'), mixerButton = document.getElementById('mixerButton');
 const mixerPanel = document.getElementById('mixer'), mixerRows = document.getElementById('mixerRows'), mixerNotes = document.getElementById('mixerNotes');
 const shotsLabel = document.getElementById('shotsLabel'), shotsBox = document.getElementById('shotsBox'), shotName = document.getElementById('shotName');
+const planLabel = document.getElementById('planLabel'), planBox = document.getElementById('planBox'), planCanvas = document.getElementById('plan');
 
 // ---- The shots (Bamen): when each plays, its line, and its camera. Seconds of the dance.
 let shots = [];
 let title = '';
+let planArea = null;   // the floor the plan shows (plan.js), for the shots and clip shown
 const shotsOn = () => shotsBox.checked && shots.length > 0;
+const planOn = () => shotsOn() && planBox.checked && !!clip;
+/** The plan's square in a picture of this size: at the bottom left, 30% of its height. */
+const planSquare = (width, height) => {
+  const size = Math.round(Math.min(Math.max(height * 0.3, 110), 340, width * 0.4)), margin = Math.round(size * 0.06);
+  return { x: margin, y: height - size - margin, size };
+};
+/** The plan of the shot at a second, into a 2D context (the corner canvas, or the MP4's frame). */
+function paintPlan(ctx, width, height, seconds) {
+  const shot = shotAt(seconds);
+  if (!shot || !clip) return;
+  if (!planArea) planArea = planBounds(clip, shots);
+  const { x, y, size } = planSquare(width, height);
+  drawPlan(ctx, x, y, size, clip, shots, shot, seconds, planArea, 16 / 9);
+}
+/** The corner canvas: over the bottom left of the picture, redrawn at every moment shown. */
+function showPlan(seconds) {
+  planCanvas.hidden = !planOn();
+  if (planCanvas.hidden) return;
+  const view = renderer.domElement, ratio = window.devicePixelRatio || 1;
+  const { x, y, size } = planSquare(view.clientWidth, view.clientHeight);
+  planCanvas.style.left = (view.offsetLeft + x) + 'px';
+  planCanvas.style.top = (view.offsetTop + y) + 'px';
+  planCanvas.style.width = planCanvas.style.height = size + 'px';
+  if (planCanvas.width !== Math.round(size * ratio)) planCanvas.width = planCanvas.height = Math.round(size * ratio);
+  const ctx = planCanvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, planCanvas.width, planCanvas.height);
+  ctx.setTransform(ratio, 0, 0, ratio, -x * ratio, -y * ratio);
+  paintPlan(ctx, view.clientWidth, view.clientHeight, seconds);
+}
 /** The shot at a second: the one playing, else (in a gap) the last begun, else the first. */
 function shotAt(seconds) {
   let found = null;
@@ -378,6 +416,7 @@ function show() {
   // The shot shown: its camera, and its line lit up in the editor.
   const shot = shotAt(seconds);
   if (shotsOn()) cutCamera(seconds); else shotName.textContent = '';
+  showPlan(seconds);
   const spans = shot ? [[shot.src, shot.len]] : [];
   const signature = spans.join('|');
   if (signature !== lastActive) {
@@ -615,6 +654,7 @@ function header() {
   nameLabel.hidden = !clip || !title;
   nameLabel.textContent = title;
   shotsLabel.hidden = !shots.length;
+  planLabel.hidden = !shots.length;
   const kind = !clip ? '' : clip.loop ? (clip.inplace ? 'loop, in place' : 'loop') : clip.inplace ? 'in place' : '';
   kindLabel.hidden = !kind;
   kindLabel.textContent = kind;
@@ -822,16 +862,25 @@ async function record(id) {
   const seconds = secondsAt(filmed, endBeat());
   const count = Math.max(1, Math.round(seconds * VIDEO_FPS) + (filmed.loop && !cut ? 0 : 1));
   const answer = { type: 'recorded', id };
+  // With the plan on (Bamen M2), each frame is the picture with the plan over its bottom left corner.
+  const planned = planOn();
+  const film = planned ? Object.assign(document.createElement('canvas'), { width, height }) : renderer.domElement;
+  const filmContext = planned ? film.getContext('2d') : null;
   try {
     videoButton.textContent = 'Stop';
     const { sound, silent } = await songSound(filmed, count / VIDEO_FPS);
     const made = await encodeVideo({
-      canvas: renderer.domElement, width, height, fps: VIDEO_FPS, count, sound,
+      canvas: film, width, height, fps: VIDEO_FPS, count, sound,
       draw: f => {
         const at = Math.min(seconds, f / VIDEO_FPS);
+        const moment = f === count - 1 ? Math.max(0, at - 1e-6) : at;   // the last frame is still the last shot's
         pose(at * filmed.fps);
-        if (cut) cutCamera(f === count - 1 ? Math.max(0, at - 1e-6) : at);   // the last frame is still the last shot's
+        if (cut) cutCamera(moment);
         renderer.render(scene, camera);
+        if (planned) {
+          filmContext.drawImage(renderer.domElement, 0, 0, width, height);
+          paintPlan(filmContext, width, height, moment);
+        }
       },
       progress: done => { videoButton.textContent = 'Stop ' + Math.round(done * 100) + '%'; },
       stopped: () => recording.stop || clip !== filmed,
@@ -902,6 +951,7 @@ window.addEventListener('message', event => {
     clips = message.clips ?? [];
     models = message.models ?? {};
     shots = message.shots ?? [];
+    planArea = null;
     title = message.title ?? '';
     // An edit keeps the clip being looked at (by name: the objects are all new), and the
     // moment: change a word and see that pose change. If the name is gone (it is being
@@ -977,6 +1027,7 @@ function resize() {
   renderer.setSize(width, height, false);
   camera.aspect = width / Math.max(1, height);
   camera.updateProjectionMatrix();
+  if (clip) showPlan(secondsAt(clip, beat));   // the corner plan follows the picture
 }
 new ResizeObserver(resize).observe(stage);
 
@@ -1149,6 +1200,14 @@ function fitView() {
 }
 
 placeCamera((vscode.getState() || {}).camera || START_VIEW);
+
+// The Plan box: the plan from above in the corner, and in the MP4 (kept with the page's state).
+planBox.checked = (vscode.getState() || {}).plan !== false;
+planBox.addEventListener('change', () => {
+  vscode.setState({ ...(vscode.getState() || {}), plan: planBox.checked });
+  show();
+  planBox.blur();
+});
 
 // The Shots box: through the shots' cameras, or the free camera where it was left (kept with the page's state).
 shotsBox.checked = (vscode.getState() || {}).shots !== false;
