@@ -3,14 +3,16 @@ using Bamen.Core.Dances;
 using Bamen.Core.Output;
 
 const string Usage = """
-    bamen — camera and cuts in text, for a moving storyboard (prototype, M0)
+    bamen — camera and cuts in text, for a moving storyboard (prototype, M1)
 
       bamen check FILE            diagnostics, then the dance and what each shot came to:
                                   when it plays (seconds and beats), size, angle, side, what it
                                   looks at, and where its camera stands
       bamen cameras FILE [-o F]   every shot's solved camera as JSON (to the output, or to F)
-      bamen sheet FILE [-o F]     the storyboard sheet: each shot at its first, middle and last
-                                  frame through its camera, as PNG (FILE with .png, or F)
+      bamen sheet FILE [-o F] [--against OTHER]
+                                  the storyboard sheet: each shot at its first, middle and last
+                                  frame through its camera, as PNG (FILE with .png, or F).
+                                  --against: OTHER's shots under FILE's, paired by shot number
       bamen preview FILE [--stdin] [-o F]
                                   what the VS Code preview draws, as one JSON: the dance's clip,
                                   every shot's time, line and camera, and the diagnostics.
@@ -27,13 +29,17 @@ if (args.Length < 2 || args[0] is "-h" or "--help")
 }
 
 string command = args[0], path = args[1];
-string? output = null;
+string? output = null, against = null;
 bool fromInput = false;
 for (int i = 2; i < args.Length; i++)
 {
     if (args[i] is "-o" or "--output" && i + 1 < args.Length)
     {
         output = args[++i];
+    }
+    else if (args[i] == "--against" && command == "sheet" && i + 1 < args.Length)
+    {
+        against = args[++i];
     }
     else if (args[i] == "--stdin" && command == "preview")
     {
@@ -114,7 +120,22 @@ switch (command)
 
     case "sheet":
         string png = output ?? Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path) + ".png");
-        StoryboardSheet.Render(compilation).SavePng(png);
+        if (against is null)
+        {
+            StoryboardSheet.Render(compilation).SavePng(png);
+        }
+        else
+        {
+            if (!File.Exists(against))
+            {
+                Console.Error.WriteLine($"bamen: no such file: {against}");
+                return 2;
+            }
+            var other = BamenCompilation.Compile(File.ReadAllText(against), ShosaClipReader.Read, Path.GetDirectoryName(Path.GetFullPath(against)));
+            foreach (string problem in CheckReport.Problems(other, against))
+                Console.Error.WriteLine(problem);
+            StoryboardSheet.Compare(compilation, Path.GetFileNameWithoutExtension(path), other, Path.GetFileNameWithoutExtension(against)).SavePng(png);
+        }
         Console.WriteLine(png);
         break;
 }

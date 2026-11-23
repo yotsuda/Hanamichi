@@ -277,6 +277,20 @@ public class MoveTests
     }
 
     [Fact]
+    public void TheComparisonPairsTheShotsByNumber()
+    {
+        var words = Compile("shot 1 wide bars 1-2 look alice\nshot 2 medium bars 3-4 look alice", Still);
+        var hand = Compile("shot 1 bars 1-2 at 0 1.5 6 look alice\nshot 3 bars 5-6 at 2 1.5 6 look alice", Still);
+        var one = Bamen.Core.Output.StoryboardSheet.Render(words);
+        var both = Bamen.Core.Output.StoryboardSheet.Compare(words, "words", hand, "hand");
+        // Shots 1 (both), 2 (words only) and 3 (hand only): four rows, two more than the words' sheet.
+        int row = (both.Height - one.Height) / 2;
+        Assert.True(row > 200);
+        Assert.Equal(one.Height + 2 * row, both.Height);
+        Assert.Equal(one.Width, both.Width);
+    }
+
+    [Fact]
     public void EaseIsStillAtBothEnds()
     {
         Assert.Equal(0, CameraSolver.Ease(0));

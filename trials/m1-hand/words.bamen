@@ -1,0 +1,10 @@
+// What each shot is meant to be, in the words of film (DESIGN.md 4.3, the comparison).
+title "In the words of film"
+dance "dance.shosa"
+
+shot 1 wide         bars 1-2   look alice bob carol
+shot 2 medium       bars 3-4   look alice
+shot 3 medium       bars 5     look alice  over bob
+shot 4 close        bars 6     look alice.face
+shot 5 close  low   bars 7     look carol.face
+shot 6 wide   high  bars 8     look alice bob carol  from left

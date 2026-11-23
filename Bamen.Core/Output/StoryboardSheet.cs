@@ -20,28 +20,49 @@ public static class StoryboardSheet
     private const int TextScale = 2, LineHeight = Canvas.GlyphHeight * TextScale + 4;
     private const double HeadRadius = 0.095;
 
-    public static Canvas Render(BamenCompilation compilation)
+    public static Canvas Render(BamenCompilation compilation) =>
+        Render(compilation, compilation.Cameras.Select(c => (compilation, c, (string?)null)).ToList(), compilation.Bound.Title);
+
+    /// <summary>
+    /// Two files side by side, shot by shot (DESIGN.md 4.3, the comparison): for each shot number, the row of
+    /// <paramref name="a"/> and under it the row of <paramref name="b"/>, each named by its tag. A shot only one
+    /// of them has gets its row alone. The dance drawn is each file's own.
+    /// </summary>
+    public static Canvas Compare(BamenCompilation a, string tagA, BamenCompilation b, string tagB)
     {
-        var cameras = compilation.Cameras;
-        var dance = compilation.Bound.Dance;
+        var rows = new List<(BamenCompilation, SolvedCamera, string?)>();
+        var numbers = a.Cameras.Select(c => c.Shot.Number).Concat(b.Cameras.Select(c => c.Shot.Number)).Distinct().Order();
+        foreach (int number in numbers)
+        {
+            if (a.Cameras.FirstOrDefault(c => c.Shot.Number == number) is { } ca)
+                rows.Add((a, ca, tagA));
+            if (b.Cameras.FirstOrDefault(c => c.Shot.Number == number) is { } cb)
+                rows.Add((b, cb, tagB));
+        }
+        string title = $"{a.Bound.Title ?? tagA}  vs  {b.Bound.Title ?? tagB}";
+        return Render(a, rows, title);
+    }
+
+    private static Canvas Render(BamenCompilation first, List<(BamenCompilation Compilation, SolvedCamera Camera, string? Tag)> rows, string? title)
+    {
         int rowHeight = PictureHeight + Under + Gap;
         int width = Margin * 2 + InfoWidth + 3 * PictureWidth + 2 * Gap;
-        int height = Margin * 2 + Header + Math.Max(1, cameras.Count) * rowHeight;
+        int height = Margin * 2 + Header + Math.Max(1, rows.Count) * rowHeight;
         var canvas = new Canvas(width, height);
 
-        string title = compilation.Bound.Title ?? "";
-        canvas.Text(Margin, Margin, title.Length > 0 ? title : "(no title)", 3, Title);
-        if (dance is null || cameras.Count == 0)
+        canvas.Text(Margin, Margin, string.IsNullOrEmpty(title) ? "(no title)" : title, 3, Title);
+        if (rows.Count == 0 || first.Bound.Dance is null)
         {
             canvas.Text(Margin, Margin + Header, "no shot could be solved: run bamen check", TextScale, Faint);
             return canvas;
         }
 
-        for (int row = 0; row < cameras.Count; row++)
+        for (int row = 0; row < rows.Count; row++)
         {
-            var camera = cameras[row];
+            var (compilation, camera, tag) = rows[row];
+            var dance = compilation.Bound.Dance!;
             int y = Margin + Header + row * rowHeight;
-            DrawInfo(canvas, compilation, camera, Margin, y);
+            DrawInfo(canvas, compilation, camera, Margin, y, tag);
             int[] frames = [camera.FirstFrame, (camera.FirstFrame + camera.LastFrame) / 2, camera.LastFrame];
             for (int i = 0; i < 3; i++)
             {
@@ -57,11 +78,13 @@ public static class StoryboardSheet
 
     private static string N(double value) => Math.Round(value, 2).ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static void DrawInfo(Canvas canvas, BamenCompilation compilation, SolvedCamera camera, int x, int y)
+    private static void DrawInfo(Canvas canvas, BamenCompilation compilation, SolvedCamera camera, int x, int y, string? tag)
     {
         var shot = camera.Shot;
         string written = shot.Syntax.Time is { } time ? compilation.Tree.Text.Substring(time.Span.Start, time.Span.Length) : "";
         canvas.Text(x, y, $"shot {shot.Number}", 3, Ink);
+        if (tag is not null)
+            canvas.Text(x + Canvas.TextWidth($"shot {shot.Number} ", 3), y + Canvas.GlyphHeight, tag, TextScale, Title);
         int line = y + Canvas.GlyphHeight * 3 + 8;
         var lines = new List<string>();
         if (shot.At is { } at)

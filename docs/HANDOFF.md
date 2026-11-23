@@ -15,8 +15,8 @@
 - **M0 はユーザーが閉じた (2026-11-23)**。
 - リポジトリを GitHub に public で出した (2026-11-23、`yotsuda/Bamen`。push はユーザー)。
 - **M1 の文法はユーザーが 9 点とも第 1 案に決めた** (`docs/DESIGN.md` 4.2)。**実装した** (4.4)：カメラはコマごとの姿 (`SolvedCamera.Poses`)、dolly・truck・crane・pan・tilt・orbit・follow、肩越し (`over`)、手で置くカメラ (`at`、`lens`)、BM2003 (固定カメラで対象が小さい)、組み合わせの誤り BM1017〜1023。JSON と拡張のプレビュー・MP4 も動くカメラをなぞる。見本は `samples/camera-moving.bamen` (シートは `tools\build.ps1` が `out\sample\camera-moving.png` に)。試験 60 件。本物の VS Code で `tools\test-extension-host.ps1 -Lily -File camera-moving.bamen` を通し、動くコマを見た。
-- ユーザーがプレビュー (F5) で M1 の動きを見るのはこれから。
-- 次は ROADMAP 次の一手 8 (見比べのシート：撮影の言葉 と 手で置いたカメラ。動画で M1 を見せる)。
+- 見比べ (ROADMAP 8) は済んだ：`bamen sheet A --against B`、試行は `trials/m1-hand/` と DESIGN.md 4.5。**手で置いたカメラも 3 回見て直せばほぼ同じ質** (別のエージェント、39 回の呼び出し・7 分)。`from left` の群れは解いた方が一列に重なり、手の方が良かった。
+- ユーザーがプレビュー (F5) で M1 の動きを見るのはこれから。次は ROADMAP 9 (M1 を閉じるか、`from` の重なり、1.1 の言い方)。
 
 ## よく使うコマンド
 
