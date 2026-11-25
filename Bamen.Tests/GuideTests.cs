@@ -83,8 +83,9 @@ public class GuideTests
 
         (render, frame, camera, _) = Middle(c, 2);
         var over = GuidePrompt.Of(c, camera, render, frame).Prompt;
-        Assert.Contains("over the shoulder of a young man in a white shirt, seen from behind", over);
-        Assert.Contains("A young woman in a navy cardigan, speaking", over);
+        Assert.StartsWith("Medium shot, eye level, over-the-shoulder shot. A young woman in a navy cardigan, facing the camera, speaking.", over);
+        // the one in the foreground comes after the one looked at, so that the model does not give her his looks (DESIGN.md 7.5)
+        Assert.Contains("In the foreground, seen from behind: a young man in a white shirt.", over);
         Assert.DoesNotContain("Hello", over);   // the words would be written on the picture
         Assert.Equal(1, CountOf(over, "a young woman in a navy cardigan"));
     }
@@ -189,7 +190,7 @@ public class GuideTests
             Assert.False(Directory.Exists(Path.Combine(dir, "shot01")));
             using var prompt = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "shot02", "prompt.json")));
             Assert.Equal(8, prompt.RootElement.GetProperty("frames").GetInt32());
-            Assert.Contains("over the shoulder", prompt.RootElement.GetProperty("prompt").GetString());
+            Assert.Contains("over-the-shoulder shot", prompt.RootElement.GetProperty("prompt").GetString());
             using var index = JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "guides.json")));
             Assert.Equal(2, index.RootElement.GetProperty("shots").GetArrayLength());   // listed all the same
         }

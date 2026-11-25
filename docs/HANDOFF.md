@@ -3,7 +3,7 @@
 撮影 (カメラとカット) をテキストで書き、動く絵コンテにする言語。Lily# (音)、Shosa (人の動き) の上に重なる 3 つ目。
 リポジトリは `C:\MyProj\Bamen`。下のパスはリポジトリの根から。
 
-## 現在地 (2026-11-23、M3 を実装、閉じるのはユーザー)
+## 現在地 (2026-11-25、M4 の実装 2 まで。閉じるのはユーザー)
 
 - この日にリポジトリを作った。中身は文書だけで、コードはまだない。
 - 製品の大きな絵、リポジトリを Shosa と分けた理由、名前 (Konte を退けて Bamen) は `docs/DESIGN.md` 1〜2 (ユーザーと決めた)。
@@ -31,6 +31,8 @@
 - **M4 の案を書いた (2026-11-23、`docs/DESIGN.md` 7)**：書き出し。**7.2 の 3 点はユーザーが第 1 案に決めた**：下絵＋OTIO (glTF は後)、この PC で生成を走らせる (モデルを入れるのも許された)、`describe`・`style` を持つ。細部は 7.3。**ROADMAP 20 を実装した (DESIGN.md 7.4)**：`describe`・`style`、`bamen guides` (shot ごとに depth・pose・lines・mask の PNG と MP4、`first.png`、`prompt.json`、`guides.json`、`.otio`)、`bamen otio`。試験 104 件。見本 `talk.bamen` に describe と style。**次は 21**：ComfyUI と開いたモデルをこの PC に入れ、下絵から生成する (入れることはユーザーが 7.2 の 2 で許した)。
 - 背景の向きを数で確かめたら、真ん中が東で鏡像だった → 直した (DESIGN.md 6.4.1：真ん中が北、`turn 90` で東。試験は `editors\vscode` の `npm test`、`tools\build.ps1` からも)。MP4 を撮り直し、北の窓に夕日が正面から映る。
 - 自動で確かめていないこと (M3)：VRM の人を `facing` で回したときの腰の `turns`。
+- **ROADMAP 21 を実装した (2026-11-25、DESIGN.md 7.5)**：ComfyUI を `C:\Tools\ComfyUI` に入れた (.venv、torch cu130)。モデルは Wan2.2 Fun 5B Control (Apache 2.0) と umt5・VAE (計 17 GB)。`tools\generate.ps1` が ComfyUI を起こし、下絵と文を送って shot を生成し、`out\gen\talk\compare.mp4` (灰色の V コンテ ↔ 生成、5 カット 12 秒) を作る。1 shot 70〜165 秒。決めたこと：制御の動画を 4k+1 コマまで伸ばす (足りないと終わりがぼける)、`-Control auto` (wide・insert は depth、medium・close は pose：depth のカプセルの体は寄りで漫画になる)、肩越しの文は見る相手を先に、手前の人を「In the foreground, seen from behind:」で後に (`GuidePrompt.cs`。人の取り違えが直った)。試験 104 件。**次は 22：ユーザーが compare.mp4 を見て M4 を閉じるか**。
+- ComfyUI は `generate.ps1` が起こしたまま走っている (ポート 8188、VRAM を持つ)。止めるなら `Get-Process python | Where-Object Path -like 'C:\Tools\ComfyUI*' | Stop-Process`。
 
 ## よく使うコマンド
 
@@ -46,6 +48,7 @@ Bamen.Cli\bin\Debug\net10.0\bamen.exe plan samples\line.bamen [-o x.png]       #
 Bamen.Cli\bin\Debug\net10.0\bamen.exe preview samples\dance.bamen [--stdin] [-o x.json]   # 拡張が読む JSON
 Bamen.Cli\bin\Debug\net10.0\bamen.exe guides samples\talk.bamen [-o DIR] [--size 832x480] [--fps 16] [--shot N]   # 動画生成 AI 向けの下絵と文、.otio (M4)
 Bamen.Cli\bin\Debug\net10.0\bamen.exe otio samples\talk.bamen [--media DIR]   # 編集の時間割 (DIR\shotNN.mp4 を指す)
+tools\generate.ps1 samples\talk.bamen [-Shots 2,3] [-Control auto|depth|pose] [-Seed 1] [-Prompt "…"] [-KeepGuides] [-NoGenerate]   # ComfyUI (C:\Tools\ComfyUI、BAMEN_COMFY) で生成、out\gen\talk\compare.mp4。複数の shot は pwsh -Command で渡す (-File だと 2,3 が 23 になる)
 tools\make-sample-assets.ps1        # 見本の素材 (letter.glb, lamp.glb, dusk.png) を samples\ に作り直す
 cd editors\vscode; npm install; npm run build; npx tsc --noEmit   # 拡張 (F5 は .vscode\launch.json)
 tools\test-extension-host.ps1 [-Lily] [-File camera-moving.bamen]   # 本物の VS Code で拡張を試す。MP4 と各カットのコマを out\hosttest へ (動く shot は始め・終わり近くも)。-Lily で曲つき、-File で samples\ の別の見本

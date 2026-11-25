@@ -215,6 +215,21 @@ and `DIR/guides.json` (every shot) and `DIR/FILE.otio` (the edit as OpenTimeline
 lines as markers). `bamen otio FILE.bamen --media DIR` writes the edit with the generated videos
 `DIR/shotNN.mp4` as the clips' media.
 
+To make the real picture on this PC (a tool beside Bamen, not Bamen itself; ComfyUI with Wan2.2 Fun 5B Control):
+
+```
+tools\generate.ps1 FILE.bamen [-Shots 1,2] [-Control auto|depth|pose|lines|mask] [-Seed 1] [-Steps 20] [-Prompt "…"]
+```
+
+writes `out\gen\FILE\shotNN.mp4` and `compare.mp4` (the grey V-conte beside the generated shot). Learned from
+`talk.bamen` (DESIGN.md 7.5):
+
+- `auto` (the default) gives wide and insert shots the depth guide (it holds the room, the set pieces and
+  the props) and medium and close-up shots the pose guide (depth's rounded bodies come out as illustration
+  with puffed shoulders whatever the style says; pose leaves the people real, but the set is the model's own).
+- Make the people differ in what a camera sees from behind too (hair, the colour of the clothes): an
+  over-the-shoulder shot sees one of them only from behind, and the model gives a look to whoever it can.
+
 ## Notes the solver gives (not errors)
 
 - BM2001: a low angle tilts less, or the camera would go under the floor.

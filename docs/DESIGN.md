@@ -472,4 +472,16 @@ bamen otio talk.bamen -o talk.otio      # 編集の時間割：shot の切れ目
 - 試験は 104 件 (M4 で 10 件：`Bamen.Tests/GuideTests.cs`)。文法書に `style`・`describe`・`guides`・`otio` と BM1039〜1043 を足した (試験が `style`・`describe`・`picture` の漏れも見張る)。`tools\build.ps1` は `talk.bamen` の shot 4 の下絵を小さく `out\sample\talk.guides` へ。
 - **まだのこと**：glb の物は箱のまま (模型の形の深度は後で)、人の体は VRM の形でなくカプセル、下絵を本当に生成に通すのは ROADMAP 21。
 
+### 7.5 実装 2：この PC で生成する (2026-11-25、ROADMAP 21。細部は 4.6 の方針で自分で決めた)
+
+- **入れたもの**：ComfyUI (`C:\Tools\ComfyUI`、git の clone、Python 3.12 の `.venv`、torch 2.14.1+cu130：RTX 5070 Ti は cu130 が要る。`--extra-index-url` で入れると PyPI の CPU 版が勝つ → `--index-url` で入れ直した)。モデルは **Wan2.2 Fun 5B Control** (Apache 2.0、`alibaba-pai/Wan2.2-Fun-5B-Control` の ComfyUI 版 `wan2.2_fun_control_5B_bf16`、9.3 GB) と umt5 xxl fp8 (6.3 GB)、Wan2.2 VAE (1.3 GB)。LTX-2.3 は退けた：22B で 16 GB にきつく、公式の IC-LoRA は LTX-2 community license。Fun Control は 1 本の制御の動画 (Canny・Depth・OpenPose・MLSD で学習) と文、任意で `ref_image` (見た目の参照、始めのコマではない) を取る。
+- **`tools\generate.ps1`** (`tools\comfy\wan22-fun-control-5b.json` は API 形式の workflow)：`bamen guides --size 1280x704 --fps 24` (5B の元の大きさと速さ) → ComfyUI がいなければ起こす → shot ごとに制御の動画を `/upload/image` で送り、文を差して `/prompt`、`/history` を待ち、コマを `/view` で取り、`out\gen\NAME\shotNN.mp4` (shot のコマ数に切る) と `shotNN.json` (制御・seed・文) → `compare.mp4` (左に灰色の V コンテ：`tools\test-extension-host.ps1` の MP4 を shot の時刻で切る。なければ制御の動画。右に生成)。`-Shots`、`-Control`、`-Seed`、`-Steps`、`-Ref`、`-Prompt` (文の言い方を試す)、`-KeepGuides`、`-NoGenerate`。
+- **決めた細部**：
+  - **制御の動画はモデルのコマ数 (4k+1) まで最後のコマを伸ばす**。1 コマ足りないと最後の潜在コマ (4 コマ) が制御なしになり、shot の終わりが暗いぼけに溶けた (72 コマの shot を 73 で回して見つけた)。
+  - **`-Control auto` (既定)：wide と insert は depth、medium と close-up は pose**。同じ shot 2 (肩越し) を比べた：depth はカプセルの体を漫画の体に描き (肩がふくらんだ袖、絵柄がアニメ寄り。style に "live-action, photorealistic" を足しても変わらない)、pose は実写の人になり describe どおりの 2 人。pose は部屋を持たないのでセットは自由に描かれる → セットと物が絵の要の wide と insert は depth (部屋・棚・椅子・机・ランプ・窓の外の街、封筒の封蝋まで下絵どおり)。
+  - **肩越しの文の順を変えた** (`Output/GuidePrompt.cs`)：「over the shoulder of 〈彼〉, seen from behind. 〈彼女〉, speaking」では、彼の眼鏡と白シャツが正面を向く人に移り、shot 3 では逆に彼女の紺が手前に移った。見る相手を先に (", facing the camera" は肩越しの人と向き合うとき)、「In the foreground, seen from behind: 〈彼〉」を後に置くと分かれた (手前の人を書かないと手前も女性になった)。カメラの言葉は "over-the-shoulder shot" だけ。
+  - `ref_image` (shot 1 の 1 コマ) は既定にしない：部屋の見た目は shot 1 にそろうが、カメラが逆を向く shot 3 でも shot 1 の窓と棚を貼り、人の取り違えは直らなかった。
+- **見たこと**：1 shot が 70〜165 秒 (36〜72 コマ、20 歩、VRAM 13 GB)。5 カット 12 秒を 10 分ほどで回せる。最初の試しで ComfyUI が 1 度アクセス違反で落ちた (起こし直して同じものは通った。中断の直後だった)。
+- **まだのこと**：人の見た目のカットごとの一貫性 (describe の文だけ。顔は shot で変わる)、wide の depth の体もやや作り物、glb の物は箱の深度。VRM の形の深度 (7.3) と、`picture` を `ref_image` に渡す道は、要るとわかったら。
+
 

@@ -55,8 +55,11 @@ public static class GuidePrompt
             return speakers.Contains(name) ? $"{Who(name)}, speaking" : Who(name);
         }
 
-        if (overName is { } over)
-            parts.Add($"over the shoulder of {Mention(over)}, seen from behind in the foreground");
+        // Over a shoulder: the camera words say only that. Who is in the foreground comes after the one the shot looks at
+        // (DESIGN.md 7.5): with "over the shoulder of <him>. <Her>, speaking", Wan2.2 5B gave his glasses and shirt to the
+        // one facing the camera; the one looked at first and "In the foreground, seen from behind: <him>" last kept them apart.
+        if (overName is not null)
+            parts.Add("over-the-shoulder shot");
         string movement = Movement(shot);
         string cameraWords = string.Join(", ", parts) + ", " + movement;
 
@@ -83,10 +86,16 @@ public static class GuidePrompt
             string subject = Join(people.Select(Mention));
             if (parted.Count > 0 && things.Count == 0)
                 subject = $"{subject} (framed on the {Join(parted.Select(t => Humane(t.Part!)).Distinct())})";
-            if (people.Count == 2 && FaceEachOther(bound.Dance, people[0], people[1], (camera.FirstFrame + camera.LastFrame) / 2))
+            int middleFrame = (camera.FirstFrame + camera.LastFrame) / 2;
+            if (people.Count == 2 && FaceEachOther(bound.Dance, people[0], people[1], middleFrame))
                 subject += ", facing each other";
+            // Over the shoulder of someone they face: they face the camera.
+            if (people.Count == 1 && overName is { } facer && FaceEachOther(bound.Dance, people[0], facer, middleFrame))
+                subject = speakers.Contains(people[0]) ? $"{Who(people[0])}, facing the camera, speaking" : $"{Who(people[0])}, facing the camera";
             sentences.Add(Capital(subject));
         }
+        if (overName is { } over && !mentioned.Contains(over))
+            sentences.Add($"In the foreground, seen from behind: {Mention(over)}");
         var others = seen.Where(s => s.Kind == GuideKind.Person && !mentioned.Contains(s.Name)).Select(s => Mention(s.Name)).ToList();
         if (others.Count > 0)
             sentences.Add($"Also in the picture: {Join(others)}");
