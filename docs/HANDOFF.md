@@ -32,7 +32,7 @@
 - 背景の向きを数で確かめたら、真ん中が東で鏡像だった → 直した (DESIGN.md 6.4.1：真ん中が北、`turn 90` で東。試験は `editors\vscode` の `npm test`、`tools\build.ps1` からも)。MP4 を撮り直し、北の窓に夕日が正面から映る。
 - 自動で確かめていないこと (M3)：VRM の人を `facing` で回したときの腰の `turns`。
 - **ROADMAP 21 を実装した (2026-11-25、DESIGN.md 7.5)**：ComfyUI を `C:\Tools\ComfyUI` に入れた (.venv、torch cu130)。モデルは Wan2.2 Fun 5B Control (Apache 2.0) と umt5・VAE (計 17 GB)。`tools\generate.ps1` が ComfyUI を起こし、下絵と文を送って shot を生成し、`out\gen\talk\compare.mp4` (灰色の V コンテ ↔ 生成、5 カット 12 秒) を作る。1 shot 70〜165 秒。決めたこと：制御の動画を 4k+1 コマまで伸ばす (足りないと終わりがぼける)、`-Control auto` (wide・insert は depth、medium・close は pose：depth のカプセルの体は寄りで漫画になる)、肩越しの文は見る相手を先に、手前の人を「In the foreground, seen from behind:」で後に (`GuidePrompt.cs`。人の取り違えが直った)。試験 104 件。**次は 22：ユーザーが compare.mp4 を見て M4 を閉じるか**。
-- ComfyUI は `generate.ps1` が起こしたまま走っている (ポート 8188、VRAM を持つ)。止めるなら `Get-Process python | Where-Object Path -like 'C:\Tools\ComfyUI*' | Stop-Process`。
+- ComfyUI は `generate.ps1` が要るときに起こす (ポート 8188。走っている間は VRAM を持つ)。止めるのは `Get-Process python | Where-Object Path -like 'C:\Tools\ComfyUI*' | Stop-Process`。
 
 ## よく使うコマンド
 
