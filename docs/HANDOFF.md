@@ -25,7 +25,9 @@
 - **Shosa への依頼の一覧 `docs/repro/REQUESTS.md`** (Shosa → Lily# と同じ使い方。Shosa の HANDOFF の頭から指した)。1 座る (と立ち上がる)、2 曲がった道の歩き (急がない)。**セッションの頭に状態を見る**：`fixed` なら確かめて `done` に。
 - **M3 を実装した (2026-11-23、DESIGN.md 6.4)**：`room`・`open`・`window`・`door`、組み込みの形 (table chair sofa shelf bed box)、`prop` (glb の箱を Core が読む。glb なしは灰色の箱)、`put`、`backdrop`、`cast` (1 人ずつを合成した `Dance` に。`Scenes/Casting.cs`)、`insert`、`say`。部屋の中に解くカメラ (BM2005・BM3009)、遮蔽に家具と物、BM1025 (骨が家具を通る)、BM3010・BM1026。check・シート (z バッファで灰色の部屋)・配置図・プレビュー (`editors/vscode/src/preview/set.js`：部屋・glb・背景の球・字幕、MP4 にも字幕) に出る。試験 94 件。
 - 見本 `samples/talk.bamen` + `talk.shosa`、素材は `tools\make-sample-assets.ps1` が作る (`letter.glb`・`lamp.glb`・`dusk.png`)。本物の VS Code で `tools\test-extension-host.ps1 -File talk.bamen` を通し、`out\hosttest\talk.mp4` とカットごとのコマを見た (窓の外の夕暮れ、字幕、手紙の insert)。
-- **M3 はユーザーが閉じた (2026-11-23)**。17 (座るの見本) は Shosa 依頼 1 待ち。
+- **M3 はユーザーが閉じた (2026-11-23)**。
+- **Shosa 依頼 1・2 は done (2026-11-25、Shosa f9ae160)**。座る `height { sit(0.45m) }`：腰はかかとから 0.45 m 後ろ・座面の 0.09 m 上。椅子に座る人は BM1025 なしで撮れた。奥行きのある `sofa` は真ん中を腰に合わせるとすねが前の縁に当たる → 前の縁をかかとより後ろに置く (ROADMAP 17 の見本で、置き方を楽にするかも決める)。曲がった歩きは `@turn` の歩で足り、行き先の語は頼まない。
+- 試しで見えた Bamen 側の小さな傷 (未修正)：`follow` が部屋の外へ出ても終わりの位置はそのまま (BM3009 は出る)。BM3003 の文が `follow` を使っている shot にも「or `follow`」と勧める。
 - **M4 の案を書いた (2026-11-23、`docs/DESIGN.md` 7)**：書き出し。**7.2 の 3 点はユーザーが第 1 案に決めた**：下絵＋OTIO (glTF は後)、この PC で生成を走らせる (モデルを入れるのも許された)、`describe`・`style` を持つ。細部は 7.3。**ROADMAP 20 を実装した (DESIGN.md 7.4)**：`describe`・`style`、`bamen guides` (shot ごとに depth・pose・lines・mask の PNG と MP4、`first.png`、`prompt.json`、`guides.json`、`.otio`)、`bamen otio`。試験 104 件。見本 `talk.bamen` に describe と style。**次は 21**：ComfyUI と開いたモデルをこの PC に入れ、下絵から生成する (入れることはユーザーが 7.2 の 2 で許した)。
 - 背景の向きを数で確かめたら、真ん中が東で鏡像だった → 直した (DESIGN.md 6.4.1：真ん中が北、`turn 90` で東。試験は `editors\vscode` の `npm test`、`tools\build.ps1` からも)。MP4 を撮り直し、北の窓に夕日が正面から映る。
 - 自動で確かめていないこと (M3)：VRM の人を `facing` で回したときの腰の `turns`。
