@@ -68,23 +68,11 @@
     },
     "configuration": [
       {
-        "id": "bamen.playback",
-        "title": "Playback",
+        "id": "bamen.general",
+        "title": "Bamen",
         "order": 1,
         "properties": {
-          "bamen.playback.soundFont": {
-            "type": "string",
-            "default": "",
-            "markdownDescription": "A sound font (.sf2, .sf3, .dls) for the song when Lily# cannot hand out its parts. Empty: what Shosa and Lily# play with."
-          }
-        }
-      },
-      {
-        "id": "bamen.cli",
-        "title": "Bamen CLI",
-        "order": 2,
-        "properties": {
-          "bamen.cli.path": {
+          "bamen.program": {
             "type": "string",
             "default": "",
             "markdownDescription": "The `bamen` program the extension runs to read a file. Empty: the one the package carries, else the one `dotnet build` leaves in the repository."

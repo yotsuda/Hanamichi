@@ -59,7 +59,7 @@ export function activate(context: vscode.ExtensionContext): void {
     if (!program) {
       if (!warned) {
         warned = true;
-        void vscode.window.showErrorMessage('Bamen: the bamen program was not found. Build it with "dotnet build", or set bamen.cli.path.');
+        void vscode.window.showErrorMessage('Bamen: the bamen program was not found. Build it with "dotnet build", or set bamen.program.');
       }
       return;
     }
@@ -437,7 +437,7 @@ export function deactivate(): void {
  */
 function findBamen(context: vscode.ExtensionContext): { command: string; args: string[] } | undefined {
   const exe = process.platform === 'win32' ? 'bamen.exe' : 'bamen';
-  const configured = vscode.workspace.getConfiguration('bamen').get<string>('cli.path') ?? '';
+  const configured = vscode.workspace.getConfiguration('bamen').get<string>('program') ?? '';
   const repository = path.join(context.extensionPath, '..', '..', 'Bamen.Cli', 'bin');
   const candidates = [
     configured,
@@ -530,13 +530,17 @@ async function lyscOfLilySharp(): Promise<string | undefined> {
   return [named, bundled].find(candidate => !!candidate && fs.existsSync(candidate));
 }
 
-/** The sound font the song is played with when Lily# hands out no parts: Bamen's setting, Shosa's, Lily#'s, then the system's. */
+/**
+ * The sound font the song is played with when Lily# hands out no parts: the one Lily# plays with —
+ * its setting `lilysharp.playback.soundFont`, the Lily# Sound Font extension's font, the system's.
+ * Bamen has no setting of its own (the owner's decision 2026-11-26: one sound font setting for
+ * Lily#, Shosa and Bamen, while there are few users): a song is read by Lily#, so where there is a
+ * song to play, Lily# and its setting are there.
+ */
 function soundFontFile(): string | undefined {
-  for (const section of ['bamen', 'shosa', 'lilysharp']) {
-    const named = (vscode.workspace.getConfiguration(section).get<string>('playback.soundFont') ?? '').trim();
-    if (named && fs.existsSync(named)) {
-      return named;
-    }
+  const named = (vscode.workspace.getConfiguration('lilysharp').get<string>('playback.soundFont') ?? '').trim();
+  if (named && fs.existsSync(named)) {
+    return named;
   }
   const packaged = vscode.extensions.getExtension('yotsuda.lilysharp-soundfont');
   if (packaged) {
