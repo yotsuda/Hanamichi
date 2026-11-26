@@ -59,7 +59,7 @@ export function activate(context: vscode.ExtensionContext): void {
     if (!program) {
       if (!warned) {
         warned = true;
-        void vscode.window.showErrorMessage('Bamen: the bamen program was not found. Build it with "dotnet build", or set bamen.program.');
+        void vscode.window.showErrorMessage('Bamen: the bamen program was not found. Build it with "dotnet build", or set bamen.developer.program.');
       }
       return;
     }
@@ -437,7 +437,7 @@ export function deactivate(): void {
  */
 function findBamen(context: vscode.ExtensionContext): { command: string; args: string[] } | undefined {
   const exe = process.platform === 'win32' ? 'bamen.exe' : 'bamen';
-  const configured = vscode.workspace.getConfiguration('bamen').get<string>('program') ?? '';
+  const configured = vscode.workspace.getConfiguration('bamen').get<string>('developer.program') ?? '';
   const repository = path.join(context.extensionPath, '..', '..', 'Bamen.Cli', 'bin');
   const candidates = [
     configured,

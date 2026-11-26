@@ -68,11 +68,11 @@
     },
     "configuration": [
       {
-        "id": "bamen.general",
+        "id": "bamen.developer",
         "title": "Bamen",
         "order": 1,
         "properties": {
-          "bamen.program": {
+          "bamen.developer.program": {
             "type": "string",
             "default": "",
             "markdownDescription": "The `bamen` program the extension runs to read a file. Empty: the one the package carries, else the one `dotnet build` leaves in the repository."
