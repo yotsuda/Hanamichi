@@ -1,0 +1,29 @@
+// May I sit? — taro sits on a sofa; hanako, standing, asks, he waves her to the chair, she sits and they talk
+// (Bamen's sample of sitting: samples/sit.bamen puts each on their seat with `cast … on`). One beat is a second
+// (tempo 60). The seats are not here: `sit(…)` says how high each is, and Bamen puts the chair and the sofa under them.
+title "May I sit?"
+tempo 60
+
+role h
+role t
+dancer hanako humanoid on h at -0.5 0 facing stageLeft
+dancer taro   humanoid on t at 0.5 0 facing stageRight
+
+section Visit {
+  h {
+    steps    { stand:12 }
+    height   { mid:5/2 then:3/2 sit(0.45m):8 }             // stands while she asks; down onto the chair over 2.5-4 s
+    head     { fwd:6 fwd.down(20):1/2 fwd:11/2 }            // a nod as she begins to speak
+    torso    { up:6 up.fwd(15):2 up:4 }                     // leans toward him while she speaks
+  }
+  t {
+    steps    { stand:12 }
+    height   { sit(0.42m):12 }                              // on the sofa from the first frame
+    head     { fwd:3 fwd.down(20):1/2 fwd:17/2 }            // "please": a nod at 3 s
+    rightArm { skip:2 fwd.down(30).bent(30):1 then:1 skip:8 }   // a hand toward the chair
+    torso    { up:8 up.fwd(10):1 up:3 }
+  }
+}
+
+form { Visit }
+score { dancer hanako  dancer taro }

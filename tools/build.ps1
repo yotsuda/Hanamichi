@@ -5,7 +5,7 @@ param(
     [string]$Out = "$PSScriptRoot\..\out\cli"
 )
 # Builds the solution (Bamen.slnx), runs the tests, then `bamen check` on samples\dance.bamen,
-# samples\camera-moving.bamen, samples\line.bamen and samples\talk.bamen (and their cameras, sheets and plans into out\sample): the samples
+# samples\camera-moving.bamen, samples\line.bamen, samples\talk.bamen and samples\sit.bamen (and their cameras, sheets and plans into out\sample): the samples
 # is read through `shosa clip` (BAMEN_SHOSA, the PATH, then the Shosa extension for VS Code), so this also
 # says whether a shosa is found. With -Publish, bamen.exe goes to out\cli. Publishes nothing anywhere else.
 $ErrorActionPreference = 'Stop'
@@ -31,7 +31,7 @@ if (-not $NoTest) {
     $bamen = "$root\Bamen.Cli\bin\$Configuration\net10.0\bamen.exe"
     $sample = "$root\out\sample"
     New-Item -ItemType Directory -Force $sample | Out-Null
-    foreach ($name in 'dance', 'camera-moving', 'line', 'talk') {
+    foreach ($name in 'dance', 'camera-moving', 'line', 'talk', 'sit') {
         "checking samples\$name.bamen"
         & $bamen check "$root\samples\$name.bamen"
         if ($LASTEXITCODE -ne 0) { throw "bamen check samples\$name.bamen failed (exit $LASTEXITCODE)" }

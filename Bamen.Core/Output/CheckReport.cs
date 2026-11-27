@@ -129,7 +129,7 @@ public static class CheckReport
         if (set.Backdrop is { } b)
             yield return $"  backdrop {b.File}" + (b.Turn != 0 ? $" turn {N(b.Turn)}" : "");
         foreach (var c in bound.Cast)
-            yield return $"  cast {c.Name}: {c.File} (dancer {c.Dancer}) at {P(c.At.X, c.At.Z)} facing {Facing(c.Facing)}, moving from {N(c.Starts)} s for {N(c.Length)} s{(c.Loop ? ", looping" : "")}";
+            yield return $"  cast {c.Name}: {c.File} (dancer {c.Dancer}) at {P(c.At.X, c.At.Z)} facing {Facing(c.Facing)}{(c.Seat is { } seat ? $" (so that they sit on the {seat})" : "")}, moving from {N(c.Starts)} s for {N(c.Length)} s{(c.Loop ? ", looping" : "")}";
     }
 
 }

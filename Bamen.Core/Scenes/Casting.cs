@@ -7,7 +7,7 @@ using Bamen.Core.Syntax;
 namespace Bamen.Core.Scenes;
 
 /// <summary>A `cast` line, bound: who, from which Shosa file and dancer, where and which way they begin, when, and how long their movement lasts.</summary>
-public sealed record BoundCast(string Name, string File, string Dancer, Vec3 At, double Facing, double Starts, bool Loop, double Length, TextSpan Span);
+public sealed record BoundCast(string Name, string File, string Dancer, Vec3 At, double Facing, double Starts, bool Loop, double Length, TextSpan Span, string? Seat = null);
 
 /// <summary>
 /// Puts the cast in the scene (DESIGN.md 6.3): each `cast` takes one dancer of a Shosa file and moves their whole path —
@@ -32,6 +32,24 @@ public static class Casting
         public required double Facing;  // which way they begin facing there, in degrees
         public Vec3 At;
         public double FacingTo;
+        public Vec3? Seat;       // `on chair`: where the hips sit, on the floor
+    }
+
+    /// <summary>How far the hips sit behind the front edge of a seat at most: the shins, upright under the knees, then clear its edge (DESIGN.md 6.4.2).</summary>
+    public const double SeatFromEdge = 0.25;
+
+    /// <summary>How far `left` or `right` sits from the middle of a wide seat (a sofa's two places).</summary>
+    public const double SeatSide = 0.4;
+
+    /// <summary>How high the hips (`pelvis`) are above the seat they sit on (Shosa's DESIGN.md 121).</summary>
+    public const double HipsAboveSeat = 0.09;
+
+    /// <summary>Where on a set piece someone sits, on the floor: its middle across (or a side), and at most <see cref="SeatFromEdge"/> behind its front.</summary>
+    public static Vec3 SeatPoint(Shape shape, string? side)
+    {
+        double hd = shape.Depth / 2;
+        double across = side is null ? 0 : (side == "left" ? 1 : -1) * Math.Max(0, Math.Min(SeatSide, shape.Width / 2 - SeatSide));
+        return new Box(shape.Position, 0, 0, 0, shape.Yaw).ToWorld(across, 0, hd - Math.Min(hd, SeatFromEdge));
     }
 
     public static (Dance? Dance, List<BoundCast> Casts) Compose(SceneSyntax scene, Dance? dance, DanceSource? source, string? folder, double sceneEnd,
@@ -100,22 +118,31 @@ public static class Casting
 
         // Where each begins first (a `facing taro` needs taro's place), then which way each faces.
         foreach (var c in loaded)
+        {
             c.At = c.Syntax.Clauses.Place is { X: { } x, Z: { } z } ? new Vec3(x, 0, z) : c.Start;
+            c.FacingTo = c.Facing;
+            if (c.Syntax.Clauses.Place is { On: { } on } seatPlace)
+                Sit(c, on, seatPlace, shapes, say);
+        }
         foreach (var c in loaded)
         {
             var clauses = c.Syntax.Clauses;
-            if (clauses.Place is { } place && place.X is null)
-                say("BM1033", DiagnosticSeverity.Error, place.Span, "Someone in the cast stands on the floor: `at X Z` (not `on` or `held`).");
-            c.FacingTo = c.Facing;
+            if (clauses.Place is { } place && place.X is null && place.On is null)
+                say("BM1033", DiagnosticSeverity.Error, place.Span, "Someone in the cast stands on the floor (`at X Z`) or sits on a set piece (`on chair`), not `held`.");
             if (clauses.Facing is not { } facing)
                 continue;
+            if (c.Seat is not null)
+            {
+                say("BM1033", DiagnosticSeverity.Error, facing.Span, $"{c.Syntax.Name.Value} sits facing the way the {clauses.Place!.On!.Value.Value} faces: turn the set piece (`facing`), not them.");
+                continue;
+            }
             if (facing.Degrees is { } degrees)
             {
                 c.FacingTo = degrees;
                 continue;
             }
             string toward = facing.Toward!.Value.Value;
-            Vec3? there = loaded.FirstOrDefault(o => o.Syntax.Name.Value == toward)?.At
+            Vec3? there = (loaded.FirstOrDefault(o => o.Syntax.Name.Value == toward) is { } who ? who.Seat ?? who.At : (Vec3?)null)
                 ?? shapes.FirstOrDefault(s => s.Name == toward)?.Position
                 ?? (dance?.Figures.FirstOrDefault(f => f.Name == toward) is { } other ? other.Joint(0, Math.Max(0, dance.JointIndex("pelvis"))).Flat : null);
             if (there is null)
@@ -199,7 +226,8 @@ public static class Casting
             if (!loop && starts + length < end - 0.05)
                 say("BM1027", DiagnosticSeverity.Info, c.Syntax.Name.Span,
                     $"{name}'s movement ends at {N(starts + length)} s; to the end of the scene ({N(end)} s) they stand in their last pose. Write `loop` to go round again.");
-            casts.Add(new BoundCast(name, c.Syntax.Clauses.File!.Value.Value, c.Figure.Name, c.At, c.FacingTo, starts, loop, length, c.Syntax.Span));
+            casts.Add(new BoundCast(name, c.Syntax.Clauses.File!.Value.Value, c.Figure.Name, c.At, c.FacingTo, starts, loop, length, c.Syntax.Span,
+                c.Seat is null ? null : string.Join(' ', new[] { c.Syntax.Clauses.Place!.On!.Value.Value, c.Syntax.Clauses.Place.Side?.Value }.OfType<string>())));
         }
 
         var first = dance ?? loaded[0].Source;
@@ -224,6 +252,62 @@ public static class Casting
             };
         }
         return (composed, casts);
+    }
+
+    /// <summary>
+    /// `cast hanako "x.shosa" on chair [left|right]` (DESIGN.md 6.4.2): the dancer sits down somewhere in their file
+    /// (`height { sit(0.45m) }`); the whole path is moved and turned so that, seated, their hips are over the seat
+    /// (<see cref="SeatPoint"/>) and they face the way the set piece faces. Wherever they walk before and after goes with it.
+    /// </summary>
+    private static void Sit(Loaded c, Located<string> on, PlaceSyntax place, IReadOnlyList<Shape> shapes, Action<string, DiagnosticSeverity, TextSpan, string> say)
+    {
+        string name = c.Syntax.Name.Value;
+        if (shapes.FirstOrDefault(s => s.Name == on.Value) is not { } shape)
+        {
+            say("BM1007", DiagnosticSeverity.Error, on.Span, $"There is no set piece named '{on.Value}' to sit on."
+                + (shapes.Count > 0 ? $" The set: {string.Join(", ", shapes.Select(s => s.Name))}." : ""));
+            return;
+        }
+        int pelvis = Math.Max(0, c.Source.JointIndex("pelvis"));
+        var frames = c.Figure.Frames;
+        int seated = 0;
+        for (int f = 1; f < frames.Count; f++)
+            if (c.Figure.Joint(f, pelvis).Y < c.Figure.Joint(seated, pelvis).Y - 1e-4)
+                seated = f;
+        double low = c.Figure.Joint(seated, pelvis).Y;
+        // Seated: the hips well below a straight leg (they may sit from the first frame, so not "lower than at first").
+        int hip = c.Source.JointIndex("leftHip"), knee = c.Source.JointIndex("leftKnee"), ankle = c.Source.JointIndex("leftAnkle");
+        bool sits = hip >= 0 && knee >= 0 && ankle >= 0
+            ? low - c.Figure.Joint(seated, ankle).Y < 0.75 * ((c.Figure.Joint(seated, hip) - c.Figure.Joint(seated, knee)).Length + (c.Figure.Joint(seated, knee) - c.Figure.Joint(seated, ankle)).Length)
+            : c.Figure.Joint(0, pelvis).Y - low > 0.2;
+        if (!sits)
+        {
+            say("BM1044", DiagnosticSeverity.Error, on.Span, $"{name} never sits down in {c.Syntax.Clauses.File!.Value.Value}: write `height {{ sit(0.45m) }}` for {c.Figure.Name} there (the seat's height in the brackets).");
+            return;
+        }
+        // The first frame they are down (not the deepest point of a sway), so the seat is where they settle.
+        for (int f = 0; f <= seated; f++)
+            if (c.Figure.Joint(f, pelvis).Y <= low + 0.01)
+            {
+                seated = f;
+                break;
+            }
+        double sitsAt = low - HipsAboveSeat;
+        if (Math.Abs(sitsAt - shape.Top) > 0.04)
+            say("BM1044", DiagnosticSeverity.Warning, on.Span,
+                $"{name} sits on a seat {N(sitsAt)} m high in their file, but the {shape.Name}'s is {N(shape.Top)} m: write sit({N(shape.Top)}m) there, or `height` on the {shape.Name}.");
+
+        string? side = place.Side?.Value;
+        if (side is not null && Math.Min(SeatSide, shape.Width / 2 - SeatSide) <= 0)
+            say("BM1044", DiagnosticSeverity.Warning, place.Side!.Value.Span, $"The {shape.Name} ({N(shape.Width)} m wide) seats one: {name} sits in its middle.");
+        var seat = SeatPoint(shape, side);
+        double facingSeated = FacingOf(c.Source, c.Figure, seated) is { } fs ? Scene.Degrees(fs) : c.Facing;
+        double turn = shape.Yaw - facingSeated;
+        double cos = Math.Cos(turn * Math.PI / 180), sin = Math.Sin(turn * Math.PI / 180);
+        var d = c.Figure.Joint(seated, pelvis).Flat - c.Start;
+        c.FacingTo = c.Facing + turn;
+        c.At = new Vec3(seat.X - (d.X * cos + d.Z * sin), 0, seat.Z - (-d.X * sin + d.Z * cos));
+        c.Seat = seat;
     }
 
     /// <summary>How long a dance's movement lasts, in seconds: its frames (a cast is moved frame by frame).</summary>

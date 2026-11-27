@@ -211,7 +211,7 @@ internal sealed partial class Parser
     /// </summary>
     private ThingClauses ParseClauses(string what, string allowedText, params string[] allowed)
     {
-        Located<string>? file = null, on = null, holder = null, joint = null, dancer = null;
+        Located<string>? file = null, on = null, holder = null, joint = null, dancer = null, side = null;
         double? x = null, z = null, up = null, height = null, starts = null, turn = null;
         (double, double)? size = null;
         FacingSyntax? facing = null;
@@ -292,6 +292,11 @@ internal sealed partial class Parser
                         {
                             on = new Located<string>(Current.Text, Current.Span);
                             _at++;
+                            if (Current.Kind == TokenKind.Word && Current.Text is "left" or "right")
+                            {
+                                side = new Located<string>(Current.Text, Current.Span);
+                                _at++;
+                            }
                             Placed(token);
                         }
                         else
@@ -406,7 +411,9 @@ internal sealed partial class Parser
                 Error("BM0003", span, "A thing is in one place: `at X Z`, `on a set piece` or `held someone.rightHand`.");
             else if (up is not null && holder is not null)
                 Error("BM0003", span, "A held thing goes with the hand: `up` is not used with `held`.");
-            place = new PlaceSyntax(span, x, z, up, on, holder, joint);
+            if (side is not null && !allowed.Contains("dancer"))
+                Error("BM0003", side.Value.Span, $"`{side.Value.Value}` says where someone of the cast sits on a wide seat (cast … on sofa left): a thing goes in the middle of what it is on.");
+            place = new PlaceSyntax(span, x, z, up, on, holder, joint, side);
         }
         return new ThingClauses(file, place, facing, size, height, dancer, starts, loop, turn);
     }
@@ -521,7 +528,7 @@ internal sealed partial class Parser
         _backdrops.Add(new BackdropSyntax(TextSpan.FromBounds(start, LastEnd), file, clauses.Turn ?? 0));
     }
 
-    /// <summary>`cast hanako "talk.shosa" [dancer hanako] [at X Z] [facing …] [starts 2s] [loop]`.</summary>
+    /// <summary>`cast hanako "talk.shosa" [dancer hanako] [at X Z | on chair [left|right]] [facing …] [starts 2s] [loop]`.</summary>
     private void ParseCast()
     {
         int start = Current.Span.Start;
@@ -534,7 +541,7 @@ internal sealed partial class Parser
         }
         var name = new Located<string>(Current.Text, Current.Span);
         _at++;
-        var clauses = ParseClauses("a cast", "the Shosa file in quotes, `dancer D`, `at X Z`, `facing …`, `starts 2s` and `loop`", "file", "dancer", "at", "facing", "starts", "loop");
+        var clauses = ParseClauses("a cast", "the Shosa file in quotes, `dancer D`, `at X Z` or `on a set piece [left|right]`, `facing …`, `starts 2s` and `loop`", "file", "dancer", "at", "on", "facing", "starts", "loop");
         var span = TextSpan.FromBounds(start, LastEnd);
         if (clauses.File is null)
         {

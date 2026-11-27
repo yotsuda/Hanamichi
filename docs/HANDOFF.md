@@ -3,7 +3,7 @@
 撮影 (カメラとカット) をテキストで書き、動く絵コンテにする言語。Lily# (音)、Shosa (人の動き) の上に重なる 3 つ目。
 リポジトリは `C:\MyProj\Bamen`。下のパスはリポジトリの根から。
 
-## 現在地 (2026-11-25、M4 の実装 2 まで。閉じるのはユーザー)
+## 現在地 (2026-11-28、M4 の実装 2 と ROADMAP 17 (座る) まで。M4 を閉じるのはユーザー)
 
 - この日にリポジトリを作った。中身は文書だけで、コードはまだない。
 - 製品の大きな絵、リポジトリを Shosa と分けた理由、名前 (Konte を退けて Bamen) は `docs/DESIGN.md` 1〜2 (ユーザーと決めた)。
@@ -32,12 +32,13 @@
 - 背景の向きを数で確かめたら、真ん中が東で鏡像だった → 直した (DESIGN.md 6.4.1：真ん中が北、`turn 90` で東。試験は `editors\vscode` の `npm test`、`tools\build.ps1` からも)。MP4 を撮り直し、北の窓に夕日が正面から映る。
 - 自動で確かめていないこと (M3)：VRM の人を `facing` で回したときの腰の `turns`。
 - **ROADMAP 21 を実装した (2026-11-25、DESIGN.md 7.5)**：ComfyUI を `C:\Tools\ComfyUI` に入れた (.venv、torch cu130)。モデルは Wan2.2 Fun 5B Control (Apache 2.0) と umt5・VAE (計 17 GB)。`tools\generate.ps1` が ComfyUI を起こし、下絵と文を送って shot を生成し、`out\gen\talk\compare.mp4` (灰色の V コンテ ↔ 生成、5 カット 12 秒) を作る。1 shot 70〜165 秒。決めたこと：制御の動画を 4k+1 コマまで伸ばす (足りないと終わりがぼける)、`-Control auto` (wide・insert は depth、medium・close は pose：depth のカプセルの体は寄りで漫画になる)、肩越しの文は見る相手を先に、手前の人を「In the foreground, seen from behind:」で後に (`GuidePrompt.cs`。人の取り違えが直った)。試験 104 件。**次は 22：ユーザーが compare.mp4 を見て M4 を閉じるか**。
+- **ROADMAP 17 を実装した (2026-11-28、DESIGN.md 6.4.2)**：座る人は `cast … on chair` (`on sofa left|right`)。Shosa の `height { sit(…) }` で座ったコマに、腰が席の上 (前の縁から最大 0.25 m) に来て家具の向きを向くよう道筋ごと動かす。BM1044 (座らない・座面の高さ違い・ひとり分の席に left/right)。見本 `samples/sit.bamen` + `sit.shosa` (`tools\build.ps1` がシートを `out\sample\sit.png` に)。試験 107 件。本物の VS Code で `tools\test-extension-host.ps1 -File sit.bamen` を通し、MP4 のコマでソファと椅子に座る 2 人と字幕を見た。
 - ComfyUI は `generate.ps1` が要るときに起こす (ポート 8188。走っている間は VRAM を持つ)。止めるのは `Get-Process python | Where-Object Path -like 'C:\Tools\ComfyUI*' | Stop-Process`。
 
 ## よく使うコマンド
 
 ```
-tools\build.ps1                     # ビルド、テスト、見本 4 本の check・cameras・sheet・plan (本物の shosa で、out\sample へ)。-NoTest、-Configuration Release
+tools\build.ps1                     # ビルド、テスト、見本 5 本の check・cameras・sheet・plan (本物の shosa で、out\sample へ)。-NoTest、-Configuration Release
 tools\build.ps1 -Publish            # さらに bamen.exe を自己完結で out\cli へ
 dotnet test Bamen.slnx
 dotnet build Bamen.Cli

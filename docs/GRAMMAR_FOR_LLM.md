@@ -148,7 +148,7 @@ stage left (east). `facing` counts from the front (+z).
 | prop | `prop NAME ["x.glb"]` and where: `at X Z [up Y]`, `on table` (on its top), `held hanako.rightHand` (goes with the hand); `height H` scales the model; without a file `size WxD height H` makes a grey box; `facing front`/`left 30` turns it | required: where; a 0.2 m box |
 | put | `put letter held taro.rightHand at 6.5s` (or `at X Z`, `on table`): from that second the prop is there | — |
 | backdrop | `backdrop "dusk.png" turn 90`: a 360° picture (equirectangular) far round the set, seen through windows and open walls in the preview and the MP4. The picture's middle is north (−z, the far wall); `turn 90` takes it east, clockwise from above | none |
-| cast | `cast NAME "x.shosa" [dancer D] [at X Z] [facing …] [starts 2s] [loop]`: one dancer of a Shosa file, moved so they begin at `at` facing that way | the dancer's own place and facing; `dancer` is needed when the file has several |
+| cast | `cast NAME "x.shosa" [dancer D] [at X Z] [facing …] [starts 2s] [loop]`: one dancer of a Shosa file, moved so they begin at `at` facing that way. Or `on chair` / `on sofa left` (instead of `at` and `facing`): someone who sits down in their file (`height { sit(0.45m) }`) is moved so that, seated, they are on that set piece, facing the way it faces | the dancer's own place and facing; `dancer` is needed when the file has several |
 | say | `say hanako "…" 3s-5s`, `say hanako "…" 2s` (from the end of the line before), `say hanako "…" shot 2` (while shot 2 plays) | — |
 
 Sizes of the set pieces (width x depth, height; seat or top): table 1.2x0.7, 0.72; chair 0.45x0.45, 0.9
@@ -160,7 +160,14 @@ Sizes of the set pieces (width x depth, height; seat or top): table 1.2x0.7, 0.7
 - The cast's names are their names in the scene (`look hanako`); `dancer` names the one in the Shosa file.
   A cast moves as Shosa solved it — Bamen does not change a movement. Before `starts` they stand in their
   first pose; after their movement ends they stand in the last (BM1027 says so) unless `loop`.
-- No people can sit yet (Shosa cannot say it): a chair or a sofa is to look at.
+- **Sitting**: in the Shosa file the dancer sits with `height { sit(0.45m) }` (the seat's height in the brackets:
+  the chair's 0.45, the sofa's 0.42 — BM1044 warns when it is not the piece's); in the scene `cast … on chair`
+  puts them there. Bamen finds the moment they are down and moves and turns the whole path so that then their hips
+  are over the seat — in its middle, at most 0.25 m behind its front (on a deep sofa the shins then clear the
+  edge) — and they face the way the piece faces. `left` and `right` (the sitter's) take one end of a wide seat,
+  0.4 m from the middle (less on a seat under 1.6 m wide). Wherever they stand or walk before sitting goes with it: write the walk to the seat in
+  Shosa and `on` puts its end on the chair. Turn the piece (`chair at … facing sofa`), not the person.
+  `bamen check` says "(so that they sit on the chair)" after where they begin. Sample: `samples/sit.bamen`.
 - A held prop has its middle at the hand joint; the hand does not grip it.
 - The camera is solved inside the walls: where it would stand outside (or within 0.15 m of a wall) or inside a
   set piece, it comes nearer along its line and its lens gets shorter to keep the picture, down to 18 mm
@@ -273,12 +280,12 @@ BM1019: a shoulder is left or right. BM1020: over bob's shoulder, look at someon
 `over` with a movement it cannot have. BM1022 (warning): a clause that is not used. BM1023: a lens outside
 8–1200 mm. BM1024: a `line` between a dancer and themselves. M3: BM1028 `bars` without a song; BM1029
 `insert` of a whole person; BM1030 no such dancer in the Shosa file (or `dancer` missing); BM1031 a name used
-twice; BM1032 another skeleton; BM1033 a place that cannot be (a cast `on` something, facing oneself); BM1034
+twice; BM1032 another skeleton; BM1033 a place that cannot be (a cast `held`, `facing` with `on`, facing oneself); BM1034
 `open`, `window` or `door` without a room; BM1035 an opening past the wall's end; BM1036 (warning) a set piece
 through the walls; BM1037 a prop with no place; BM1038 `say … shot N` of a shot that is not there; BM1002 a
 model or backdrop file not found (a grey box stands in). M4: BM1039 `describe` of no one; BM1040 (warning)
 described twice; BM1041 `describe shot N` of a shot that is not there; BM1042 (warning) a picture on a shot;
-BM1002 a `picture` not found.
+BM1002 a `picture` not found. BM1044 a seat that cannot be: the dancer never sits (error), sits on another height than the piece's seat, or `left`/`right` on a piece that seats one (warnings).
 
 ## Working
 

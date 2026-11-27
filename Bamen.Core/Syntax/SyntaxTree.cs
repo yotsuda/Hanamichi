@@ -97,7 +97,7 @@ public sealed record FacingSyntax(TextSpan Span, double? Degrees, Located<string
 /// Where a thing is (DESIGN.md 6.3): `at X Z [up Y]` on the floor (or Y above it), `on table` (on a shape's top), or
 /// `held hanako.rightHand` (moving with that joint).
 /// </summary>
-public sealed record PlaceSyntax(TextSpan Span, double? X, double? Z, double? Up, Located<string>? On, Located<string>? Holder, Located<string>? Joint);
+public sealed record PlaceSyntax(TextSpan Span, double? X, double? Z, double? Up, Located<string>? On, Located<string>? Holder, Located<string>? Joint, Located<string>? Side = null);
 
 /// <summary>
 /// The clauses a set piece, a prop or a cast may take, as written (each statement says which it allows): a file in

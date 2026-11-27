@@ -1,0 +1,28 @@
+// May I sit? (ROADMAP 17, DESIGN.md 6.4.2): two people cast from sit.shosa, each put on a seat with `cast … on`.
+// Bamen moves each so that, seated, the hips are over the seat and they face the way it faces; they walk or stand
+// before that wherever that puts them. taro is on the sofa from the start; hanako asks, and sits down at 2.5-4 s.
+title "May I sit?"
+style "a quiet Japanese film, 35mm, soft warm dusk light through the window"
+
+room 5x4 height 2.4
+window north at 0 width 1.6
+door east at 1
+sofa at 0 -1.4 facing front                // against the north wall, under the window
+table at 0 -0.3 size 1.0x0.5 height 0.45   // a low table between them
+chair at 0.5 0.7 facing sofa
+backdrop "dusk.png"
+describe room "a small old Tokyo apartment, wooden floor, plaster walls, a window over the city"
+
+cast taro   "sit.shosa" dancer taro    on sofa left     // his left: the end nearer the chair
+cast hanako "sit.shosa" dancer hanako  on chair
+describe hanako "a young woman with short black hair in a navy cardigan"
+describe taro "a young man with glasses in a white shirt"
+
+shot 1 wide           0s-4s    look hanako taro
+say hanako "座ってもいい？" 0.5s-2s
+say taro "どうぞ。" 2.2s-3.2s
+shot 2 medium         2.5s     over hanako  look taro
+shot 3 medium         3s       over taro  look hanako
+say hanako "話したいことがあって。" 6.2s-8.5s
+shot 4 close          1.5s     look taro  from right  // from his front, hanako is in the way (BM3004)
+shot 5 wide           1s       look hanako taro

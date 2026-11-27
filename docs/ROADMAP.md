@@ -32,7 +32,7 @@
 14. ~~ユーザーが M3 の 3 点 (DESIGN.md 6.2：座る場面、セットの組み込みの形、台詞の前倒し) を決める。~~ (2026-11-23、3 点とも第 1 案：立ったまま先に作る、部屋＋少しの組み込みの形、`say` を文字だけ前倒し)
 15. ~~M3 の実装：`room`・形・`prop`・`put`・`cast`・`insert`・背景 (・`say`)、部屋の中に解くカメラ、BM2005・BM3009・BM1025 と遮蔽の拡張、配置図・シート・プレビューの部屋、見本 `samples/talk.bamen`。~~ (2026-11-23。DESIGN.md 6.4。試験 94 件、本物の VS Code で MP4)
 16. ~~ユーザーが `out\hosttest\talk.mp4` (またはプレビュー F5 で `samples/talk.bamen`) を見て M3 を閉じるか決める。~~ (2026-11-23、背景の向きを直した MP4 で閉じた)
-17. Shosa の依頼 1 (座る) が `fixed` になったら、`chair`・`sofa` の座面に合わせて座る会話の見本を足す (DESIGN.md 6.2 の 1)。
+17. ~~Shosa の依頼 1 (座る) が `fixed` になったら、`chair`・`sofa` の座面に合わせて座る会話の見本を足す (DESIGN.md 6.2 の 1)。~~ (2026-11-28。置き方を楽にした：`cast … on chair` / `on sofa left`。DESIGN.md 6.4.2、見本 `samples/sit.bamen`)
 18. ~~M4 の文法の案 (書き出し：glTF、OpenTimelineIO、動画生成 AI 向けの下絵)。製品の向きに関わるので案をユーザーに見せる。~~ (2026-11-23。DESIGN.md 7：決める点 7.2、自分で決める細部 7.3)
 19. ~~ユーザーが M4 の 3 点 (DESIGN.md 7.2：範囲、生成をこの PC で走らせるか、`describe`・`style` を言語に持つか) を決める。~~ (2026-11-23、3 点とも第 1 案)
 20. ~~M4 の実装 1：`describe`・`style`、`bamen guides` (depth・pose・lines・mask の連番と MP4、`prompt.json`)、`bamen otio`。見本は `samples/talk.bamen` に describe を足す。~~ (2026-11-23。DESIGN.md 7.4、試験 104 件)

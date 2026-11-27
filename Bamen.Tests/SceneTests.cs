@@ -276,4 +276,87 @@ public class SceneTests
         Assert.Contains("\"set\"", PreviewJson.Write(set));
         Assert.Contains("\"says\"", PreviewJson.Write(set));
     }
+
+    /// <summary>The standing figure sat down (Shosa's `sit(0.45m)`): the body 0.42 m lower and 0.45 m back, the knees and feet where they stood.</summary>
+    private static float[] Seated(double x, double z, double degrees)
+    {
+        var frame = Pose(x, z, degrees);
+        double a = degrees * Math.PI / 180;
+        int[] legs = [12, 13, 14, 16, 17, 18];
+        for (int j = 0; j < Joints.Length; j++)
+        {
+            if (legs.Contains(j))
+                continue;
+            frame[j * 3] -= (float)(0.45 * Math.Sin(a));
+            frame[j * 3 + 1] -= 0.42f;
+            frame[j * 3 + 2] -= (float)(0.45 * Math.Cos(a));
+            if (j is 7 or 10)
+            {
+                // The hands on the thighs, as Shosa rests an arm that is not written.
+                frame[j * 3] += (float)(0.25 * Math.Sin(a));
+                frame[j * 3 + 1] += 0.2f;
+                frame[j * 3 + 2] += (float)(0.25 * Math.Cos(a));
+            }
+        }
+        return frame;
+    }
+
+    /// <summary>
+    /// sit.shosa as a test has it: `s` stands at (2, 0) facing +x and is down on a 0.45 m seat from 2 s; `t` sits from
+    /// the first frame; `u` only stands.
+    /// </summary>
+    private static Dance Sitting() =>
+        new("sit", 10, 6, [new TempoChange(0, 60)], [new MeterChange(0, 4)], Joints,
+        [
+            new DanceFigure("s", Enumerable.Range(0, 61).Select(f => f < 20 ? Pose(2, 0, 90) : Seated(2, 0, 90)).ToList()),
+            new DanceFigure("t", Enumerable.Range(0, 61).Select(_ => Seated(-2, 0, 0)).ToList()),
+            new DanceFigure("u", Enumerable.Range(0, 61).Select(_ => Pose(0, 2, 0)).ToList()),
+        ], null, Bones);
+
+    private static BamenCompilation CompileSitting(string text) =>
+        BamenCompilation.Compile(text, (_, _) => new DanceLoad(Sitting(), null), Path.GetTempPath());
+
+    [Fact]
+    public void SomeoneCastOnAChairSitsOnItFacingTheWayItFaces()
+    {
+        var c = CompileSitting("chair at 1 1 facing stageLeft\ncast s \"sit.shosa\" dancer s on chair\nshot 1 wide 0s-6s look s\n");
+        Assert.Empty(c.Diagnostics.Where(d => d.Severity >= DiagnosticSeverity.Warning).Select(d => $"{d.Code}: {d.Message}"));
+        var hips = Hips(c.Bound.Dance!, "s", 40);
+        Assert.Equal(1, hips.X, 2);
+        Assert.Equal(1, hips.Z, 2);
+        Assert.Equal(0.54, hips.Y, 2);
+        // Before they sit they stand 0.45 m in front of the seat (the chair faces +x), facing the way it faces.
+        var standing = Hips(c.Bound.Dance!, "s", 0);
+        Assert.Equal(1.45, standing.X, 2);
+        Assert.Equal(1, standing.Z, 2);
+        var cast = Assert.Single(c.Bound.Cast);
+        Assert.Equal(90, cast.Facing, 1);
+        Assert.Equal("chair", cast.Seat);
+        Assert.Contains("(so that they sit on the chair)", string.Join("\n", CheckReport.Summary(c, "x.bamen")));
+    }
+
+    [Fact]
+    public void OnASofaTheHipsAreNearItsFrontAndLeftOrRightOfItsMiddle()
+    {
+        // Facing +z, the sitter's left is +x. Sitting from the first frame is sitting too.
+        var c = CompileSitting("sofa at 0 0 facing front height 0.9\ncast t \"sit.shosa\" dancer t on sofa left\ncast s \"sit.shosa\" dancer s on sofa right\nshot 1 wide 0s-6s look s t\n");
+        Assert.DoesNotContain(c.Diagnostics, d => d.Severity >= DiagnosticSeverity.Error);
+        var left = Hips(c.Bound.Dance!, "t", 0);
+        Assert.Equal(Casting.SeatSide, left.X, 2);
+        Assert.Equal(0.425 - Casting.SeatFromEdge, left.Z, 0.005);
+        Assert.Equal(-Casting.SeatSide, Hips(c.Bound.Dance!, "s", 40).X, 2);
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "BM1025");
+    }
+
+    [Fact]
+    public void ASeatThatCannotBeIsTold()
+    {
+        // Never sits; sits on another height than the piece's; faces somewhere else; a prop on one side.
+        Assert.Contains(CompileSitting("chair\ncast u \"sit.shosa\" dancer u on chair\n").Diagnostics, d => d.Code == "BM1044" && d.Severity == DiagnosticSeverity.Error);
+        Assert.Contains(CompileSitting("table\ncast s \"sit.shosa\" dancer s on table\n").Diagnostics, d => d.Code == "BM1044" && d.Message.Contains("sit(0.72m)"));
+        Assert.Contains(CompileSitting("chair\ncast s \"sit.shosa\" dancer s on chair left\n").Diagnostics, d => d.Code == "BM1044" && d.Message.Contains("seats one"));
+        Assert.Contains(CompileSitting("chair\ncast s \"sit.shosa\" dancer s on chair facing front\n").Diagnostics, d => d.Code == "BM1033");
+        Assert.Contains(CompileSitting("cast s \"sit.shosa\" dancer s on bench\n").Diagnostics, d => d.Code == "BM1007");
+        Assert.Contains(CompileSitting("table\nprop cup \"cup.glb\" on table left\n").Diagnostics, d => d.Code == "BM0003");
+    }
 }

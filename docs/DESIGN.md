@@ -395,7 +395,7 @@ shot 5 wide           3s       look hanako taro
 - **見本** `samples/talk.bamen` と `samples/talk.shosa` (tempo 60、2 人が 1 m で向き合い、6 s で右手が会う)、`samples/letter.glb`・`lamp.glb`・`dusk.png` は `tools/make-sample-assets.ps1` が作る (自前、毎回同じ)。部屋は 6x5：5x4 では wide の 2 人が 18 mm でも入らなかった (BM2005 と BM3003 が出た)。insert は最初 taro の正面から撮り hanako の背中越しになった (BM3004 が正しく出た) ので、見本は `from left follow` に直した (診断を読んで直す、使う側の流れのまま)。
 - **見せられるもの**：本物の VS Code (`tools\test-extension-host.ps1 -File talk.bamen`) の MP4 `out\hosttest\talk.mp4` (1920×1080、12 s)。部屋・家具・ランプ・窓の外の夕暮れ、肩越しの切り返しに字幕「ずっと渡せなかった。」、手紙の insert、wide で taro の胸元の手紙と「ありがとう。」。左下の配置図に壁・窓・戸・家具。
 - 試験は 94 件 (M3 で 17 件：`Bamen.Tests/SceneTests.cs`)。文法書に部屋・形・物・`cast`・`put`・`insert`・背景・`say` と新しい診断を足した (試験が語の漏れを見張る)。
-- **まだのこと**：座る (Shosa の依頼 1 待ち)、曲がった歩き (依頼 2)、シートに日本語の台詞の文字 (今は字数だけ)、プレビューで物が手を握らない (マイクと同じ割り切り)。
+- **まだのこと**：座る (Shosa の依頼 1 待ち → 2026-11-28 に入れた：6.4.2)、曲がった歩き (依頼 2)、シートに日本語の台詞の文字 (今は字数だけ)、プレビューで物が手を握らない (マイクと同じ割り切り)。
 
 #### 6.4.1 背景の向き (2026-11-23、M3 の確かめ残しを数で確かめて直した)
 
@@ -403,6 +403,15 @@ shot 5 wide           3s       look hanako taro
 - **見つけたずれ**：three の `SphereGeometry` は u を −x → +z → +x → −z に貼るので、M3 の実装 (`BackSide`、回さない) では真ん中が東に来て、内から見ると鏡像だった。窓の外に見えていたのは夕日でなく、橙の地平だけ。
 - **直し**：`editors/vscode/src/preview/set.js` の `backdropBall()` (球を x で反転、面が内を向くので `FrontSide`) と `backdropRotation(turn)` (−90° − turn)。試験 `editors/vscode/test/backdrop.test.mjs` (`npm test`、`tools\build.ps1` からも走る) が、本物の `set.js` の球と回転で、北・東・鏡像・面の向きを数で見る。直す前のコードでは最初の試験が落ちる。
 - 見本の `dusk.png` は太陽が真ん中にあるので、`talk.bamen` の wide で北の窓に夕日の光が正面から見える (本物の VS Code で確かめた)。
+
+#### 6.4.2 座る：`cast … on chair` (2026-11-28、ROADMAP 17。Shosa の依頼 1 が入ったので。細部は 4.6 の方針で自分で決めた)
+
+- **決め**：座る人は `at X Z facing …` の代わりに **`cast hanako "x.shosa" dancer hanako on chair`** (幅のある席は `on sofa left|right`) と書く。Shosa の側は `height { sit(0.45m) }` で座るだけ (座面は知らない)。Bamen は踊り手が**座った最初のコマ**を探し、そのコマで腰 (`pelvis`) が席の上に来て、家具の向き (`facing`) を向くように、道筋の全体を動かして回す。座る前に立つ・歩くところもいっしょに動くので、席まで歩くのは Shosa で書けば `on` がその終わりを椅子に載せる。
+- **なぜ**：依頼 1 を確かめたとき、`at` で置くには「腰はかかとの 0.45 m 後ろ」を手で数え、奥行きのあるソファは前の縁がすねに当たらないよう置き直す必要があった (REQUESTS 1)。使う側 (自分) がそれを毎回数えるのは手間で誤りやすい。家具はもう名前と向きを持っているので、席の上と言えば足りる。`facing` は家具を回す (`chair at … facing sofa`)：人を回すと腰が席から外れるので、`on` と `facing` を併せると BM1033。
+- **席の上の点** (`Casting.SeatPoint`)：家具の幅の真ん中、**前の縁から最大 0.25 m 後ろ** (椅子 0.45 m は真ん中、ソファ 0.85 m は前寄り)。腰がこれより奥だと、立てたすねが前の縁に当たる (BM1025)。`left`・`right` は座る人の左右で、真ん中から 0.4 m (幅 1.6 m 未満の席では端から 0.4 m まで寄せる。幅 0.8 m 以下はひとり分：警告 BM1044 で真ん中に)。
+- **座ったかどうか**：腰の最も低いコマで、腰が足首から脚の長さ (腿＋すね) の 0.75 倍より低いこと。最初から座っている人 (`height { sit(0.42m):12 }`) も座っている。座らない人は BM1044 (誤り。Shosa に書く語を言う)。腰の高さ − 0.09 m が家具の座面と 0.04 m より違えば BM1044 (警告。書くべき `sit(…)` を言う)。
+- `check` は始めの位置の後に「(so that they sit on the sofa left)」と言う。`BoundCast.Seat`。
+- 見本 `samples/sit.bamen` + `sit.shosa` (taro はソファに初めから、hanako は「座ってもいい？」と立って聞き 2.5〜4 s で椅子へ)。シート `out\sample\sit.png` で、ソファの人も椅子の人も席に載り、BM1025 なし。close を正面から撮ると hanako が前に入る (BM3004) ので `from right` (線の側を保つ。`from left` は BM3001)。試験 107 件 (3 件足した)。
 
 ## 7. M4 の文法：書き出し (2026-11-23。7.2 はユーザーが 3 点とも第 1 案に決めた。7.3 は使う側の細部で自分で決める)
 
