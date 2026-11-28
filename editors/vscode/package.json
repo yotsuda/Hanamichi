@@ -7,6 +7,7 @@
   "author": "Yoshifumi Tsuda",
   "license": "MIT",
   "private": true,
+  "icon": "icon.png",
   "engines": {
     "vscode": "^1.95.0"
   },
