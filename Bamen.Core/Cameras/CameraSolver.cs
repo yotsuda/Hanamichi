@@ -155,7 +155,7 @@ public static class CameraSolver
             if (shot.Look.Count == 0)
                 continue;
             line.Enter(shot);
-            var camera = KeepInside(SolveShot(shot, dance, diagnostics, line, set), set, diagnostics);
+            var camera = KeepInside(SolveShot(shot, dance, diagnostics, line, set), set, dance.Fps, diagnostics);
             cameras.Add(camera);
             lines.Add(line.Leave(camera, diagnostics));
         }
@@ -990,7 +990,7 @@ public static class CameraSolver
     /// it came in, the lens changes: a zoom). A camera placed by hand (`at`) stays where it was put: BM3009 says it is
     /// outside or inside something. So does a camera that finds no place on its line.
     /// </summary>
-    private static SolvedCamera KeepInside(SolvedCamera camera, Scene set, List<Diagnostic> diagnostics)
+    private static SolvedCamera KeepInside(SolvedCamera camera, Scene set, double fps, List<Diagnostic> diagnostics)
     {
         if (set.Room is null && set.Shapes.Count == 0)
             return camera;
@@ -1008,6 +1008,7 @@ public static class CameraSolver
         string? first = null;
         double most = 0, lensFrom = camera.Start.FocalLength, lensTo = lensFrom;
         var poses = new List<CameraPose>(camera.Poses.Count);
+        var stuckAt = new List<int>();
         foreach (var pose in camera.Poses)
         {
             if (Blocked(pose) is not { } where)
@@ -1025,6 +1026,7 @@ public static class CameraSolver
             if (t > reach)
             {
                 stuck = true;
+                stuckAt.Add(poses.Count);
                 poses.Add(pose);
                 continue;
             }
@@ -1039,15 +1041,32 @@ public static class CameraSolver
             lensTo = Math.Min(lensTo, lens);
             poses.Add(pose with { Position = pose.Position + along * t, FocalLength = lens });
         }
+        // A moving camera whose line finds no free place for a while (follow after someone who walks out of the room)
+        // stops at the nearest pose in time that is free and turns there to keep aiming.
+        bool held = stuck && stuckAt.Count < poses.Count;
+        if (held)
+        {
+            var free = Enumerable.Range(0, poses.Count).Except(stuckAt).ToArray();
+            foreach (int i in stuckAt)
+            {
+                int j = free.MinBy(k => (Math.Abs(k - i), k > i));
+                var aim = poses[i].Aim;
+                poses[i] = (aim - poses[j].Position).Length < 0.3
+                    ? poses[j]
+                    : CameraPose.LookAt(poses[j].Position, aim, poses[j].FocalLength);
+            }
+        }
         if (stuck)
             diagnostics.Add(new Diagnostic("BM3009", DiagnosticSeverity.Warning, shot.Syntax.Number.Span,
-                $"The camera of shot {shot.Number} would stand {first}, and no place nearer on its line is free. Film from another side (`from`), or open a wall (open south)."));
+                $"The camera of shot {shot.Number} would stand {first}, and no place nearer on its line is free"
+                + (held ? $" for {N(stuckAt.Count / fps)} s of it: there it stops at its last place inside and turns to keep aiming." : ".")
+                + " Film from another side (`from`), or open a wall (open south)."));
         if (moved)
             diagnostics.Add(new Diagnostic("BM2005", DiagnosticSeverity.Info, shot.Syntax.Number.Span,
                 $"The camera of shot {shot.Number} would stand {first}: it comes {N(most)} m nearer along its line"
                 + (tight ? $", with the shortest lens ({Shortest} mm), so the picture is tighter than {(shot.Size is { } sz ? Output.Words.Of(sz) : "asked")}. Film from another side, or open a wall (open south)."
                          : $", with a shorter lens ({N(lensFrom)} → {N(lensTo)} mm) to keep the picture.")));
-        return moved ? camera with { Poses = poses } : camera;
+        return moved || held ? camera with { Poses = poses } : camera;
     }
 
     /// <summary>

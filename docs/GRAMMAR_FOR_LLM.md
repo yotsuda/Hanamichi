@@ -265,7 +265,8 @@ writes `out\gen\FILE\shotNN.mp4` and `compare.mp4` (the grey V-conte beside the 
 - BM3008: `cross` on a shot that crosses nothing.
 - BM3004 counts set pieces and props in the way too ("the shelf is in front of hanako").
 - BM3009: a camera placed by hand stands outside the walls or inside a set piece (or a solved one finds no
-  free place on its line).
+  free place on its line). A moving camera that finds no place for a while (`follow` after someone who walks
+  out through a wall) stops at its last place inside and turns to keep aiming; the message says for how long.
 - BM3010 (information): a line is too fast to read (Japanese over 8 characters a second, English over 15).
 - BM1025: someone of the cast goes into a wall or through a set piece (the moment and the joint are given):
   move them (`at`) or the piece.

@@ -128,7 +128,7 @@ public static class FilmGrammar
             {
                 diagnostics.Add(new Diagnostic("BM3003", DiagnosticSeverity.Warning, target.Span,
                     $"In shot {shot.Number} {target} leaves the picture {When(dance, run.First, run.Last)}."
-                    + (shot.Move is { } m ? $" The camera {Output.Words.Of(m)} does not keep it in: a wider size, less of a move, or `follow`." : shot.At is not null ? " Place the camera further back, or give it a shorter lens." : "")));
+                    + (shot.Move is { } m ? $" The camera {Output.Words.Of(m)} does not keep it in: " + (m.Kind == MoveKind.Follow ? "a wider size, or look at less of it." : "a wider size, less of a move, or `follow`.") : shot.At is not null ? " Place the camera further back, or give it a shorter lens." : "")));
                 return;   // one a shot is enough to look at it
             }
         }

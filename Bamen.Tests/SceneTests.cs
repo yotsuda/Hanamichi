@@ -203,6 +203,23 @@ public class SceneTests
     }
 
     [Fact]
+    public void AFollowingCameraStopsAtTheWallWhenItsSubjectWalksOut()
+    {
+        // w walks east from the middle through the east wall (x = 3) and on to x = 4.
+        var walk = new Dance("walk", 10, 6, [new TempoChange(0, 60)], [new MeterChange(0, 4)], Joints,
+            [new DanceFigure("w", Enumerable.Range(0, 61).Select(f => Pose(4.0 * f / 60, 0, 0)).ToList())], null, Bones);
+        var c = BamenCompilation.Compile("room 6x3\ncast w \"walk.shosa\" dancer w\nshot 1 medium 0s-6s look w follow\n",
+            (_, _) => new DanceLoad(walk, null), Path.GetTempPath());
+        var camera = Assert.Single(c.Cameras);
+        var bm3009 = Assert.Single(c.Diagnostics, d => d.Code == "BM3009");
+        Assert.Contains("stops at its last place inside", bm3009.Message);
+        // Every pose stands inside the walls; at the end it still aims at w, from where it stopped.
+        Assert.All(camera.Poses, p => Assert.True(Math.Abs(p.Position.X) <= 3 - Room.WallRoom + 1e-6 && p.Position.Z <= 1.5 - Room.WallRoom + 1e-6));
+        Assert.True(camera.Poses[^1].Aim.X > 3.5);
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "BM3003" && d.Message.Contains("or `follow`"));
+    }
+
+    [Fact]
     public void SomeoneInsideASetPieceIsTold()
     {
         var c = Compile(Cast + "table at 0.5 0\nshot 1 wide 0s-3s look hanako\n");
