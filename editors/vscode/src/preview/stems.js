@@ -3,7 +3,7 @@
 // made from with its separated parts. They are mixed here, by the preview's mixer, and the same mix
 // is what an MP4 and an exported MP3 or WAV carry.
 //
-// A stem is { kind: 'part' | 'voice' | 'recording' | 'recordingPart', name, file, at }: the sound file
+// A stem is { kind: 'part' | 'voice' | 'audio' | 'audioPart', name, file, at }: the sound file
 // (its bytes come from the extension) and the moment of the timeline its sample 0 sounds at (it may be
 // before 0). The timeline is the recording's seconds (its 0 the recording's 0) or the score's.
 //
@@ -20,9 +20,9 @@ export const MaxLevel = 2;
  * the order of RecordingOrder (the owner's, 2026-11-20), the names it does not know after them as they came.
  */
 export function stemRows(stems) {
-  const parted = stems.some(s => s.kind === 'recordingPart');
-  const rows = stems.filter(s => s.kind !== 'recording' || !parted).map(s => ({ id: rowId(s), kind: s.kind, name: s.name }));
-  const recorded = r => r.kind === 'recording' || r.kind === 'recordingPart';
+  const parted = stems.some(s => s.kind === 'audioPart');
+  const rows = stems.filter(s => s.kind !== 'audio' || !parted).map(s => ({ id: rowId(s), kind: s.kind, name: s.name }));
+  const recorded = r => r.kind === 'audio' || r.kind === 'audioPart';
   const rank = r => {
     const name = r.name.toLowerCase();
     const at = RecordingOrder.findIndex(o => name === o || name === o + 's' || name + 's' === o);
@@ -35,7 +35,7 @@ export function stemRows(stems) {
 /** The separated parts of a recording, top to bottom (with or without a plural s: vocals is vocal, drum is drums). */
 export const RecordingOrder = ['vocal', 'guitar', 'piano', 'other', 'bass', 'drums'];
 
-export const rowId = s => (s.kind === 'recording' || s.kind === 'recordingPart' ? 'recording:' : s.kind + ':') + s.name;
+export const rowId = s => (s.kind === 'audio' || s.kind === 'audioPart' ? 'recording:' : s.kind + ':') + s.name;
 
 /**
  * The stems that sound, with their gains, for the mixer's levels (rowId -> { on, level }; a row not
@@ -49,13 +49,13 @@ export function soundingStems(stems, levels) {
     const row = of(s);
     return row.on ? Math.max(0, Math.min(MaxLevel, row.level)) : 0;
   };
-  const parts = stems.filter(s => s.kind === 'recordingPart');
+  const parts = stems.filter(s => s.kind === 'audioPart');
   const whole = parts.length > 0 && parts.every(s => gain(s) === 1);
   const out = [];
   for (const s of stems) {
     let g;
-    if (s.kind === 'recording') g = parts.length === 0 ? gain(s) : whole ? 1 : 0;
-    else if (s.kind === 'recordingPart') g = whole ? 0 : gain(s);
+    if (s.kind === 'audio') g = parts.length === 0 ? gain(s) : whole ? 1 : 0;
+    else if (s.kind === 'audioPart') g = whole ? 0 : gain(s);
     else g = gain(s);
     if (g > 0) out.push({ stem: s, gain: g });
   }
@@ -63,7 +63,7 @@ export function soundingStems(stems, levels) {
 }
 
 /** The recording as it was recorded and nothing else: it does not go through the limiter (its look-ahead would delay it). */
-export const untouched = sounding => sounding.length === 1 && sounding[0].stem.kind === 'recording' && sounding[0].gain === 1;
+export const untouched = sounding => sounding.length === 1 && sounding[0].stem.kind === 'audio' && sounding[0].gain === 1;
 
 /** How far Chromium's limiter (DynamicsCompressorNode) holds its input back: Lily# measured 264 samples at 44.1 kHz. */
 export const Lookahead = 0.006;
@@ -140,7 +140,7 @@ export function createStemPlayer() {
     setFile(file, data, error) {
       if (source && stems.some(s => s.file === file)) stop();
       files.set(file, { bytes: data ?? null, decoded: null, buffer: null, error: error ?? '' });
-      if (data && stems.some(s => s.file === file && s.kind !== 'recordingPart')) decode(file);
+      if (data && stems.some(s => s.file === file && s.kind !== 'audioPart')) decode(file);
     },
 
     /** Lets go of every file not in `used` (a Set): the stems of before, once a song's sound was made again. */

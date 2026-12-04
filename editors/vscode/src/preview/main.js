@@ -489,7 +489,7 @@ const stemsKeyOf = c => c && c.music && !(c.music.order && c.music.order.length)
 function stemsOf(c) {
   const key = stemsKeyOf(c), message = key ? stemSongs.get(key) : null;
   if (!message || message.state !== 'ready' || !message.stems || !message.stems.length) return null;
-  if (message.timeline !== (c.music.recording ? 'recording' : 'score')) return null;
+  if (message.timeline !== (c.music.recording ? 'audio' : 'score')) return null;
   return { message, offset: c.music.recording ? c.music.recording.offset : 0 };
 }
 

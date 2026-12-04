@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 
 // The song of a dance, one stem at a time, from the Lily# extension (its exports' renderStems,
-// stemsVersion 1: Lily#'s docs/stems-api-design.md; DESIGN.md 98). The preview mixes them.
+// stemsVersion 2: Lily#'s docs/stems-api-design.md; DESIGN.md 98). The preview mixes them.
 //
 // A dance uses them when it is danced to the song as the song is played: in the song's own order and
 // tempo (`music` with no `form` or `tempo` of the dance's own). With a recording the dance keeps time
@@ -11,11 +11,11 @@ import * as vscode from 'vscode';
 // The extension asks Lily#, hands the page what came back ({ type: 'stems' }) and the bytes of every
 // file (the page decodes them), and asks again when Lily# says the song's sound may have changed.
 
-export interface Stem { kind: 'part' | 'voice' | 'recording' | 'recordingPart'; name: string; file: string; at: number }
-interface Stems { timeline: 'recording' | 'score'; stems: Stem[]; notes: string[] }
+export interface Stem { kind: 'part' | 'voice' | 'audio' | 'audioPart'; name: string; file: string; at: number }
+interface Stems { timeline: 'audio' | 'score'; stems: Stem[]; notes: string[] }
 interface StemsApi {
   stemsVersion: number;
-  renderStems(lys: vscode.Uri, options?: { score?: string; withoutRecording?: boolean; signal?: AbortSignal;
+  renderStems(lys: vscode.Uri, options?: { score?: string; withoutAudio?: boolean; signal?: AbortSignal;
     onProgress?(p: { stem: string; done: number; total: number }): void }): Promise<Stems>;
   onDidChangeStems: vscode.Event<vscode.Uri>;
   writeAudio(mix: { left: Float32Array; right: Float32Array; sampleRate: number }, options: { format: 'mp3' | 'wav'; path: string }): Promise<void>;
@@ -32,7 +32,7 @@ interface StemsMessage {
   type: 'stems';
   key: string;
   state: 'loading' | 'ready' | 'none';
-  timeline?: 'recording' | 'score';
+  timeline?: 'audio' | 'score';
   stems?: Stem[];
   notes?: string[];
   progress?: string;
@@ -58,7 +58,7 @@ export function createStems(context: vscode.ExtensionContext, host: StemsHost) {
     }
     try {
       const exports = lily.isActive ? lily.exports : await lily.activate();
-      if (exports?.stemsVersion !== 1 || typeof exports.renderStems !== 'function') {
+      if (exports?.stemsVersion !== 2 || typeof exports.renderStems !== 'function') {
         return undefined;
       }
       context.subscriptions.push(exports.onDidChangeStems!(uri => {
@@ -107,7 +107,7 @@ export function createStems(context: vscode.ExtensionContext, host: StemsHost) {
     try {
       const made = await lily.renderStems(song.lys, {
         score: song.music.score ?? undefined,
-        withoutRecording: !song.music.recording,
+        withoutAudio: !song.music.recording,
         signal: abort.signal,
         onProgress: p => {
           if (!keep && !abort.signal.aborted) {
