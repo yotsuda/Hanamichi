@@ -13,4 +13,9 @@
     <ProjectReference Include="..\Bamen.Core\Bamen.Core.csproj" />
   </ItemGroup>
 
+  <!-- `bamen grammar`: the language for an agent, inside the program. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\docs\GRAMMAR_FOR_LLM.md" LogicalName="GRAMMAR_FOR_LLM.md" />
+  </ItemGroup>
+
 </Project>

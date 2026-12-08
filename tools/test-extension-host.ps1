@@ -2,7 +2,7 @@
 # the preview opens and films the shots of samples\dance.bamen as an MP4. Build first: tools\build.ps1,
 # then `npm install` and `npm run build` in editors\vscode.
 #
-#   tools\test-extension-host.ps1          only the extension in editors\vscode: the MP4 is silent (no Lily#)
+#   tools\test-extension-host.ps1          the extension in editors\vscode and Shosa's: the MP4 is silent (no Lily#)
 #   tools\test-extension-host.ps1 -Lily    with the Lily# extensions installed on this PC: the MP4 has the song
 #   tools\test-extension-host.ps1 -File camera-moving.bamen    another file of samples\ (its name names the MP4)
 #
@@ -30,19 +30,18 @@ $arguments = @(
     "--extensionTestsPath=$(Join-Path $extension 'hosttest\index.cjs')",
     "--user-data-dir=$(Join-Path $temp 'profile')",
     '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes')
-if ($Lily) {
-    # An extensions folder of its own, with the newest Lily# and its sound font copied in.
-    $extensions = Join-Path $temp 'extensions'
-    New-Item -ItemType Directory -Force $extensions | Out-Null
-    foreach ($name in '^yotsuda\.lilysharp-\d', '^yotsuda\.lilysharp-soundfont-') {
-        $found = Get-ChildItem (Join-Path $env:USERPROFILE '.vscode\extensions') -Directory | Where-Object Name -match $name |
-            Sort-Object LastWriteTime | Select-Object -Last 1
-        if ($found) { Copy-Item $found.FullName $extensions -Recurse } else { "no $name installed" }
-    }
-    $arguments += "--extensions-dir=$extensions"
-} else {
-    $arguments += '--disable-extensions'
+# An extensions folder of its own, with the newest Shosa copied in (Bamen depends on it: package.json's
+# extensionDependencies), and with -Lily the newest Lily# and its sound font.
+$extensions = Join-Path $temp 'extensions'
+New-Item -ItemType Directory -Force $extensions | Out-Null
+$names = @('^yotsuda\.shosa-\d')
+if ($Lily) { $names += '^yotsuda\.lilysharp-\d', '^yotsuda\.lilysharp-soundfont-' }
+foreach ($name in $names) {
+    $found = Get-ChildItem (Join-Path $env:USERPROFILE '.vscode\extensions') -Directory | Where-Object Name -match $name |
+        Sort-Object LastWriteTime | Select-Object -Last 1
+    if ($found) { Copy-Item $found.FullName $extensions -Recurse } else { "no $name installed" }
 }
+$arguments += "--extensions-dir=$extensions"
 $arguments += $work
 
 $env:BAMEN_HOSTTEST_OUT = Join-Path $temp 'report.json'

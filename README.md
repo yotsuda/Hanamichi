@@ -41,10 +41,14 @@ It does not render the final picture, model in 3D, or make movement (Shosa and o
 
 ## Status
 
-A prototype (M1): fixed and moving cameras (dolly, truck, crane, pan, tilt, orbit, follow, over the
-shoulder, placed by hand), `bamen check`, `bamen cameras` (JSON), `bamen sheet` (PNG), and a VS Code
-extension (`editors/vscode`, not published) whose preview plays the dance cut by cut and writes an MP4 with
-the song. The design and the plan are in Japanese: `docs/DESIGN.md`, `docs/ROADMAP.md`.
+0.1.0 is the first release: **Bamen 3D Storyboard** for VS Code on Windows (x64), from the Marketplace
+(`yotsuda.bamen`; the Shosa extension comes with it). It has fixed and moving cameras (dolly, truck, crane,
+pan, tilt, orbit, follow, over the shoulder, placed by hand), the line of action and the grammar of film,
+scenes in a room with furniture, props, a cast and subtitles, and guides for a video model (`bamen guides`,
+OpenTimelineIO). The preview plays the dance cut by cut and writes an MP4 with the song; the extension puts
+the `bamen` compiler on the PATH of VS Code's terminals (`bamen grammar` gives the language to an agent).
+What changed is in [editors/vscode/CHANGELOG.md](editors/vscode/CHANGELOG.md). The design and the plan are
+in Japanese: `docs/DESIGN.md`, `docs/ROADMAP.md`.
 
 ## License
 

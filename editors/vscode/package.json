@@ -2,17 +2,41 @@
   "name": "bamen",
   "displayName": "Bamen 3D Storyboard",
   "description": "Write the camera and the cuts as text, and watch the moving storyboard beside the source.",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "publisher": "yotsuda",
   "author": "Yoshifumi Tsuda",
   "license": "MIT",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yotsuda/Bamen.git"
+  },
+  "homepage": "https://github.com/yotsuda/Bamen",
+  "bugs": {
+    "url": "https://github.com/yotsuda/Bamen/issues"
+  },
+  "keywords": [
+    "storyboard",
+    "animatic",
+    "camera",
+    "shot list",
+    "previs",
+    "cinematography",
+    "film",
+    "music video",
+    "ai video",
+    "shosa"
+  ],
   "icon": "icon.png",
   "engines": {
     "vscode": "^1.95.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Visualization"
+  ],
+  "extensionDependencies": [
+    "yotsuda.shosa"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [],

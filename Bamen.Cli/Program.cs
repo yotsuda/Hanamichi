@@ -29,10 +29,33 @@ const string Usage = """
       bamen otio FILE [-o F] [--fps 16] [--media DIR]
                                   the edit as OpenTimelineIO: a clip for each shot. Its media is
                                   DIR\shotNN.mp4 (a generated video), or else the depth guide
+      bamen grammar [-o F]        the whole language in one text, for an AI that will write it
+                                  (to the output, or to F)
 
     The `dance` line names a Shosa file; bamen reads it with `shosa clip`. shosa is found in
     BAMEN_SHOSA, then the PATH, then the Shosa extension for VS Code.
     """;
+
+// The language for an agent: docs/GRAMMAR_FOR_LLM.md, carried inside the program (Bamen.Cli.csproj), so that
+// whoever has only the installed extension can read it too.
+if (args is ["grammar", ..])
+{
+    if (args.Length is not (1 or 3) || args.Length == 3 && args[1] is not ("-o" or "--output"))
+    {
+        Console.Error.WriteLine("bamen: grammar takes only -o F");
+        return 2;
+    }
+    using var stream = typeof(Program).Assembly.GetManifestResourceStream("GRAMMAR_FOR_LLM.md")!;
+    string grammar = new StreamReader(stream, System.Text.Encoding.UTF8).ReadToEnd();
+    if (args.Length == 3)
+        File.WriteAllText(args[2], grammar, new System.Text.UTF8Encoding(false));
+    else
+    {
+        Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+        Console.Write(grammar);
+    }
+    return 0;
+}
 
 if (args.Length < 2 || args[0] is "-h" or "--help")
 {

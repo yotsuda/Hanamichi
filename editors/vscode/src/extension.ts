@@ -43,6 +43,16 @@ export function activate(context: vscode.ExtensionContext): void {
   const diagnostics = vscode.languages.createDiagnosticCollection('bamen');
   context.subscriptions.push(performed, diagnostics);
 
+  // The packaged compiler on the PATH of VS Code's terminals, as Shosa does with `shosa`: an AI agent in a
+  // terminal runs `bamen check` and `bamen sheet` (docs/GRAMMAR_FOR_LLM.md). Not from the repository.
+  const programs = path.join(context.extensionPath, 'server');
+  if (fs.existsSync(path.join(programs, process.platform === 'win32' ? 'bamen.exe' : 'bamen'))) {
+    context.environmentVariableCollection.description = 'The Bamen compiler (`bamen`)';
+    context.environmentVariableCollection.prepend('PATH', programs + path.delimiter);
+  } else {
+    context.environmentVariableCollection.clear();
+  }
+
   /** What bamen last answered for each document. */
   const previews = new Map<string, Preview>();
   const editorFor = (uri: string | undefined) =>
