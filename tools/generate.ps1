@@ -74,7 +74,7 @@ if (-not $NoGenerate -and -not (Test-Comfy)) {
     $port = ([uri]$Server).Port
     Write-Host "Starting ComfyUI ($ComfyRoot, port $port); its log is $ComfyRoot\comfy.log"
     Start-Process $py -ArgumentList @('main.py', '--port', $port, '--disable-auto-launch') -WorkingDirectory $ComfyRoot `
-        -RedirectStandardOutput "$ComfyRoot\comfy.log" -RedirectStandardError "$ComfyRoot\comfy.err" -NoNewWindow
+        -RedirectStandardOutput "$ComfyRoot\comfy.log" -RedirectStandardError "$ComfyRoot\comfy.err" -WindowStyle Hidden   # not -NoNewWindow: sharing this console, the caller's console never came back
     $t = [Diagnostics.Stopwatch]::StartNew()
     while (-not (Test-Comfy)) {
         if ($t.Elapsed.TotalSeconds -gt 180) { throw "ComfyUI did not answer in 180 s; see $ComfyRoot\comfy.err" }

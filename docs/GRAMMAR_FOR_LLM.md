@@ -171,6 +171,9 @@ Sizes of the set pieces (width x depth, height; seat or top): table 1.2x0.7, 0.7
 - A prop held in a hand (`rightHand`, `leftHand`) is pinched by its edge between the thumb and the first finger,
   about 12 cm out from the wrist, and lies along the forearm beyond the hand (below it when the arm hangs). Held at
   any other joint, its middle is at the joint. Write that hand `pinch` in the Shosa file too, for the preview's hands.
+- Handing a prop over (`put … held` at a second): in the Shosa file, both arms leave the meeting place at that second
+  (`b.hand:1/2 then:1 down` on the giver). A giver's empty hand that stays at the other's hand follows it, and a video
+  generator draws it gripping the other's wrist or arm.
 - The camera is solved inside the walls: where it would stand outside (or within 0.15 m of a wall) or inside a
   set piece, it comes nearer along its line and its lens gets shorter to keep the picture, down to 18 mm
   (BM2005 says so). In a small room, a `wide` shot of two people needs about 2.5 m in front of them; or

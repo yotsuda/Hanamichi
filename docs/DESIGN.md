@@ -507,6 +507,11 @@ bamen otio talk.bamen -o talk.otio      # 編集の時間割：shot の切れ目
   - 文は「held by its edge between the thumb and fingertips of …」。見本の `talk.shosa` は手を `pinch` に (花子は 6.5 s まで、太郎は 6 s から)。
   - 結果：縁を指でつまむ手が出た。真ん中に拳を押しつける形はなくなった。
   - プレビューの棒人形 (`editors/vscode/src/preview/main.js`) にも手首から grip までの手を描く。描かないと V コンテで手紙が手首の球から浮いて見えた。
+- **その次の指摘 (同じ日)：shot 4 で渡した側 (花子) の手が手紙でなく太郎の腕を掴んで見える**。原因は見本の振付：花子は 6.5 s に手紙を放したあとも右腕が `t.hand` に 8 s まで残り (相手の手を追う)、8〜9 s に太郎の前腕を横切って下ろしていた (マスクで青い腕が黄色い腕に重なる)。生成はそれを腕を掴む手と読んだ。
+  - `talk.shosa`：渡す瞬間 6.5 s に 2 人の腕が同時に離れる。花子 `t.hand:1/2 then:1 down` (7.5 s に下りきり、insert の前に画から出る)、太郎 `h.hand:1/2 then:5/2 chest` (9 s に胸へ。片方だけ離すと残る手が相手の手を追う)。
+  - `docs/GRAMMAR_FOR_LLM.md` に受け渡しの書き方を一行。Bamen の検査には足さない (握手のように手が手に留まるのは正しい場合がある)。
+  - shot 3〜5 を撮り直し、V コンテ (`out\hosttest\talk.mp4`) も撮り直した。insert には太郎の手と手紙だけが出る。
+  - ついでに：`generate.ps1` が起こす ComfyUI は `-NoNewWindow` で呼んだコンソールを共有し、生成が終わってもコンソールが戻らなかった → `-WindowStyle Hidden`。
 - **`tools\generate.ps1` の古い傷**：`-Shots` なしで走らせると下絵を描き直さず、前の回の下絵と文で生成していた (`if ($Shots) { $Shots } else { @($null) }` は $null を返し、ループが 1 度も回らない)。11-25 の compare.mp4 は shot ごとに `-Shots` で回したので当たらなかった。直した。
 
 

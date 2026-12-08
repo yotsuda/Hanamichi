@@ -1,6 +1,8 @@
 // The letter — two people face to face; hanako hands taro a letter (Bamen's M3 sample: samples/talk.bamen
 // casts them one by one into a room and films them). One beat is a second (tempo 60), so the seconds of
-// talk.bamen are these beats: the right hands meet at 6 s, taro brings his to his chest by 9 s.
+// talk.bamen are these beats: the right hands meet at 6 s, the letter changes hands at 6.5 s and both hands
+// leave the meeting place at once (a hand that stays at the other's hand follows it, and a generator draws
+// it gripping his arm); taro brings his to his chest by 9 s.
 title "The letter"
 tempo 60
 
@@ -13,13 +15,13 @@ section Talk {
   h {
     head     { t.head:3 fwd.down(20):1/2 t.head:17/2 }     // looks at taro; nods at 3.5 s, as she speaks
     leftArm  { down:3 chest:1 then:3/2 down:13/2 }         // a hand to her chest while she speaks
-    rightArm { down:6 t.hand:2 then:1 down:3 }             // holds the letter out: the hands meet at 6 s
+    rightArm { down:6 t.hand:1/2 then:1 down:9/2 }         // holds the letter out: the hands meet at 6 s; lets go and is down by 7.5 s
     rightHand { pinch:13/2 then:1/2 relaxed }              // pinches the letter by its edge; lets it go at 6.5 s
     torso    { up:5 up.fwd(10):1 then:2 up:4 }             // a little bow as she gives it
   }
   t {
     head     { h.head:8 fwd.down(25):1/2 h.head:7/2 }      // looks at hanako; nods at 8.5 s
-    rightArm { down:6 h.hand:2 then:1 chest:3 }            // takes it, and holds it to his chest from 9 s
+    rightArm { down:6 h.hand:1/2 then:5/2 chest:3 }        // takes it at 6.5 s and brings it to his chest by 9 s
     rightHand { relaxed:5 then:1 pinch }                   // pinches it by its other edge as the hands meet
   }
 }
