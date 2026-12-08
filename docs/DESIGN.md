@@ -512,6 +512,12 @@ bamen otio talk.bamen -o talk.otio      # 編集の時間割：shot の切れ目
   - `docs/GRAMMAR_FOR_LLM.md` に受け渡しの書き方を一行。Bamen の検査には足さない (握手のように手が手に留まるのは正しい場合がある)。
   - shot 3〜5 を撮り直し、V コンテ (`out\hosttest\talk.mp4`) も撮り直した。insert には太郎の手と手紙だけが出る。
   - ついでに：`generate.ps1` が起こす ComfyUI は `-NoNewWindow` で呼んだコンソールを共有し、生成が終わってもコンソールが戻らなかった → `-WindowStyle Hidden`。
+- **4 つ目と 5 つ目の指摘 (同じ日)**
+  - **shot 1 (wide、depth)：棒人形は向き合っているのに、生成では 2 人とも観客を向く**。depth の下絵の頭はただの球で、顔の向きを持っていなかった。文も「facing each other」だけだった。
+    - 下絵の頭に顔を付けた (`GuideRender.FaceCapsules`)：顎 (頭の中心から前下へ、半径 7 cm) と鼻 (2 cm)。向きは Shosa の `nose` の関節から取る。横から見た depth に横顔の輪郭が出る。
+    - 文：2 人が向き合っていて、カメラが横から見ている (2 人を結ぶ線とカメラの向きの水平の内積が 0.7 未満) とき、「facing each other, seen in profile, looking at each other, not at the camera」(`GuidePrompt.SideOn`)。
+  - **shot 5 だけアニメ調になる**。style と文は shot 1 とほぼ同じなので、たまたま絵の側に流れた。`tools\comfy\wan22-fun-control-5b.json` の負の文に「anime, illustration, drawing, cel shading, 2D, flat colors」を足した (「cartoon」だけだった)。style は使う人の言葉なので、実写の語は足さない。
+  - shot 1・5 を撮り直した。
 - **`tools\generate.ps1` の古い傷**：`-Shots` なしで走らせると下絵を描き直さず、前の回の下絵と文で生成していた (`if ($Shots) { $Shots } else { @($null) }` は $null を返し、ループが 1 度も回らない)。11-25 の compare.mp4 は shot ごとに `-Shots` で回したので当たらなかった。直した。
 
 

@@ -115,8 +115,27 @@ public sealed class GuideRender
                 if (Hand.Of(_dance, figure, joint, frame) is { } hand)
                     foreach (var (a, b, r) in HandCapsules(hand, Holding(figure, joint, frame)))
                         Capsule(g, pose, a, b, r, owner, personFace);
+            foreach (var (a, b, r) in FaceCapsules(figure, frame))
+                Capsule(g, pose, a, b, r, owner, personFace);
         }
         return g;
+    }
+
+    /// <summary>
+    /// The face on the ball of the head (DESIGN.md 7.6): a chin forward and down, and a nose. With a bare ball, Wan2.2
+    /// turned two people seen side on, facing each other, to the camera: the depth said nothing of which way they looked.
+    /// </summary>
+    private IEnumerable<(Vec3 A, Vec3 B, double Radius)> FaceCapsules(DanceFigure figure, int frame)
+    {
+        int head = _dance.JointIndex("head"), nose = _dance.JointIndex("nose"), chest = _dance.JointIndex("chest");
+        if (head < 0 || nose < 0 || chest < 0)
+            yield break;
+        Vec3 h = figure.Joint(frame, head), up = (h - figure.Joint(frame, chest)).Normalized(), f = figure.Joint(frame, nose) - h;
+        f = (f - up * f.Dot(up)).Normalized();
+        if (f.Length < 0.5 || up.Length < 0.5)
+            yield break;
+        yield return (h - up * 0.02, h + f * 0.05 - up * 0.08, 0.07);              // the jaw and the chin
+        yield return (h + f * 0.08, h + f * 0.115 - up * 0.03, 0.02);   // the nose
     }
 
     /// <summary>The box of what a hand holds at a frame, or null.</summary>
@@ -249,7 +268,7 @@ public sealed class GuideRender
         }
     }
 
-    // ---- The people: a capsule round each bone (and a ball for the head), as thick as a body roughly is.
+    // ---- The people: a capsule round each bone (and a ball for the head, with a face: FaceCapsules), as thick as a body roughly is.
 
     private readonly List<(int A, int B, double Radius)> _bones;
 

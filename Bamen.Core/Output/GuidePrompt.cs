@@ -94,7 +94,10 @@ public static class GuidePrompt
                 subject = $"{subject} (framed on the {Join(parted.Select(t => Humane(t.Part!)).Distinct())})";
             int middleFrame = (camera.FirstFrame + camera.LastFrame) / 2;
             if (people.Count == 2 && FaceEachOther(bound.Dance, people[0], people[1], middleFrame))
-                subject += ", facing each other";
+                // Seen side on (DESIGN.md 7.6): "facing each other" alone, Wan2.2 turned both faces to the camera.
+                subject += SideOn(bound.Dance!, people[0], people[1], middleFrame, camera.PoseAt(middleFrame))
+                    ? ", facing each other, seen in profile, looking at each other, not at the camera"
+                    : ", facing each other";
             // Over the shoulder of someone they face: they face the camera.
             if (people.Count == 1 && overName is { } facer && FaceEachOther(bound.Dance, people[0], facer, middleFrame))
                 subject = speakers.Contains(people[0]) ? $"{Who(people[0])}, facing the camera, speaking" : $"{Who(people[0])}, facing the camera";
@@ -155,6 +158,16 @@ public static class GuidePrompt
         Vec3 Middle(Dances.DanceFigure f) => ((f.Joint(frame, ls) + f.Joint(frame, rs)) * 0.5).Flat;
         var ab = (Middle(fb) - Middle(fa)).Normalized();
         return Front(fa).Dot(ab) > 0.7 && Front(fb).Dot(-ab) > 0.7;
+    }
+
+    /// <summary>Whether the camera sees two people from the side: the line between them runs across the picture (within about 45°).</summary>
+    private static bool SideOn(Dances.Dance dance, string a, string b, int frame, CameraPose pose)
+    {
+        int ls = dance.JointIndex("leftShoulder"), rs = dance.JointIndex("rightShoulder");
+        var fa = dance.Figures.First(f => f.Name == a);
+        var fb = dance.Figures.First(f => f.Name == b);
+        var mid = (fa.Joint(frame, ls) + fa.Joint(frame, rs) - fb.Joint(frame, ls) - fb.Joint(frame, rs)).Flat.Normalized();
+        return Math.Abs(mid.Dot(pose.Forward.Flat.Normalized())) < 0.7;
     }
 
     /// <summary>The camera's movement in film words; who it follows or circles is "the subject", said once already.</summary>

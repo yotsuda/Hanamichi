@@ -3,7 +3,7 @@
   "2": { "class_type": "CLIPLoader", "inputs": { "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default" } },
   "3": { "class_type": "VAELoader", "inputs": { "vae_name": "wan2.2_vae.safetensors" } },
   "4": { "class_type": "CLIPTextEncode", "_meta": { "title": "positive" }, "inputs": { "text": "", "clip": ["2", 0] } },
-  "5": { "class_type": "CLIPTextEncode", "_meta": { "title": "negative" }, "inputs": { "text": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走, text, subtitles, watermark, mannequin, grey figure, cartoon", "clip": ["2", 0] } },
+  "5": { "class_type": "CLIPTextEncode", "_meta": { "title": "negative" }, "inputs": { "text": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走, text, subtitles, watermark, mannequin, grey figure, cartoon, anime, illustration, drawing, cel shading, 2D, flat colors", "clip": ["2", 0] } },
   "6": { "class_type": "LoadVideo", "inputs": { "file": "" } },
   "7": { "class_type": "GetVideoComponents", "inputs": { "video": ["6", 0] } },
   "8": { "class_type": "Wan22FunControlToVideo", "inputs": { "positive": ["4", 0], "negative": ["5", 0], "vae": ["3", 0], "width": 1280, "height": 704, "length": 121, "batch_size": 1, "control_video": ["7", 0] } },
