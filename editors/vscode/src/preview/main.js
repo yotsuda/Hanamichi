@@ -341,6 +341,12 @@ const colors = { c: dark ? 0xd5d9df : 0x3a4048, l: 0x2f6fdf, r: 0xd9482b };
 const boneGeometry = new THREE.CylinderGeometry(0.028, 0.028, 1, 10);
 const jointGeometry = new THREE.SphereGeometry(0.036, 12, 10);
 const headGeometry = new THREE.SphereGeometry(0.105, 20, 16);
+const GRIP_REACH = 0.12;   // Hand.GripReach in Bamen.Core: from the wrist to the pinching fingertips
+const handGeometry = new THREE.CapsuleGeometry(0.024, GRIP_REACH - 0.048, 4, 10).translate(0, GRIP_REACH / 2, 0);
+const handSides = [
+  { side: 'r', wrist: 'rightHand', elbow: 'rightElbow' },
+  { side: 'l', wrist: 'leftHand', elbow: 'leftElbow' },
+];
 const yAxis = new THREE.Vector3(0, 1, 0);
 
 let clips = [];         // every clip of the file
@@ -388,7 +394,15 @@ function build() {
       scene.add(mesh);
       return mesh;
     });
-    return { data, bones, joints, points: clip.joints.map(() => new THREE.Vector3()) };
+    // The hands past the wrists (DESIGN.md 7.6): a held prop is pinched by its edge at the fingertips, 12 cm out
+    // along the forearm (Scenes/Hands.cs); without them it floated beyond the ball of the wrist.
+    const hands = handSides.filter(s => clip.joints.includes(s.wrist) && clip.joints.includes(s.elbow)).map(s => {
+      const mesh = new THREE.Mesh(handGeometry, new THREE.MeshStandardMaterial({ color: colors[s.side], roughness: 0.6 }));
+      mesh.userData = { wrist: clip.joints.indexOf(s.wrist), elbow: clip.joints.indexOf(s.elbow) };
+      scene.add(mesh);
+      return mesh;
+    });
+    return { data, bones: [...bones, ...hands], hands, joints, points: clip.joints.map(() => new THREE.Vector3()) };
   });
 }
 
@@ -413,6 +427,13 @@ function pose(frame) {
       mesh.quaternion.setFromUnitVectors(yAxis, d.multiplyScalar(1 / length));
       mesh.scale.set(1, length, 1);
     });
+    for (const hand of figure.hands) {
+      const wrist = figure.points[hand.userData.wrist];
+      d.subVectors(wrist, figure.points[hand.userData.elbow]);
+      if (d.lengthSq() < 1e-12) continue;
+      hand.position.copy(wrist);
+      hand.quaternion.setFromUnitVectors(yAxis, d.normalize());
+    }
   }
   if (clip) characters.pose(clip, clip.figures, frame);
   sceneSet.pose(frame);

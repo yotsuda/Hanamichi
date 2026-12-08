@@ -90,6 +90,30 @@ public class GuideTests
         Assert.Equal(1, CountOf(over, "a young woman in a navy cardigan"));
     }
 
+    [Fact]
+    public void The_prompt_says_what_of_the_room_is_behind_them_and_a_window_out_of_view_is_avoided()
+    {
+        // DESIGN.md 7.6: told of "a window" with only the pose, the model put one between two people.
+        var c = Scene("shot 1 wide 0s-3s look hanako taro\nshot 2 medium 3s over hanako look taro\n");
+        var (render, frame, camera, _) = Middle(c, 1);
+        var wide = GuidePrompt.Of(c, camera, render, frame);
+        Assert.Contains("In the background: the window.", wide.Prompt);
+        Assert.Empty(wide.Avoid);
+
+        (render, frame, camera, _) = Middle(c, 2);
+        var over = GuidePrompt.Of(c, camera, render, frame);
+        Assert.Contains("In the background: a plain wall.", over.Prompt);
+        Assert.Equal(["window"], over.Avoid);
+    }
+
+    [Fact]
+    public void A_letter_in_a_hand_is_held_by_its_edge_in_the_prompt()
+    {
+        var c = Compile("title \"t\"\n" + Cast + Looks + "prop letter held hanako.rightHand size 0.22x0.01 height 0.11\ndescribe letter \"a letter\"\nshot 1 insert 0s-2s look letter\n");
+        var (render, frame, camera, _) = Middle(c, 1);
+        Assert.Contains("Close on a letter, held by its edge between the thumb and fingertips of a young woman in a navy cardigan.", GuidePrompt.Of(c, camera, render, frame).Prompt);
+    }
+
     private static int CountOf(string text, string part) => (text.Length - text.Replace(part, "", StringComparison.OrdinalIgnoreCase).Length) / part.Length;
 
     [Fact]

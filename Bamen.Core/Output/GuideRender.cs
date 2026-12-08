@@ -56,6 +56,9 @@ public sealed class GuideRender
         _set = set;
         _width = width;
         _height = height;
+        // A door is the room's, but named, so that the prompt can say whether one is in view.
+        if (set.Room?.Openings.Any(o => o.Door) == true)
+            Add("door", GuideKind.Room);
         foreach (var shape in set.Shapes)
             Add(shape.Name, GuideKind.Piece);
         foreach (var prop in set.Props)
@@ -63,7 +66,10 @@ public sealed class GuideRender
         foreach (var figure in dance.Figures)
             Add(figure.Name, GuideKind.Person);
         _bones = Capsules(dance);
+        _hands = [.. new[] { "leftHand", "rightHand" }.Select(dance.JointIndex).Where(i => i >= 0)];
     }
+
+    private readonly List<int> _hands;
 
     private void Add(string name, GuideKind kind)
     {
@@ -105,8 +111,47 @@ public sealed class GuideRender
             int personFace = face++;
             foreach (var (a, b, r) in _bones)
                 Capsule(g, pose, figure.Joint(frame, a), b < 0 ? figure.Joint(frame, a) : figure.Joint(frame, b), r, owner, personFace);
+            foreach (int joint in _hands)
+                if (Hand.Of(_dance, figure, joint, frame) is { } hand)
+                    foreach (var (a, b, r) in HandCapsules(hand, Holding(figure, joint, frame)))
+                        Capsule(g, pose, a, b, r, owner, personFace);
         }
         return g;
+    }
+
+    /// <summary>The box of what a hand holds at a frame, or null.</summary>
+    private Box? Holding(DanceFigure figure, int joint, int frame)
+    {
+        foreach (var prop in _set.Props)
+            if (prop.PlacementAt(frame / _dance.Fps) is HeldPlacement h && h.Figure == figure.Name && h.JointIndex == joint)
+                return _set.PropBox(prop, _dance, frame);
+        return null;
+    }
+
+    /// <summary>
+    /// A hand as capsules (DESIGN.md 7.6): the palm on along the forearm and, empty, the fingers on beyond it a little
+    /// curled; holding something, the thumb and the first finger pinch its edge from its two faces at the grip and the
+    /// other three are closed under. A ball at the wrist read to a video model as a fist pressed on what it held.
+    /// </summary>
+    public static IEnumerable<(Vec3 A, Vec3 B, double Radius)> HandCapsules(Hand hand, Box? held)
+    {
+        var w = hand.Wrist;
+        var knuckles = w + hand.Along * 0.085;
+        yield return (w, knuckles, 0.032);
+        if (held is not { } box)
+        {
+            yield return (knuckles, knuckles + hand.Along * 0.07 - hand.Up * 0.015, 0.02);
+            yield return (w + hand.Along * 0.02 + hand.Up * 0.02, w + hand.Along * 0.07 + hand.Up * 0.03, 0.016);
+            yield break;
+        }
+        // The thumb on the face toward the box's front, the first finger on its back, the tips at the grip.
+        var side = box.Front.Dot(hand.Up.Cross(hand.Along)) < 0 ? -box.Front : box.Front;
+        double gap = box.HalfZ + 0.012;
+        var grip = hand.Grip;
+        yield return (w + hand.Along * 0.03 + hand.Up * 0.02 + side * 0.02, grip + side * gap, 0.015);
+        yield return (knuckles + hand.Up * 0.01, knuckles + hand.Along * 0.03 + hand.Up * 0.01 - side * 0.01, 0.015);
+        yield return (knuckles + hand.Along * 0.03 + hand.Up * 0.01 - side * 0.01, grip - side * gap, 0.014);
+        yield return (knuckles - hand.Up * 0.01, knuckles + hand.Along * 0.02 - hand.Up * 0.04, 0.019);
     }
 
     // ---- The set
@@ -130,7 +175,7 @@ public sealed class GuideRender
                     Polygon(g, pose, Quad(r, wall, from, to, bottom, top), 1, wallFace);
                 // A door is a face of its own in the wall; a window is a hole the far sky shows through.
                 foreach (var o in r.Openings.Where(o => o.Wall == wall && o.Door))
-                    Polygon(g, pose, Quad(r, wall, o.At - o.Width / 2, o.At + o.Width / 2, o.Sill, Math.Min(r.Height, o.Sill + o.Height)), 1, face++);
+                    Polygon(g, pose, Quad(r, wall, o.At - o.Width / 2, o.At + o.Width / 2, o.Sill, Math.Min(r.Height, o.Sill + o.Height)), OwnerOf("door"), face++);
             }
             if (r.Open.Count == 0)
                 Polygon(g, pose, [new(xLow, r.Height, zLow), new(xHigh, r.Height, zLow), new(xHigh, r.Height, zHigh), new(xLow, r.Height, zHigh)], 1, face++);
@@ -226,8 +271,7 @@ public sealed class GuideRender
         {
             Bone("chest", side + "Shoulder", 0.07);
             Bone(side + "Shoulder", side + "Elbow", 0.05);
-            Bone(side + "Elbow", side + "Hand", 0.04);
-            Bone(side + "Hand", null, 0.045);
+            Bone(side + "Elbow", side + "Hand", 0.04);   // the hand itself: HandCapsules
             Bone("pelvis", side + "Hip", 0.1);
             Bone(side + "Hip", side + "Knee", 0.075);
             Bone(side + "Knee", side + "Ankle", 0.055);

@@ -172,7 +172,7 @@ public sealed record FloorPlacement(double From, TextSpan Span, double X, double
 /// <summary>On the top of a set piece, in its middle.</summary>
 public sealed record OnPlacement(double From, TextSpan Span, Shape Shape) : Placement(From, Span);
 
-/// <summary>In someone's hand: its middle at that joint, moving with it.</summary>
+/// <summary>In someone's hand, moving with it: pinched by its edge in a hand (<see cref="Hand"/>), its middle at any other joint.</summary>
 public sealed record HeldPlacement(double From, TextSpan Span, string Figure, string Joint, int JointIndex) : Placement(From, Span);
 
 /// <summary>
@@ -248,7 +248,16 @@ public sealed class Scene
                 yaw += o.Shape.Yaw;
                 break;
             case HeldPlacement h when dance?.Figures.FirstOrDefault(x => x.Name == h.Figure) is { } figure && h.JointIndex >= 0:
-                centre = figure.Joint(frame, h.JointIndex);
+                if (Hand.Of(dance, figure, h.JointIndex, frame) is { } hand)
+                {
+                    // In a hand: pinched by its edge, lying along the forearm (DESIGN.md 7.6).
+                    yaw = hand.HeldYaw() + prop.Yaw;
+                    centre = hand.HeldCentre(hx, hy, hz, yaw);
+                }
+                else
+                {
+                    centre = figure.Joint(frame, h.JointIndex);
+                }
                 break;
             default:
                 centre = new Vec3(0, hy, 0);

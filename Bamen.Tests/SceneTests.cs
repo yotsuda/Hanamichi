@@ -155,8 +155,8 @@ public class SceneTests
         var c = Compile(Cast + "prop letter held hanako.rightHand size 0.22x0.01 height 0.11\nshot 1 insert 0s-2s look letter\n");
         Assert.DoesNotContain(c.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         var camera = Assert.Single(c.Cameras);
-        var hand = c.Bound.Dance!.Figures[0].Joint(camera.FirstFrame, 10);
-        var (x, y, depth) = camera.Project(hand);
+        var letter = c.Bound.Scene.PropBox(c.Bound.Scene.Props.Single(), c.Bound.Dance, camera.FirstFrame).Centre;
+        var (x, y, depth) = camera.Project(letter);
         Assert.True(depth > 0.3 && Math.Abs(x) < 0.3 && Math.Abs(y) < 0.3);
         Assert.True((camera.Aim - camera.Position).Length < 1.5);
     }
@@ -175,8 +175,31 @@ public class SceneTests
         var set = c.Bound.Scene;
         var dance = c.Bound.Dance!;
         var letter = set.Props.Single();
-        Assert.Equal(dance.Figures[0].Joint(10, 10), set.PropBox(letter, dance, 10).Centre);
-        Assert.Equal(dance.Figures[1].Joint(40, 10), set.PropBox(letter, dance, 40).Centre);
+        Assert.True(set.PropBox(letter, dance, 10).Contains(Hand.Of(dance, dance.Figures[0], 10, 10)!.Value.Grip, 1e-6));
+        Assert.True(set.PropBox(letter, dance, 40).Contains(Hand.Of(dance, dance.Figures[1], 10, 40)!.Value.Grip, 1e-6));
+    }
+
+    [Fact]
+    public void AHeldPropIsPinchedByItsEdgeAndLiesBeyondTheHand()
+    {
+        // DESIGN.md 7.6: its middle at the wrist read to a video model as a fist pressed on the letter's face.
+        var c = Compile(Cast + "prop letter held hanako.rightHand size 0.22x0.01 height 0.11\nshot 1 wide 0s-6s look hanako taro\n");
+        var set = c.Bound.Scene;
+        var dance = c.Bound.Dance!;
+        var letter = set.Props.Single();
+        foreach (int frame in new[] { 10, 40 })   // the arm down, then held out
+        {
+            var hand = Hand.Of(dance, dance.Figures[0], 10, frame)!.Value;
+            var box = set.PropBox(letter, dance, frame);
+            Assert.True(box.Contains(hand.Grip, 1e-6));
+            Assert.False(box.Contains(hand.Grip - hand.Along * (2 * Hand.GripDepth)));
+            Assert.True((box.Centre - hand.Wrist).Dot(hand.Along) > Hand.GripReach + 0.04);
+        }
+        // Held out, its long side lies along the forearm; hanging, it hangs below the hand.
+        var held = Hand.Of(dance, dance.Figures[0], 10, 40)!.Value;
+        Assert.True(Math.Abs(set.PropBox(letter, dance, 40).Across.Dot(held.Along.Flat.Normalized())) > 0.9);
+        var hanging = Hand.Of(dance, dance.Figures[0], 10, 10)!.Value;
+        Assert.True(set.PropBox(letter, dance, 10).Centre.Y < hanging.Grip.Y - 0.04);
     }
 
     [Fact]

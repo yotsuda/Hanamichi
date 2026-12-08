@@ -37,4 +37,4 @@
 19. ~~ユーザーが M4 の 3 点 (DESIGN.md 7.2：範囲、生成をこの PC で走らせるか、`describe`・`style` を言語に持つか) を決める。~~ (2026-11-23、3 点とも第 1 案)
 20. ~~M4 の実装 1：`describe`・`style`、`bamen guides` (depth・pose・lines・mask の連番と MP4、`prompt.json`)、`bamen otio`。見本は `samples/talk.bamen` に describe を足す。~~ (2026-11-23。DESIGN.md 7.4、試験 104 件)
 21. ~~M4 の実装 2：ComfyUI と開いたモデル (Wan2.2 Fun Control か LTX-2.3、許諾を見て) をこの PC に入れ、`tools\generate.ps1` で `talk.bamen` の 2〜3 カットを生成し、灰色の V コンテと本番の絵を並べた動画にする。~~ (2026-11-25。Wan2.2 Fun 5B Control、5 カットとも。DESIGN.md 7.5：制御の長さ、`-Control auto`、肩越しの文の順)
-22. ユーザーが `out\gen\talk\compare.mp4` (灰色の V コンテ ↔ 生成、12 秒) を見て M4 を閉じるか決める。
+22. ユーザーが `out\gen\talk\compare.mp4` (灰色の V コンテ ↔ 生成、12 秒) を見て M4 を閉じるか決める。(2026-12-08：1 度見て 2 つ指摘 — shot 3 で 2 人の間に壁と窓、shot 4 で手紙が手のひらに吸いつく。直して撮り直した：DESIGN.md 7.6。もう一度見てもらう)

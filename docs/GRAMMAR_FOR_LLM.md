@@ -168,7 +168,9 @@ Sizes of the set pieces (width x depth, height; seat or top): table 1.2x0.7, 0.7
   0.4 m from the middle (less on a seat under 1.6 m wide). Wherever they stand or walk before sitting goes with it: write the walk to the seat in
   Shosa and `on` puts its end on the chair. Turn the piece (`chair at … facing sofa`), not the person.
   `bamen check` says "(so that they sit on the chair)" after where they begin. Sample: `samples/sit.bamen`.
-- A held prop has its middle at the hand joint; the hand does not grip it.
+- A prop held in a hand (`rightHand`, `leftHand`) is pinched by its edge between the thumb and the first finger,
+  about 12 cm out from the wrist, and lies along the forearm beyond the hand (below it when the arm hangs). Held at
+  any other joint, its middle is at the joint. Write that hand `pinch` in the Shosa file too, for the preview's hands.
 - The camera is solved inside the walls: where it would stand outside (or within 0.15 m of a wall) or inside a
   set piece, it comes nearer along its line and its lens gets shorter to keep the picture, down to 18 mm
   (BM2005 says so). In a small room, a `wide` shot of two people needs about 2.5 m in front of them; or

@@ -50,13 +50,15 @@ $w, $h = $Size -split 'x' | ForEach-Object { [int]$_ }
 $bamen = Join-Path $root 'Bamen.Cli\bin\Debug\net10.0\bamen.exe'
 if (-not (Test-Path $bamen)) { dotnet build (Join-Path $root 'Bamen.Cli') -v q | Out-Null }
 if (-not $NoGenerate -and -not $KeepGuides) {
-    # only the asked shots are drawn (guides.json still lists them all); every shot when -Shots is left out
-    $only = if ($Shots) { $Shots } else { @($null) }
-    foreach ($n in $only) {
-        $a = @('guides', $File, '-o', $guides, '--size', $Size, '--fps', $Fps) + $(if ($n) { @('--shot', $n) })
+    # only the asked shots are drawn (guides.json still lists them all); every shot when -Shots is left out.
+    # (Not `if ($Shots) { $Shots } else { @($null) }`: the if hands out $null, and the loop never ran — every shot
+    # was generated from the guides of an earlier run.)
+    function Invoke-Guides([string[]]$more) {
+        $a = @('guides', $File, '-o', $guides, '--size', $Size, '--fps', $Fps) + $more
         & $bamen @a 2>&1 | Where-Object { "$_" -match '^out|^\S+\\shot|error' } | ForEach-Object { "  $_" }
         if ($LASTEXITCODE -ne 0) { throw "bamen guides failed ($LASTEXITCODE)" }
     }
+    if ($Shots) { foreach ($n in $Shots) { Invoke-Guides @('--shot', $n) } } else { Invoke-Guides @() }
 }
 $index = Get-Content (Join-Path $guides 'guides.json') -Raw | ConvertFrom-Json
 $allShots = @($index.shots | ForEach-Object { [int]$_.shot })
@@ -109,6 +111,7 @@ foreach ($n in $Shots) {
     $wf = $template | ConvertFrom-Json -AsHashtable
     if ($Prompt) { $s.prompt = $Prompt }
     $wf['4'].inputs.text = $s.prompt
+    if ($s.avoid) { $wf['5'].inputs.text += ', ' + ($s.avoid -join ', ') }   # what is not in the picture (a window behind a wall)
     $wf['6'].inputs.file = $controlFile
     $wf['8'].inputs.width = $w; $wf['8'].inputs.height = $h; $wf['8'].inputs.length = $length
     $wf['10'].inputs.seed = $Seed; $wf['10'].inputs.steps = $Steps; $wf['10'].inputs.cfg = $Cfg

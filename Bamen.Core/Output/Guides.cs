@@ -108,6 +108,11 @@ public static class Guides
             w.WriteEndArray();
             w.WriteString("prompt", words.Prompt);
             w.WriteString("camera", words.Camera);
+            // What is not in the picture and should not be drawn: for the model's negative prompt.
+            w.WriteStartArray("avoid");
+            foreach (var word in words.Avoid)
+                w.WriteStringValue(word);
+            w.WriteEndArray();
             // The pictures of the people in the picture who have one (the reference images a model may take).
             w.WriteStartArray("pictures");
             foreach (var (name, _) in words.Seen)

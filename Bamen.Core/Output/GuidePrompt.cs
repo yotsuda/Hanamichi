@@ -12,8 +12,11 @@ namespace Bamen.Core.Output;
 /// </summary>
 public static class GuidePrompt
 {
-    /// <summary>The prompt and its parts: the camera's words, and the people seen in the picture (each with how much of it they fill).</summary>
-    public sealed record Words(string Prompt, string Camera, IReadOnlyList<(string Name, double Share)> Seen);
+    /// <summary>
+    /// The prompt and its parts: the camera's words, the people seen in the picture (each with how much of it they fill),
+    /// and what is not in the picture and should not be drawn (for a model's negative prompt).
+    /// </summary>
+    public sealed record Words(string Prompt, string Camera, IReadOnlyList<(string Name, double Share)> Seen, IReadOnlyList<string> Avoid);
 
     public static Words Of(BamenCompilation compilation, SolvedCamera camera, GuideRender render, GuideFrame middle)
     {
@@ -74,8 +77,11 @@ public static class GuidePrompt
             foreach (var thing in things)
             {
                 string sentence = $"Close on {Who(thing)}";
+                // Pinched by its edge (DESIGN.md 7.6): "held in the hand of" alone gave a fist pressed on the letter's face.
                 if (bound.Scene.Props.FirstOrDefault(p => p.Name == thing)?.PlacementAt(middleSeconds) is HeldPlacement held && !mentioned.Contains(held.Figure))
-                    sentence += $", held in the hand of {Mention(held.Figure)}";
+                    sentence += held.Joint.EndsWith("Hand", StringComparison.Ordinal)
+                        ? $", held by its edge between the thumb and fingertips of {Mention(held.Figure)}"
+                        : $", held by {Mention(held.Figure)}";
                 sentences.Add(sentence);
             }
         }
@@ -108,6 +114,22 @@ public static class GuidePrompt
 
         if (looks.Room is { } room)
             sentences.Add("Setting: " + room.Text);
+        // What of the room is behind them (DESIGN.md 7.6): a model given a room "with a window" and only the pose put a
+        // window between two people facing each other. Out of view, the window goes to the words to avoid.
+        var avoid = new List<string>();
+        if (bound.Scene.Room is { Open.Count: 0 } walls && walls.Openings.Any(o => !o.Door))
+        {
+            bool window = counts[0] / total >= 0.01;   // in a closed room, the sky shows only through a window
+            int door = render.OwnerOf("door");
+            bool doorSeen = door > 0 && counts[door] / total >= 0.01;
+            if (window)
+                sentences.Add(doorSeen ? "In the background: the window and a door" : "In the background: the window");
+            else
+            {
+                sentences.Add(doorSeen ? "In the background: a plain wall and a door" : "In the background: a plain wall");
+                avoid.Add("window");
+            }
+        }
         var props = seen.Where(s => s.Kind == GuideKind.Prop && !things.Contains(s.Name) && looks.Of.ContainsKey(s.Name)).Select(s => Who(s.Name)).ToList();
         if (props.Count > 0)
             sentences.Add("In view: " + Join(props));
@@ -116,7 +138,7 @@ public static class GuidePrompt
             sentences.Add(Capital(style));
 
         string prompt = string.Join(". ", sentences.Select(s => s.TrimEnd('.', ' '))) + ".";
-        return new Words(prompt, cameraWords, seen.Where(s => s.Kind == GuideKind.Person).Select(s => (s.Name, Math.Round(s.Share, 3))).ToList());
+        return new Words(prompt, cameraWords, seen.Where(s => s.Kind == GuideKind.Person).Select(s => (s.Name, Math.Round(s.Share, 3))).ToList(), avoid);
     }
 
     /// <summary>Whether two people face each other at a frame: each one's front (from the shoulders) toward the other, within about 45°.</summary>
