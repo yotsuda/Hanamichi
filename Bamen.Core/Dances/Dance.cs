@@ -23,6 +23,12 @@ public readonly record struct TempoChange(double Beat, double Bpm);
 public readonly record struct MeterChange(double Beat, int BeatsPerBar);
 
 /// <summary>
+/// A section of the song as the Shosa file names it (`sections` of the clip, M5): from one beat to another (from 0).
+/// The same name comes again when the section is played again (a second chorus).
+/// </summary>
+public readonly record struct DanceSection(string Name, double From, double To);
+
+/// <summary>
 /// The movement a `dance` line brings in: what `shosa clip` writes (DESIGN.md 3.3), the parts
 /// Bamen uses. Time is kept in beats as Shosa keeps it; <see cref="SecondsAt"/> and
 /// <see cref="BeatAtBar"/> turn bars and beats into seconds.
@@ -48,6 +54,21 @@ public sealed class Dance
     /// as Shosa's own preview does. Null when the dance was not read from a clip (a test's).
     /// </summary>
     public string? ClipJson { get; init; }
+
+    /// <summary>The sections of the song, in the order they play (empty when the clip names none).</summary>
+    public IReadOnlyList<DanceSection> Sections { get; init; } = [];
+
+    /// <summary>
+    /// The sections a name means: `Chorus` every chorus, `Chorus.2` the second (<paramref name="which"/> from 1); empty when
+    /// there is no such section or not that many.
+    /// </summary>
+    public IReadOnlyList<DanceSection> SectionsNamed(string name, int? which)
+    {
+        var all = Sections.Where(s => s.Name == name).ToList();
+        if (which is { } k)
+            return k >= 1 && k <= all.Count ? [all[k - 1]] : [];
+        return all;
+    }
 
     /// <summary>Whether the score loops (`loop` in Shosa): a cast of it goes round again when the scene is longer (DESIGN.md 6.3).</summary>
     public bool Loop { get; init; }

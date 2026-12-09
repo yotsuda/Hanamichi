@@ -47,6 +47,9 @@ public static class CheckReport
             yield return $"  scene: {dance.Figures.Count} people ({string.Join(", ", dance.Figures.Select(f => f.Name))}), {N(dance.TotalSeconds)} s, counted in seconds (no song)";
         foreach (var line in Scene(bound))
             yield return line;
+        if (bound.Stage is { } onStage)
+            foreach (var line in StageLines(onStage, compilation.Tree.Text))
+                yield return line;
 
         foreach (var shot in bound.Shots)
         {
@@ -87,6 +90,56 @@ public static class CheckReport
             // The lines spoken while the shot plays (M3).
             foreach (var say in bound.Dialogue.Where(s => s.Start < shot.End - 1e-6 && s.End > shot.Start + 1e-6))
                 yield return $"    {say.Name} says \"{say.Text}\" ({N(say.Start)}-{N(say.End)} s)";
+            // The light on whom it looks at, in its middle (M5).
+            if (bound.Stage is { } stage && LightLine(stage, dance, shot) is { } light)
+                yield return light;
+        }
+    }
+
+    /// <summary>"    lights: cue 6 (from 22.5 s); on zundamon 1.4, metan 1.3 (dark below 0.12)", for the middle of a shot.</summary>
+    private static string? LightLine(Stages.Stage stage, Dances.Dance dance, BoundShot shot)
+    {
+        double middle = (shot.Start + shot.End) / 2;
+        int frame = (int)Math.Round(middle * stage.Show.Fps);
+        var cues = stage.Cues.SelectMany(c => c.Starts.Select(s => (Start: s, Cue: c))).Where(x => x.Start < shot.End - 1e-6).OrderBy(x => x.Start).ToList();
+        var during = cues.Where(x => x.Start > shot.Start + 1e-6).Select(x => $"cue {x.Cue.Number} at {N(x.Start)} s").ToList();
+        var before = cues.LastOrDefault(x => x.Start <= shot.Start + 1e-6);
+        var parts = new List<string>();
+        if (before.Cue is not null)
+            parts.Add($"cue {before.Cue.Number} (from {N(before.Start)} s)");
+        parts.AddRange(during);
+        var on = new List<string>();
+        foreach (var target in shot.Look.Where(t => !t.IsThing).GroupBy(t => t.Figure).Select(g => g.First()))
+        {
+            var figure = dance.Figures.FirstOrDefault(f => f.Name == target.Figure);
+            if (figure is null || target.Joints.Count == 0)
+                continue;
+            var point = target.Joints.Aggregate(Cameras.Vec3.Zero, (a, j) => a + figure.Joint(frame, j)) * (1.0 / target.Joints.Count);
+            on.Add($"{target.Figure} {Math.Round(Stages.StageChecks.LightOn(stage, point, frame), 2).ToString(CultureInfo.InvariantCulture)}");
+        }
+        if (parts.Count == 0 && on.Count == 0)
+            return null;
+        return $"    lights: {(parts.Count > 0 ? string.Join(", ", parts) : "no cue yet")}" + (on.Count > 0 ? $"; in the middle, on {string.Join(", ", on)} (dark below {N(Stages.StageChecks.Dark)})" : "");
+    }
+
+    /// <summary>The stage, its trusses and fixtures, and the cues with the seconds each begins (M5).</summary>
+    private static IEnumerable<string> StageLines(Stages.Stage stage, string text)
+    {
+        var d = stage.Deck;
+        var parts = new List<string> { $"stage {N(d.Width)}x{N(d.Depth)} up {N(d.Up)}, its back wall {N(d.Height)} m high", $"floor {(stage.Floor.Gloss ? "gloss" : "matte")} {Stages.LightColours.Name(stage.Floor.Colour)}" };
+        if (stage.Screen is { } screen)
+            parts.Add($"screen back {(screen.File is { } file ? $"\"{file}\"" : Stages.LightColours.Name(screen.Colour))}");
+        if (stage.Haze > 0)
+            parts.Add($"haze {N(stage.Haze * 100)}%");
+        yield return "  " + string.Join("; ", parts);
+        foreach (var t in stage.Trusses)
+            yield return $"  truss {t.Name} at ({N(t.Middle.X)}, {N(t.Middle.Z)}) up {N(t.Middle.Y)}, {N(t.Width)} m long";
+        foreach (var g in stage.Groups)
+            yield return $"  fixture {g.Name}: {g.Units.Count} {g.Kind}, at " + string.Join(" ", g.Units.Select(u => $"({N(u.Position.X)}, {N(u.Position.Y)}, {N(u.Position.Z)})"));
+        foreach (var cue in stage.Cues.OrderBy(c => c.Starts[0]))
+        {
+            string written = string.Join("; ", cue.Syntax.Changes.Select(c => text.Substring(c.Span.Start, c.Span.Length)));
+            yield return $"  cue {cue.Number} at {string.Join(", ", cue.Starts.Select(s => N(s) + " s"))}: {written}";
         }
     }
 
@@ -102,7 +155,7 @@ public static class CheckReport
             return Math.Abs(d) < 0.05 ? "front" : Math.Abs(Math.Abs(d) - 180) < 0.05 ? "back" : Math.Abs(d - 90) < 0.05 ? "stageLeft"
                 : Math.Abs(d + 90) < 0.05 ? "stageRight" : d > 0 ? $"left {N(d)}" : $"right {N(-d)}";
         }
-        if (set.Room is { } room)
+        if (set.Room is { } room && set.Deck is null)
         {
             var parts = new List<string> { $"room {N(room.Width)}x{N(room.Depth)} height {N(room.Height)}" };
             if (room.Open.Count > 0)

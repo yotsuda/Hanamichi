@@ -203,13 +203,20 @@ public sealed record Backdrop(string File, string FullPath, double Turn, TextSpa
 /// </summary>
 public sealed class Scene
 {
-    public Scene(Room? room, IReadOnlyList<Shape> shapes, IReadOnlyList<Prop> props, Backdrop? backdrop)
+    public Scene(Room? room, IReadOnlyList<Shape> shapes, IReadOnlyList<Prop> props, Backdrop? backdrop, Stages.StageDeck? deck = null)
     {
         Room = room;
         Shapes = shapes;
         Props = props;
         Backdrop = backdrop;
+        Deck = deck;
     }
+
+    /// <summary>The stage the scene is on (M5), or null: off it, the floor is the audience's, lower.</summary>
+    public Stages.StageDeck? Deck { get; }
+
+    /// <summary>How high the floor is under a point: 0 (the dancers' floor), or the audience's off a stage.</summary>
+    public double FloorAt(Vec3 p) => Deck is { } deck && !deck.OnStage(p) ? -deck.Up : 0;
 
     public static readonly Scene Empty = new(null, [], [], null);
 

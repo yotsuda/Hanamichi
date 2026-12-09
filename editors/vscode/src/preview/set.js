@@ -76,8 +76,10 @@ export function createSet(scene, changed) {
       }
     }
     const piece = material(PIECE);
+    // A stage's risers and stairs (M5) are black, as stage decks are.
+    const deck = new THREE.MeshStandardMaterial({ color: 0x1a1a1f, roughness: 0.6, metalness: 0 });
     for (const shape of data.shapes ?? []) {
-      for (const b of shape.boxes) group.add(box(b, piece));
+      for (const b of shape.boxes) group.add(box(b, shape.kind === 'riser' || shape.kind === 'stairs' ? deck : piece));
     }
     for (const p of data.props ?? []) {
       const holder = new THREE.Group();

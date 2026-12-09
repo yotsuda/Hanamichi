@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
   Makes the sample's own assets (DESIGN.md 6.3, 1.9: made here, so that nothing in samples\ belongs to anyone else):
-  samples\letter.glb (an envelope), samples\lamp.glb (a table lamp) and samples\dusk.png (a 360° backdrop of a town at
-  dusk, equirectangular). The same files every time.
+  samples\letter.glb (an envelope), samples\lamp.glb (a table lamp), samples\dusk.png (a 360° backdrop of a town at
+  dusk, equirectangular) and samples\stage\screen.png (white light for the stage's screen, M5). The same files every time.
 .EXAMPLE
   tools\make-sample-assets.ps1
 #>
@@ -158,6 +158,41 @@ public static class BamenSampleAssets
         WritePng(path, width, height, rgb);
     }
 
+    // ---- The stage's screen (M5): white light on black, for the cues to colour (the screen is its colour times this).
+    // A soft glow in the middle, rays from below it, rings round it, and soft dots, as an LED wall at a concert shows.
+    public static void WriteScreen(string path, int width, int height)
+    {
+        var rgb = new byte[width * height * 3];
+        var random = new Random(5);
+        var dots = new List<(double X, double Y, double R, double A)>();
+        for (int i = 0; i < 70; i++)
+            dots.Add((random.NextDouble(), random.NextDouble(), 0.004 + random.NextDouble() * random.NextDouble() * 0.03, 0.15 + 0.5 * random.NextDouble()));
+        double cx = 0.5, cy = 0.62, aspect = (double)width / height;
+        for (int py = 0; py < height; py++)
+        {
+            for (int px = 0; px < width; px++)
+            {
+                double u = (px + 0.5) / width, v = (py + 0.5) / height;
+                double dx = (u - cx) * aspect, dy = v - cy, r = Math.Sqrt(dx * dx + dy * dy);
+                double angle = Math.Atan2(dy, dx);
+                double glow = 0.85 * Math.Exp(-r * r / 0.05);
+                double rays = 0.22 * Math.Pow(0.5 + 0.5 * Math.Cos(angle * 18), 6) * Math.Exp(-r / 0.9) * Math.Min(1, r / 0.08);
+                double rings = 0.12 * Math.Pow(0.5 + 0.5 * Math.Cos(r * 48), 12) * Math.Exp(-r / 0.6);
+                double light = 0.02 + glow + rays + rings;
+                foreach (var d in dots)
+                {
+                    double ex = (u - d.X) * aspect, ey = v - d.Y, e = Math.Sqrt(ex * ex + ey * ey);
+                    if (e < d.R * 1.6)
+                        light += d.A * Math.Clamp((d.R * 1.6 - e) / (d.R * 0.6), 0, 1);
+                }
+                byte b = Byte(light);
+                int i = (py * width + px) * 3;
+                rgb[i] = b; rgb[i + 1] = b; rgb[i + 2] = b;
+            }
+        }
+        WritePng(path, width, height, rgb);
+    }
+
     static double Lerp(double a, double b, double t) => a + (b - a) * t;
     static byte Byte(double v) => (byte)Math.Round(255 * Math.Clamp(v, 0, 1));
 
@@ -216,4 +251,6 @@ $lamp.Add((New-SamplePart 0 0.2 0 0.025 0.34 0.025 @(0.55, 0.45, 0.30, 1)))
 $lamp.Add((New-SamplePart 0 0.37 0 0.24 0.16 0.24 @(0.98, 0.86, 0.55, 1)))
 [BamenSampleAssets]::WriteGlb((Join-Path $Out 'lamp.glb'), $lamp)
 [BamenSampleAssets]::WriteDusk((Join-Path $Out 'dusk.png'), 2048, 1024)
-Get-ChildItem (Join-Path $Out 'letter.glb'), (Join-Path $Out 'lamp.glb'), (Join-Path $Out 'dusk.png') | ForEach-Object { "$($_.Name)  $($_.Length) bytes" }
+New-Item -ItemType Directory -Force (Join-Path $Out 'stage') | Out-Null
+[BamenSampleAssets]::WriteScreen((Join-Path $Out 'stage\screen.png'), 1280, 720)
+Get-ChildItem (Join-Path $Out 'letter.glb'), (Join-Path $Out 'lamp.glb'), (Join-Path $Out 'dusk.png'), (Join-Path $Out 'stage\screen.png') | ForEach-Object { "$($_.Name)  $($_.Length) bytes" }

@@ -109,13 +109,17 @@ internal sealed partial class Parser
             {
                 // style, describe (M4): Parser.Describe.cs
             }
+            else if (first.Kind == TokenKind.Word && ParseStageStatement(first.Text))
+            {
+                // stage, floor, screen, haze, truss, fixture, cue (M5): Parser.Stage.cs
+            }
             else
             {
-                Error("BM0001", first.Span, $"'{first.Text}' does not begin a statement. A line is `title \"…\"`, `dance \"file.shosa\"`, `cast …`, `room …`, a set piece (table, chair, sofa, shelf, bed, box), `prop …`, `put …`, `backdrop \"…\"`, `say …`, `style \"…\"`, `describe …`, `line alice bob` or `shot N …`.");
+                Error("BM0001", first.Span, $"'{first.Text}' does not begin a statement. A line is `title \"…\"`, `dance \"file.shosa\"`, `cast …`, `room …`, a set piece (table, chair, sofa, shelf, bed, box, riser, stairs), `prop …`, `put …`, `backdrop \"…\"`, `say …`, `style \"…\"`, `describe …`, `stage …`, `floor …`, `screen …`, `haze …`, `truss …`, `fixture …`, `cue …`, `line alice bob` or `shot N …`.");
                 SkipLine();
             }
         }
-        return new SyntaxTree(_text, titles, dances, shots, lines, _diagnostics, SceneTree(), _styles, _describes);
+        return new SyntaxTree(_text, titles, dances, shots, lines, _diagnostics, SceneTree(), _styles, _describes, StageTree());
     }
 
     /// <summary>`line alice bob` or `line none`.</summary>
@@ -176,6 +180,7 @@ internal sealed partial class Parser
         AtSyntax? at = null;
         Located<double>? lens = null;
         TextSpan? cross = null;
+        SectionTime? sectionWord = null;
 
         bool Once(bool already, Token token, string what)
         {
@@ -288,15 +293,34 @@ internal sealed partial class Parser
                 if (Once(cross is not null, token, "a `cross`"))
                     cross = token.Span;
             }
+            else if (token.Kind == TokenKind.Word && ParseSectionTime() is { } section)
+            {
+                // Any other word may be a section of the song (M5): taken when the shot has no other time (the binder
+                // knows the song's sections and says when it is not one); else it is a word a shot does not take.
+                if (sectionWord is null)
+                    sectionWord = section;
+                else
+                    Error("BM0006", section.Span, NotPartOfAShot(section.Name.Value));
+            }
             else
             {
-                Error("BM0006", token.Span, $"'{token.Text}' is not part of a shot. A shot takes a size (wide, medium, close, insert), an angle (eye, low, high), a time (bars 1-4, beats 1-8, 2s-4s, 2s), `look` and what it looks at, `from` and a side, a movement (dolly, truck, crane, pan, tilt, orbit, follow), `over` and a dancer, `at X Y Z`, `lens N` and `cross`.");
+                Error("BM0006", token.Span, NotPartOfAShot(token.Text));
                 _at++;
             }
+        }
+        if (sectionWord is not null)
+        {
+            if (time is null)
+                time = sectionWord;
+            else
+                Error("BM0006", sectionWord.Span, NotPartOfAShot(sectionWord.Name.Value));
         }
         int end = _tokens[_at - 1].Span.End;
         return new ShotSyntax(TextSpan.FromBounds(start, end), number, size, angle, time, lookSpan, look, side, move, over, at, lens, cross);
     }
+
+    private static string NotPartOfAShot(string word) =>
+        $"'{word}' is not part of a shot. A shot takes a size (wide, medium, close, insert), an angle (eye, low, high), a time (bars 1-4, beats 1-8, 2s-4s, 2s, or a section of the song: Chorus, Chorus.2), `look` and what it looks at, `from` and a side, a movement (dolly, truck, crane, pan, tilt, orbit, follow), `over` and a dancer, `at X Y Z`, `lens N` and `cross`.";
 
     private bool TakeWord(string word)
     {
@@ -544,6 +568,28 @@ internal sealed partial class Parser
         }
         var span = TextSpan.FromBounds(keyword.Span.Start, end);
         return keyword.Text == "bars" ? new BarsTime(span, first, last) : new BeatsTime(span, first, last);
+    }
+
+    /// <summary>`Chorus` or `Chorus.2`: a word, and a whole number from 1 after a dot. Null (nothing taken) when the word is followed by a dot and no number.</summary>
+    private SectionTime? ParseSectionTime()
+    {
+        var word = Current;
+        if (word.Kind != TokenKind.Word)
+            return null;
+        _at++;
+        if (Current.Kind == TokenKind.Dot && Current.Span.Start == word.Span.End)
+        {
+            if (Next.Kind == TokenKind.Number && Next.Value == Math.Floor(Next.Value) && Next.Value >= 1)
+            {
+                int which = (int)Next.Value;
+                int end = Next.Span.End;
+                _at += 2;
+                return new SectionTime(TextSpan.FromBounds(word.Span.Start, end), new Located<string>(word.Text, word.Span), which);
+            }
+            _at--;
+            return null;
+        }
+        return new SectionTime(word.Span, new Located<string>(word.Text, word.Span), null);
     }
 
     /// <summary>`2s` (a length) or `2s-4.5s` (from and to).</summary>

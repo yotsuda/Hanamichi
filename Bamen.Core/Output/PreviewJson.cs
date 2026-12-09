@@ -133,7 +133,8 @@ public static class PreviewJson
         if (!set.IsEmpty)
         {
             w.WriteStartObject("set");
-            if (set.Room is { } room)
+            // On a stage (M5) the room is the stage's, which `stage` below draws.
+            if (set.Room is { } room && bound.Stage is null)
             {
                 w.WriteStartObject("room");
                 w.WriteNumber("width", R(room.Width));
@@ -210,6 +211,8 @@ public static class PreviewJson
             }
             w.WriteEndObject();
         }
+        if (bound.Stage is { } stage)
+            WriteStage(w, stage);
         if (bound.Dialogue.Count > 0)
         {
             w.WriteStartArray("says");
@@ -226,6 +229,82 @@ public static class PreviewJson
             }
             w.WriteEndArray();
         }
+    }
+
+    /// <summary>
+    /// The stage and its lights (M5, DESIGN.md 8.4): the deck, the floor, the screen, the haze, the trusses, and every
+    /// fixture with what it gives at each frame of the clip — `frames` flat, 8 numbers a frame: level (0 to 1), red, green,
+    /// blue (0 to 1), the point it aims at (x y z) and the beam's width (degrees, the whole cone). The screen's level and
+    /// colour at each frame, 4 numbers a frame, in `screen.frames`.
+    /// </summary>
+    private static void WriteStage(Utf8JsonWriter w, Stages.Stage stage)
+    {
+        var show = stage.Show;
+        w.WriteStartObject("stage");
+        w.WriteNumber("width", R(stage.Deck.Width));
+        w.WriteNumber("depth", R(stage.Deck.Depth));
+        w.WriteNumber("up", R(stage.Deck.Up));
+        w.WriteNumber("height", R(stage.Deck.Height));
+        w.WriteStartObject("floor");
+        w.WriteBoolean("gloss", stage.Floor.Gloss);
+        w.WriteString("colour", Stages.LightColours.Hex(stage.Floor.Colour));
+        w.WriteEndObject();
+        w.WriteNumber("haze", R(stage.Haze));
+        w.WriteNumber("fps", R(show.Fps));
+        if (stage.Screen is { } screen)
+        {
+            w.WriteStartObject("screen");
+            if (screen.FullPath is { } path && File.Exists(path))
+                w.WriteString("file", path);
+            w.WriteStartArray("frames");
+            for (int f = 0; f < show.Frames; f++)
+            {
+                var (level, colour) = show.Screen(f);
+                w.WriteNumberValue(Math.Round(level, 3));
+                w.WriteNumberValue(Math.Round(colour.X, 3));
+                w.WriteNumberValue(Math.Round(colour.Y, 3));
+                w.WriteNumberValue(Math.Round(colour.Z, 3));
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        w.WriteStartArray("trusses");
+        foreach (var truss in stage.Trusses)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", truss.Name);
+            Vector(w, "middle", truss.Middle);
+            w.WriteNumber("width", R(truss.Width));
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("fixtures");
+        for (int u = 0; u < show.Units.Count; u++)
+        {
+            var unit = show.Units[u];
+            w.WriteStartObject();
+            w.WriteString("label", unit.Label);
+            w.WriteString("kind", unit.Kind);
+            w.WriteNumber("brightness", Stages.LightShow.Brightness(unit.Kind));
+            Vector(w, "position", unit.Position);
+            w.WriteStartArray("frames");
+            for (int f = 0; f < show.Frames; f++)
+            {
+                var look = show.Look(u, f);
+                w.WriteNumberValue(Math.Round(look.Level, 3));
+                w.WriteNumberValue(Math.Round(look.Colour.X, 3));
+                w.WriteNumberValue(Math.Round(look.Colour.Y, 3));
+                w.WriteNumberValue(Math.Round(look.Colour.Z, 3));
+                w.WriteNumberValue(Math.Round(look.Aim.X, 3));
+                w.WriteNumberValue(Math.Round(look.Aim.Y, 3));
+                w.WriteNumberValue(Math.Round(look.Aim.Z, 3));
+                w.WriteNumberValue(Math.Round(look.Angle, 2));
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteEndObject();
     }
 
     /// <summary>An upright rectangle on a wall, from one corner to the opposite: [x0, y0, z0, x1, y1, z1].</summary>

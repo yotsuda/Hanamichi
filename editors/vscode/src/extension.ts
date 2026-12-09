@@ -27,6 +27,8 @@ interface Preview {
   shots: Shot[];
   /** The set (M3): the room, the set pieces, the props (a prop's `file` is a .glb in full) and the backdrop. */
   set?: { props?: { file?: string }[]; backdrop?: { file: string } } | null;
+  /** The stage and its lights (M5): the screen's picture (`file`, in full) is read here as the set's files are. */
+  stage?: { screen?: { file?: string } } | null;
   /** The lines spoken (M3): the preview writes them as subtitles. */
   says?: { name: string; text: string; start: number; end: number }[];
   diagnostics: { start: number; length: number; severity: 'error' | 'warning' | 'info'; code: string; message: string }[];
@@ -167,6 +169,7 @@ export function activate(context: vscode.ExtensionContext): void {
       title: preview.title ?? '',
       models,
       set: preview.set ?? null,
+      stage: preview.stage ?? null,
       says: preview.says ?? [],
       offset: editor ? editor.document.offsetAt(editor.selection.active) : -1,
       reset,
@@ -174,8 +177,8 @@ export function activate(context: vscode.ExtensionContext): void {
     for (const file of new Set(Object.values(models))) {
       void sendFile('model', file);
     }
-    // The set's files (M3): the props' models and the backdrop, read here as the characters are.
-    const assets = [...(preview.set?.props ?? []).map(p => p.file), preview.set?.backdrop?.file].filter((f): f is string => !!f);
+    // The set's files (M3): the props' models and the backdrop, read here as the characters are; the stage's screen (M5).
+    const assets = [...(preview.set?.props ?? []).map(p => p.file), preview.set?.backdrop?.file, preview.stage?.screen?.file].filter((f): f is string => !!f);
     for (const file of new Set(assets)) {
       void sendFile('asset', file);
     }

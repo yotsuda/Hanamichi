@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Bamen.Core.Syntax;
 
-public enum TokenKind { Word, Number, Seconds, Metres, String, Dash, Dot, Times, Newline, Bad, End }
+public enum TokenKind { Word, Number, Seconds, Metres, String, Dash, Dot, Times, Percent, Slash, Semicolon, Colour, Newline, Bad, End }
 
 /// <summary>
 /// A token. <see cref="Value"/> is the number for Number and Seconds, <see cref="Text"/> the word
@@ -14,7 +14,8 @@ public readonly record struct Token(TokenKind Kind, TextSpan Span, string Text, 
 /// Splits a .bamen file into tokens. A statement is one line, so line ends are tokens. `//` starts a
 /// comment to the end of the line. A word begins with a letter (any script: 花子 is a word) and may
 /// hold letters, digits, `_` and inner `-` (`front-left`). A number directly followed by `s` is
-/// seconds (`2s`, `1.5s`), by `m` metres (`0.5m`).
+/// seconds (`2s`, `1.5s`), by `m` metres (`0.5m`). For the lights (M5): `%` after a number, `/` between two
+/// (`1/8`, a note's length), `;` between the changes of a cue, and `#rrggbb` a colour.
 /// </summary>
 public static class Lexer
 {
@@ -104,6 +105,17 @@ public static class Lexer
             {
                 tokens.Add(new Token(TokenKind.Dot, new TextSpan(i, 1), "."));
                 i++;
+            }
+            else if (c is '%' or '/' or ';')
+            {
+                tokens.Add(new Token(c == '%' ? TokenKind.Percent : c == '/' ? TokenKind.Slash : TokenKind.Semicolon, new TextSpan(i, 1), c.ToString()));
+                i++;
+            }
+            else if (c == '#' && Enumerable.Range(1, 6).All(k => i + k < text.Length && char.IsAsciiHexDigit(text[i + k]))
+                && !(i + 7 < text.Length && IsWordPart(text[i + 7])))
+            {
+                tokens.Add(new Token(TokenKind.Colour, new TextSpan(i, 7), text.Substring(i, 7).ToLowerInvariant()));
+                i += 7;
             }
             else
             {

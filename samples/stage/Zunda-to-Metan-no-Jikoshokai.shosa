@@ -1,0 +1,224 @@
+// ずんだもんとめたんの自己紹介 — 2 人の振付（試作）。
+// 歌う方が前へ出て身ぶりをし、聞く方は揺れながら相手を見る。サビは 2 人が鏡写しで同じ振り。
+// ずんだもんは元気（跳ぶ・腕を大きく）、めたんはお嬢さま（手を胸に・会釈・口元に手）。
+// 2 人は客席から見て左がずんだもん、右がめたん。モデルはリポジトリに入っていない（models\README.md）。
+title "ずんだもんとめたんの自己紹介"
+music "Zunda-to-Metan-no-Jikoshokai.lys"
+
+role zunda
+role metan
+dancer zundamon humanoid "models/zundamon.vrm" height 150cm sings zunda on zunda at -0.8 0
+dancer metan    humanoid "models/zunko.vrm" height 150cm sings metan on metan at 0.8 0
+
+// ---- サビの部品（ずんだもんの向きで書く。めたんは @mirror で使う） ----
+
+// 1 小節: 右へ出て閉じ、左へ出て閉じる。足が閉じる拍（スネア）で手が合う。拍ごとに小さく沈む。
+move touchClap {
+  steps  { rightFoot.side(0.45m) together leftFoot.side(0.45m) together }
+  arms   { side.down(40) clap@sharp side.down(40) clap@sharp }
+  height { { low(6cm):1/2 mid:1/2 } q q q }
+  torso  { up:4 }
+  head   { fwd:4 }
+}
+
+// 「はじまるよ」: 右へ出て、「よ」で右手を斜め上へ差す。
+move cPoint {
+  steps    { rightFoot.side(0.45m) together then:2 }
+  rightArm { side.down(40):2 then:1/2 fwd.side.up(30):1 then:1/2 }
+  leftArm  { side.down(40):5/2 hip:3/2@sharp }
+  head     { fwd:5/2 fwd.right(25):3/2@sharp }
+  height   { low(6cm):1/2 mid:7/2 }
+}
+
+// 「ずんだもんとめ」（ずんだもん）: 「ずんだもん」で自分の胸、「め」で左の めたん を差す。
+move cNames {
+  steps    { leftFoot.side(0.45m) together then:2 }
+  rightArm { chest:5/2 then:1/2 hip:1 }
+  leftArm  { hip:5/2 then:1/2 side.up(10):1 }
+  head     { fwd:3 fwd.left(35):1@sharp }
+}
+
+// 「ずんだもんとめ」（めたん）: 「ずんだもん」で右の ずんだもん を差し、「め」で自分の胸。
+move mNames {
+  steps    { rightFoot.side(0.45m) together then:2 }
+  rightArm { side.up(10):5/2 then:1/2 chest:1 }
+  leftArm  { hip:4 }
+  head     { fwd.right(35):3 fwd:1@sharp }
+}
+
+// 「たんふたりで」: 「ふたりで」で跳んで、両腕を V に。
+move cTwo {
+  steps { then:2 jump.up(10cm):2 }
+  arms  { then:3/2 then:1/2 side.up(50):2 }
+  head  { then:2 fwd:2 }
+}
+
+// 「いきいてね」: 右へ出て、右手を耳の横に。体と首を右へ傾ける。
+move cListen {
+  steps    { rightFoot.side(0.45m) together then:2 }
+  rightArm { side.down(40):1/2 then:1/2 head:2 then:1 }
+  leftArm  { side.down(40) hip:3 }
+  torso    { up up.right(10):2 then:1 }
+  head     { fwd fwd.tilt(right(15)):2 then:1 }
+  height   { low(6cm):1/2 mid:7/2 }
+}
+
+// 「よろしくね」: 手を前で重ねてお辞儀（「ね」で一番深く）。足はその場。
+move bow {
+  arms  { side.down(40) then fwd.across(25).down(75) then }
+  torso { up then up.fwd(35) then }
+  head  { fwd then fwd.body then }
+}
+// 同じお辞儀を、左へ戻りながら（cListen で右へ出た分を戻す）。
+move cBow {
+  body  { bow:4 }
+  steps { leftFoot.side(0.45m) together:3 }
+}
+
+// 「なのだ」（ずんだもん）: 「だ」で跳んで両腕を上へ、首をかしげる。
+move cNanoda {
+  steps { then jump.up(10cm):3 }
+  arms  { then:1/2 then:1/2 side.up(45):3 }
+  torso { up:4 }
+  head  { fwd fwd.tilt(left(15)):3@sharp }
+}
+
+// 「ですわ」（めたん）: お嬢さまの笑い。右手の甲を口元へ、左手は腰、少し反って上を向く。
+move mDesuwa {
+  rightArm { then:1/2 then:1/2 chin.elbow(side):3 }
+  leftArm  { then hip:3 }
+  torso    { up up.back(8):3 }
+  head     { fwd fwd.up(15).tilt(left(10)):3 }
+}
+
+// 最後のサビの頭: 「せーの」の後に跳び上がり、両腕を上げて体を左右に揺らす。
+move fBurst {
+  steps  { jump.up(10cm):4 }
+  arms   { side.up(55):2 then:1 then:1 }
+  torso  { up up.right(8) up.left(8) up }
+  head   { fwd:4 }
+  height { mid:4 }
+}
+
+// 終わりの決め: 外側の腕を斜め上、内側の手は腰、相手の方へ寄りかかって首をかしげる。
+pose finale {
+  rightArm { side.up(50) }
+  leftArm  { hip }
+  torso    { up.left(8) }
+  head     { fwd.left(10).tilt(left(15)) }
+}
+
+// ---- 曲の部分 ----
+
+section Intro {
+  zunda {
+    body   { then:4 | then:4 | touchClap:4 | touchClap:4 | }
+    head   { fwd.down(30):3 then:1 | metan.head:2 fwd:2 | skip:2bar | }
+    height { mid:4 | { low(5cm):1/2 mid:1/2 } q q q | skip:2bar | }
+  }
+  metan {
+    body   { then:4 | then:4 | touchClap:4@mirror | touchClap:4@mirror | }
+    head   { fwd.down(30):3 then:1 | zunda.head:2 fwd:2 | skip:2bar | }
+    height { mid:4 | { low(5cm):1/2 mid:1/2 } q q q | skip:2bar | }
+  }
+}
+
+// ぼくはずんだもんなのだ ／ わたくしは四国めたん ／ えだまめのようせいなのだ ／ ちょっとおじょうさまですわ
+section Verse1 {
+  zunda {
+    steps    { leftFoot.fwd(0.35m) stand:3 | then:2 jump.up(8cm):2 | rightFoot.back(0.35m) stand:3 | shift.left:2 shift.right:2 |
+               leftFoot.fwd(0.35m) stand:2 then:1 | turn.right(360):4 | rightFoot.back(0.35m) stand:3 | shift.right:2 shift.left:2 | }
+    rightArm { chest:4~ | :3/2 then:1/2 side.up(40):1 then:1 | down:4 | then:4 | skip:4bar | }
+    leftArm  { down:4 | then:3/2 then:1/2 side.up(40):1 then:1 | down:4 | then:4 | skip:4bar | }
+    arms     { skip:4bar | { side.up(10).bent(30):1/2 side.down(20).bent(30):1/2 } q q q | then:2 then:1/2 side.up(45):1 then:1/2 | down:4 | then:4 | }
+    head     { fwd:4 | then:3 then:1 | metan.head:4 | then:3 then:1 | fwd:4 | then:3 then:1 | metan.head:4 | then:3 then:1 | }
+    height   { mid:4 | mid:4 | { low(5cm):1/2 mid:1/2 } q q q | % | mid:4 | mid:4 | { low(5cm):1/2 mid:1/2 } q q q | % | }
+  }
+  metan {
+    steps    { shift.right:2 shift.left:2 | % | rightFoot.fwd(0.35m) stand:3 | then:4 |
+               leftFoot.back(0.35m) stand:3 | shift.right:2 shift.left:2 | rightFoot.fwd(0.35m) stand:3 | then:2 leftFoot.back(0.35m):1 stand:1 | }
+    rightArm { fwd.across(25).down(70):4 | then:3 then:1 | side.down(30).bent(20):4 | then:1 side.down(50):2 then:1 |
+               fwd.across(25).down(70):4 | then:4 | then:2 chin:2@sharp | then:3 then:1 | }
+    leftArm  { fwd.across(25).down(70):4 | then:3 then:1 | chest:4 | then:1 side.down(50):2 then:1 |
+               fwd.across(25).down(70):4 | then:4 | then:2 hip:2@sharp | then:3 then:1 | }
+    torso    { up:4 | up:4 | up:4 | then:1 up.fwd(15):2 then:1 | up:4 | up:4 | then:2 up.back(8):2 | then:3 then:1 | }
+    head     { zunda.head:4 | then:3 then:1 | fwd:4 | then:1 fwd.down(15):2 then:1 |
+               zunda.head:4 | then:3 then:1 | then:2 fwd.up(15).tilt(left(10)):2 | then:3 then:1 | }
+    height   { mid:4 | mid:4 | mid:4 | then:1 low(10cm):2 then:1 | mid:4 | mid:4 | mid:4 | mid:4 | }
+  }
+}
+
+// じこしょうかい はじまるよ ／ ずんだもんとめたん ふたりで ／ じこしょうかい いきいてね ／ よろしくね なのだ（ですわ）
+section Chorus {
+  zunda { body { touchClap:4 | cPoint:4 | cNames:4 | cTwo:4 | touchClap:4 | cListen:4 | cBow:4 | cNanoda:4 | } }
+  metan { body { touchClap:4@mirror | cPoint:4@mirror | mNames:4 | cTwo:4@mirror | touchClap:4@mirror | cListen:4@mirror | cBow:4@mirror | mDesuwa:4 | } }
+}
+
+// すきなものはずんだもち ／ わたくしはおちゃがすき ／ いっしょにたべようよ ／ しかたないわね いいわよ
+section Verse2 {
+  zunda {
+    steps     { leftFoot.fwd(0.35m) stand:3 | shift.right:2 shift.left:2 | rightFoot.back(0.35m) stand:3 | shift.left:2 shift.right:2 |
+                leftFoot.side(0.3m) stand:3 | then:4 | rightFoot.side(0.3m) stand:3 | then:2 jump.up(10cm):2 | }
+    rightArm  { clap:4 | then:1 chin:1@sharp fwd.bent(110):1/2 chin:3/2 | down:4 | then:3 then:1 |
+                hip:4 | then:4 | then:3 then:1 | down:3/2 then:1/2 side.up(45):2 | }
+    leftArm   { clap:4 | then:1 belly:3 | down:4 | then:3 then:1 |
+                fwd.side(60).down(15):4 | then:4 | then:3 then:1 | down:3/2 then:1/2 side.up(45):2 | }
+    shoulders { center:4 | center:4 | center:4 | then:3 then:1 | left(30):4 | then:4 | then:3 then:1 | center:4 | }
+    head      { fwd.tilt(left(10)) fwd.tilt(right(10)) fwd.tilt(left(10)) fwd.tilt(right(10)) | fwd:3 then:1 |
+                metan.head:4 | then:4 | metan.head:4 | then:4 | metan.head:4 | then:3 then:1 | }
+    height    { mid:4 | mid:4 | { low(5cm):1/2 mid:1/2 } q q q | % | mid:4 | { low(6cm):1/2 mid:1/2 } q q q | { low(5cm):1/2 mid:1/2 } q q q | mid:4 | }
+  }
+  metan {
+    steps    { shift.right:2 shift.left:2 | % | rightFoot.fwd(0.35m) stand:3 | then:4 |
+               leftFoot.back(0.35m) stand:3 | shift.right:2 shift.left:2 | shift.left:2 shift.right:2 | then:4 | }
+    rightArm { fwd.across(25).down(70):4 | then:3 then:1 | chest:3 then:1/2 chin:1/2 | then:1 chest:2 then:1 |
+               fwd.across(25).down(70):4 | then:4 | shoulder.across:4@sharp | then:1 side.down(20).bent(30):3 | }
+    leftArm  { fwd.across(25).down(70):4 | then:3 then:1 | fwd.down(40).bent(80):4 | then:3 then:1 |
+               fwd.across(25).down(70):4 | then:4 | shoulder.across:4@sharp | then:1 hip:3 | }
+    torso    { up:4 | up:4 | up:4 | up:4 | up:4 | up:3 then:1 | up.back(5):4 | then:1 up:3 | }
+    head     { zunda.head:4 | then:3 then:1 | fwd:4 | then:1 fwd.tilt(right(15)):2 then:1 |
+               zunda.head:4 | then:4 | fwd.left(45).up(10):4@sharp | then:1 zunda.head:3 | }
+  }
+}
+
+// ねえねえ めたん ／ なあに ずんだもん ／ ぼくたち なかよし ／ もちろんよ ／ せーの
+// 5 小節目で 2 人が寄って向き合い、右手どうしをつなぐ。8 小節目で正面に戻って離れ、しゃがんで跳ぶ用意。
+section Bridge {
+  zunda {
+    steps     { skip:4bar | leftFoot.side(0.4m) together turn.left(90):2 | then:4 | then:2 then:1 turn.right(90):1 | then:1 rightFoot.side(0.4m):1 together:2 | }
+    leftArm   { { side.up(60).bent(30):1/2 side.up(60).bent(70):1/2 } q q q | then:3 then:1 | down:4 | then:4 |
+                then:4 | then:4 | then:4 | then:3 back.down(60):1@sharp | }
+    rightArm  { down:4 | then:4 | then:4 | then:4 | down:3 then:1 | metan.hand:4 | then:1 then:1 down:2 | then:3 back.down(60):1@sharp | }
+    shoulders { left(30):4 | then:4 | then:3 then:1 | center:4 | }
+    head      { metan.head:4 | then:4 | metan.head:4 | then:4 | metan.head:4 | then:4 | then:3 then:1 | fwd:4 | }
+    height    { mid:4 | mid:4 | mid:4 | mid:4 | mid:4 | { low(4cm):1/2 mid:1/2 } q q q | % | mid:2 then:1 low(10cm):1 | }
+  }
+  metan {
+    steps     { skip:4bar | rightFoot.side(0.4m) together turn.right(90):2 | then:4 | then:2 then:1 turn.left(90):1 | then:1 leftFoot.side(0.4m):1 together:2 | }
+    rightArm  { fwd.across(25).down(70):4 | then:4 | then:4 | then:3 then:1 | down:3 then:1 | zunda.hand:4 | then:1 then:1 down:2 | then:3 back.down(60):1@sharp | }
+    leftArm   { fwd.across(25).down(70):4 | then:4 | then:4 | then:3 then:1 | down:4 | then:4 | then:4 | then:3 back.down(60):1@sharp | }
+    shoulders { center:4 | then:3 then:1 | right(30):4 | then:3 then:1 | center:4 | }
+    head      { fwd:4 | then:3 then:1 | fwd.right(50).tilt(right(15)):4 | then:3 then:1 | zunda.head:4 | then:4 | then:3 then:1 | fwd:4 | }
+    height    { mid:4 | mid:4 | mid:4 | mid:4 | mid:4 | { low(4cm):1/2 mid:1/2 } q q q | % | mid:2 then:1 low(10cm):1 | }
+  }
+}
+
+// サビと同じ振りを大きく。最後の 2 小節は「よろしくね なのだ（ですわ）」をもう一度。
+section Final {
+  zunda { body { fBurst:4 | cPoint:4 | cNames:4 | cTwo:4 | touchClap:4 | cListen:4 | cBow:4 | cNanoda:4 | bow:4 | cNanoda:4 | } }
+  metan { body { fBurst:4@mirror | cPoint:4@mirror | mNames:4 | cTwo:4@mirror | touchClap:4@mirror | cListen:4@mirror | cBow:4@mirror | mDesuwa:4 | bow:4 | mDesuwa:4 | } }
+}
+
+// 2 小節ステップと手拍子、3 小節目で 1 回転しながら決めの形へ、最後の小節で止まる。
+section Coda {
+  zunda {
+    body  { touchClap:4 | touchClap:4 | then:4 | finale:4 | }
+    steps { skip:2bar | then:1 then:2 turn.right(360):1 | }
+  }
+  metan {
+    body  { touchClap:4@mirror | touchClap:4@mirror | then:4 | finale:4@mirror | }
+    steps { skip:2bar | then:1 then:2 turn.left(360):1 | }
+  }
+}
+
+score { dancer zundamon  dancer metan }

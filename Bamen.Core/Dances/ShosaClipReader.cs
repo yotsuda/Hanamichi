@@ -127,7 +127,16 @@ public static class ShosaClipReader
                     bones.Add(new DanceBone(a, z, bones.Count < sides.Length ? sides[bones.Count] : 'c'));
             }
         }
-        return new Dance(title, fps, totalBeats, tempos, meters, joints, figures, music, bones) { ClipJson = clip.GetRawText(), File = file, Loop = clip.TryGetProperty("loop", out var loop) && loop.ValueKind == JsonValueKind.True };
+        var sections = new List<DanceSection>();
+        if (clip.TryGetProperty("sections", out var ss) && ss.ValueKind == JsonValueKind.Array)
+            foreach (var s in ss.EnumerateArray())
+                if (s.TryGetProperty("name", out var n) && n.GetString() is { Length: > 0 } name)
+                    sections.Add(new DanceSection(name, s.GetProperty("t0").GetDouble(), s.GetProperty("t1").GetDouble()));
+        return new Dance(title, fps, totalBeats, tempos, meters, joints, figures, music, bones)
+        {
+            ClipJson = clip.GetRawText(), File = file, Loop = clip.TryGetProperty("loop", out var loop) && loop.ValueKind == JsonValueKind.True,
+            Sections = sections.OrderBy(s => s.From).ToList(),
+        };
     }
 
     private static (string? Program, string? Problem) Find()

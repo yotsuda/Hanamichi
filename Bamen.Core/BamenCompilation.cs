@@ -57,6 +57,7 @@ public sealed class BamenCompilation
         var cameras = CameraSolver.Solve(bound, diagnostics, out var lines);
         FilmGrammar.Check(bound, cameras, lines, diagnostics);
         FilmGrammar.IntoTheSet(bound, diagnostics);
+        Stages.StageChecks.Check(bound, diagnostics);
         return new BamenCompilation(tree, bound, cameras, lines, diagnostics.OrderBy(d => d.Span.Start).ToList());
     }
 

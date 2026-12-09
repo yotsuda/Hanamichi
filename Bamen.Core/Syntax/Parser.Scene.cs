@@ -19,8 +19,8 @@ namespace Bamen.Core.Syntax;
 /// </summary>
 internal sealed partial class Parser
 {
-    /// <summary>The built-in set pieces (DESIGN.md 6.2, point 2).</summary>
-    internal static readonly string[] ShapeKinds = ["table", "chair", "sofa", "shelf", "bed", "box"];
+    /// <summary>The built-in set pieces (DESIGN.md 6.2, point 2), and the stage's (M5: a riser, stairs down from the stage).</summary>
+    internal static readonly string[] ShapeKinds = ["table", "chair", "sofa", "shelf", "bed", "box", "riser", "stairs"];
 
     private static readonly Dictionary<string, WallSide> Walls = new()
     {

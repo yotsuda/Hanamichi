@@ -18,8 +18,35 @@ public static class SetPieces
         "sofa" => (1.8, 0.85, 0.85, 0.42),
         "shelf" => (0.8, 0.35, 1.8, 1.8),
         "bed" => (1.0, 2.0, 0.5, 0.5),
+        "riser" => (2.0, 1.0, 0.4, 0.4),
         _ => (0.5, 0.5, 0.5, 0.5),
     };
+
+    /// <summary>The rise of a step of `stairs` at most, and the tread when the depth is not written (M5).</summary>
+    public const double StepRise = 0.2, StepTread = 0.28;
+
+    /// <summary>
+    /// `stairs at X Z [facing …] [size WxD]` (M5): from the stage's edge down to the audience's floor, <paramref name="drop"/>
+    /// below. `at` is the middle of the top edge, `facing` the way down (front when not written).
+    /// </summary>
+    public static Shape Stairs(string name, Vec3 position, double yaw, double? width, double? depth, double drop, TextSpan span)
+    {
+        int steps = Math.Max(1, (int)Math.Ceiling(drop / StepRise - 1e-9));
+        double w = width ?? 1.2, run = depth ?? steps * StepTread, tread = run / steps, rise = drop / steps;
+        var boxes = new List<Box>();
+        var local = new Box(position, 0, 0, 0, yaw);
+        for (int k = 1; k <= steps; k++)
+        {
+            double top = -k * rise, z0 = (k - 1) * tread, z1 = k * tread;
+            if (top <= -drop + 1e-9)
+                break;   // the last step is the audience's floor
+            var centre = local.ToWorld(0, (top - drop) / 2, (z0 + z1) / 2);
+            boxes.Add(new Box(centre, w / 2, (top + drop) / 2, (z1 - z0) / 2, yaw));
+        }
+        // Its bounds stand on the audience's floor and reach up to the stage's.
+        var middle = position + Scene.Heading(yaw) * (run / 2) - Vec3.Up * drop;
+        return new Shape(name, "stairs", middle, yaw, w, run, drop, 0, boxes, span);
+    }
 
     public static Shape Build(string kind, string name, Vec3 position, double yaw, double? width, double? depth, double? height, TextSpan span)
     {

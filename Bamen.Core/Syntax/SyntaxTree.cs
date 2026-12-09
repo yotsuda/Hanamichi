@@ -29,6 +29,12 @@ public sealed record SecondsRange(TextSpan Span, double From, double To) : ShotT
 /// <summary>`2s`: this long, from where the shot before ended (the start, for the first).</summary>
 public sealed record SecondsLength(TextSpan Span, double Length) : ShotTime(Span);
 
+/// <summary>
+/// `Chorus` or `Chorus.2` (M5): a section of the song, as the Shosa file names it. For a shot, the whole section (one that
+/// comes once, or the one numbered); for a cue, its start (every time it comes, or the one numbered).
+/// </summary>
+public sealed record SectionTime(TextSpan Span, Located<string> Name, int? Which) : ShotTime(Span);
+
 /// <summary>What a shot looks at: a dancer, or a part of one (`alice.face`).</summary>
 public sealed record LookTarget(TextSpan Span, Located<string> Name, Located<string>? Part);
 
@@ -158,8 +164,9 @@ public sealed class SyntaxTree
 {
     internal SyntaxTree(string text, IReadOnlyList<Located<string>> titles, IReadOnlyList<Located<string>> dances, IReadOnlyList<ShotSyntax> shots,
         IReadOnlyList<LineSyntax> lines, IReadOnlyList<Diagnostic> diagnostics, SceneSyntax? scene = null,
-        IReadOnlyList<StyleSyntax>? styles = null, IReadOnlyList<DescribeSyntax>? describes = null)
+        IReadOnlyList<StyleSyntax>? styles = null, IReadOnlyList<DescribeSyntax>? describes = null, StageSceneSyntax? stage = null)
     {
+        Stage = stage ?? StageSceneSyntax.Empty;
         Styles = styles ?? [];
         Describes = describes ?? [];
         Text = text;
@@ -170,6 +177,9 @@ public sealed class SyntaxTree
         Diagnostics = diagnostics;
         Scene = scene ?? SceneSyntax.Empty;
     }
+
+    /// <summary>The stage and its lights (M5).</summary>
+    public StageSceneSyntax Stage { get; }
 
     /// <summary>Every `style` line (one is expected; M4).</summary>
     public IReadOnlyList<StyleSyntax> Styles { get; }

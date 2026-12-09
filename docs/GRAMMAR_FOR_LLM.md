@@ -6,7 +6,7 @@ coordinates (you may, with `at`).
 
 Read this file, write a `.bamen`, then run `bamen check` and `bamen sheet` and look at the PNG.
 Everything below is the whole language (M3: a scene in a room, with things and a cast, is below the camera;
-M4: words for how things look, and guides for a video model, after it).
+M5: a stage and its lights, after it; M4: words for how things look, and guides for a video model, after that).
 
 ## A file
 
@@ -184,6 +184,80 @@ Sizes of the set pieces (width x depth, height; seat or top): table 1.2x0.7, 0.7
   shot's pictures (Japanese words are not drawn there: the row gives their count; `check` has the words).
   The preview and the MP4 show the set, the props' models, the backdrop, and the lines as subtitles.
 
+## A stage and its lights (M5)
+
+A song and its dance on a stage, lit in the words of real stage lighting: the preview and the MP4 show the light,
+the haze's beams and a bloom, as a music video. Sample: `samples/stage/stage.bamen` (the whole song).
+
+```
+dance "song.shosa"
+stage 8x5 up 0.6                       // the stage's floor is where the dancers stand (y 0); the audience's is 0.6 m below
+floor gloss black
+screen back "screen.png"               // the back wall is an LED screen: a picture (white light, coloured by the cues) or a colour
+haze 30%                               // the beams show in it
+riser at 0 -2.1 size 5x0.8 height 0.3
+stairs at 0 2.5                        // down from the front edge to the audience's floor
+
+truss front at 0 3.5 up 6              // a bar across the stage (along x): under its middle at x z, up metres above the stage's floor
+truss back  at 0 -2.2 up 5.5
+fixture wash x4 wash       on front    // a group: its name, how many, the kind, the truss (spread evenly from stage right)
+fixture beam x6 moving     on back
+fixture pin     followspot at 0 12 up 4
+
+cue 1 Intro    wash 70% blue fade 2s; beam 60% uv tilt 25 sweep 2bars delay 1/4; pin 40% on zundamon metan full
+cue 2 Verse1   wash 50% warm; beam 40% cyan on zundamon metan; pin on zundamon
+cue 3 bars 7   pin on metan
+cue 4 Chorus   wash 70% white; beam magenta tilt 35 sweep 1bar delay 1/8; pin off; screen magenta pulse beat
+cue 5 bars 33  blackout fade 0.5s
+```
+
+| statement | words | default |
+|---|---|---|
+| stage | `stage 8x5 [up 0.6] [height 6]`: width (x) by depth (z) about 0 0; `up` how high its floor is above the audience's; `height` its back wall (at the far edge, −z). The sides and the front are open; round it is dark. Not with `room` | up 0.6, height 6 |
+| floor | `floor gloss black`, `floor matte #303040`: the finish (`gloss`, `matte`) and a colour (`black`, `grey`, a light's colour below) | `gloss grey` |
+| screen | `screen back "screen.png"` or `screen back blue`: the back wall as an LED screen, 16:9, as wide as fits. A picture (.png, .jpg) is best white light on black: the screen shows it times its colour | none |
+| haze | `haze 30%`: how much the beams show | 0% |
+| riser, stairs | set pieces (see "A scene"): `riser [name] at X Z size WxD height H` (black); `stairs at X Z [facing …] [size WxD]`: `at` the middle of the top edge, going down the way it faces | riser 2x1, 0.4; stairs 1.2 wide |
+| truss | `truss NAME at X Z up Y [width W]` | width: the stage's + 1 m |
+| fixture | `fixture NAME [xN] KIND on TRUSS` (N of them, spread evenly along it from stage right, −x) or `fixture NAME KIND at X Z up Y` (one) | 1 |
+| cue | `cue N TIME CHANGE; CHANGE; …`: from that moment, the changes | — |
+
+Kinds of fixture: `wash` (wide, soft, 40°), `spot` (a hard-edged 20° circle), `moving` (a moving head: a narrow
+10° beam with pan and tilt; it follows and sweeps), `strobe` (70°), `followspot` (an operator's spot that follows
+someone, 8°), `led` (a soft 60° bar). One of a group is `beam.3` (the third from stage right).
+
+**Time of a cue**: a moment, `bars 9`, `beats 33`, `12.5s`, or a section of the song as the Shosa file names it
+(`Chorus`, every time it comes; `Chorus.2`, the second). A cue holds until a later cue changes the same values, as a
+lighting desk tracks: a change sets only what it says. Before the first cue the stage is dark (with no cue at all,
+it is plainly lit). A **shot** may be timed by a section too: `shot 4 wide Chorus.2 look …` (a section that comes
+more than once needs its number; write the section before `look`).
+
+**A change**: a group (`wash`), one of it (`beam.3`), `all` (every fixture), `screen`, or `blackout` (every light and
+the screen out; only `fade` with it), then any of:
+
+| words | what |
+|---|---|
+| `80%`, `off`, `on` | the level. Naming a group that is off, with no level, lights it at 100% |
+| `white`, `warm`, `cool`, `red`, `orange`, `amber`, `yellow`, `lime`, `green`, `cyan`, `blue`, `uv`, `purple`, `magenta`, `pink`, `#rrggbb` | the colour |
+| `on zundamon`, `on zundamon metan`, `on zundamon.face`, then `upper`, `full` or `face` | aim at people. `moving` and `followspot` follow them every frame and fit the beam to them (a followspot takes the upper body when not told, a moving head at most 18°); the others are focused once, where the people are as the cue begins |
+| `at X Z` | aim at a place on the floor |
+| `pan 30`, `tilt 45` | degrees: tilt from straight down, pan round from the audience (+z) toward stage left (+x); a hanging fixture tilts at most 135° (BM4003) |
+| `zoom 15` | the beam's width in degrees (2–120) |
+| `sweep 1bar`, `chase 1/8`, `pulse beat`, `strobe 1/2` | an effect on the song's beat: `sweep` swings the pan 30° each way (moving heads and followspots only), `chase` lights the group's fixtures one after another, `pulse` flashes on the beat and dies away, `strobe` flashes. How often: `beat`, `bar`, `2bars`, `1/4` (a quarter note, a beat), `1/8`, `1/16` |
+| `still` | stop the effect |
+| `delay 1/8` | each fixture of the group runs its effect this much after the one before (a sweep becomes a wave) |
+| `fade 2s` | how long the change takes (from what it looked like then); without it the change is at once, on the beat |
+
+The screen takes a level, a colour, `pulse`, `strobe`, `still` and `fade`.
+
+- Placed by hand, a camera stays where it is put; a solved one on a stage may stand in front of it, down to just
+  above the audience's floor (a low angle from the house).
+- `bamen check` prints the stage, the trusses and fixtures, every cue with the seconds it begins, and under each shot
+  the cue it plays in and the light on whom it looks at in its middle (a sum of the beams on them: a white wash at
+  full gives 0.5; below 0.2 is dark).
+- The sheet stays grey (a storyboard); the plan shows the stage and the trusses. `bamen cues FILE.bamen` writes every
+  fixture's level, colour, pan, tilt and zoom at every frame as JSON (to drive real lights later).
+
 ## How things look, and guides for a video model (M4)
 
 Bamen does not paint the final picture: it hands a video model what keeps the picture right — the camera, the
@@ -254,6 +328,17 @@ writes `out\gen\FILE\shotNN.mp4` and `compare.mp4` (the grey V-conte beside the 
 - BM1043: a shot films someone with no `describe` (only once the file has a `style` or a `describe`): the
   prompt calls them "a person".
 
+## The lights (warnings, M5)
+
+- BM4001: someone a shot looks at is in the dark for more than half of it (below 0.2: `check` prints the light on
+  them). Light them (`pin on zundamon`), or film someone in the light.
+- BM4002: the lights flash more than 3 times a second (a strobe, a fast pulse, or the screen): that can bring on
+  seizures in people with photosensitive epilepsy, and broadcasters and the web (WCAG 2.3.1) keep under 3. Said once
+  on the cue that starts it. Slow it (`strobe 1/2`) or keep it short.
+- BM4003: a tilt past 135° from straight down.
+- BM4004: a dancer steps off the stage (the moment, the edge and how far are given): a bigger stage, or move them in
+  the Shosa file.
+
 ## Film grammar (warnings: the shot is still filmed)
 
 - BM3001: the cut crosses the line of action (above). Keep to the side, or write `cross`.
@@ -292,6 +377,11 @@ through the walls; BM1037 a prop with no place; BM1038 `say … shot N` of a sho
 model or backdrop file not found (a grey box stands in). M4: BM1039 `describe` of no one; BM1040 (warning)
 described twice; BM1041 `describe shot N` of a shot that is not there; BM1042 (warning) a picture on a shot;
 BM1002 a `picture` not found. BM1044 a seat that cannot be: the dancer never sits (error), sits on another height than the piece's seat, or `left`/`right` on a piece that seats one (warnings).
+M5: BM1045 a section the song does not have, or one that comes more than once without its number (`Chorus.2`);
+BM1046 the stage (none written for a floor, screen, haze, truss, fixture or cue; a room with it; two of a kind;
+stairs without a stage); BM1047 a truss or fixture (no such truss, a name used twice, several fixtures `at` one
+place); BM1048 a cue (no such group or unit, a level or zoom out of range, `sweep` on a fixture without motors,
+`on` with `pan`/`tilt`, the screen given an aim, a cue number twice).
 
 ## Working
 
@@ -302,6 +392,7 @@ bamen sheet A.bamen --against B.bamen -o x.png   # two versions, shot by shot
 bamen plan FILE.bamen -o FILE.plan.png       # the plan from above: all shots, then each shot
 bamen cameras FILE.bamen                     # the solved cameras as JSON (a pose per frame for a moving one)
 bamen guides FILE.bamen                      # guides and prompts for a video model, and the edit (.otio)
+bamen cues FILE.bamen [-o x.json]            # every fixture's level, colour, pan, tilt and zoom at every frame (M5)
 ```
 
 In the sheet the dancers a shot looks at are in colour (left limbs blue, right red), the others grey. The

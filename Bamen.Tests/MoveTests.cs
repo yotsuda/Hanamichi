@@ -322,7 +322,11 @@ public class MoveTests
                 "room", "height", "open", "window", "door", "width", "sill", "north", "south", "east", "west", "prop", "put", "on", "held",
                 "facing", "size", "backdrop", "turn", "cast", "dancer", "starts", "loop", "say", "front", "stageLeft", "stageRight",
                 // M4 (DESIGN.md 7): the words for how things look
-                "style", "describe", "picture" }
+                "style", "describe", "picture",
+                // M5 (DESIGN.md 8): the stage and its lights
+                "stage", "floor", "gloss", "matte", "screen", "back", "haze", "truss", "fixture", "cue", "all", "blackout",
+                "off", "pan", "tilt", "zoom", "still", "delay", "fade", "upper", "full", "beat", "bar", "2bars" }
+            .Concat(Parser.FixtureKinds).Concat(Parser.EffectKinds).Concat(Bamen.Core.Stages.LightColours.Named.Keys)
             .Concat(Parser.ShapeKinds)
             .Concat(Parser.Moves.Keys).Concat(Parser.Sides.Keys).Concat(Bamen.Core.Semantics.Binder.Parts.Keys)
             .Concat(Enum.GetNames<ShotSize>().Concat(Enum.GetNames<ShotAngle>()).Select(n => n.ToLowerInvariant()));

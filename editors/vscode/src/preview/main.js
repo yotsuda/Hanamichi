@@ -56,6 +56,7 @@ import { renderSong } from './songaudio.js';
 import { encodeVideo } from './video.js';
 import { drawPlan, planBounds } from './plan.js';
 import { createSet, drawSubtitle, sayAt } from './set.js';
+import { createStage } from './stage.js';
 
 const vscode = acquireVsCodeApi();
 
@@ -294,15 +295,20 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0.9, 0);
 // Test pages move the camera close (out\pv\harness-mic.html); nothing in the extension reads it.
 globalThis.shosaPreviewCamera = { camera, controls };
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8890a0, 2.2));
+const sky = new THREE.HemisphereLight(0xffffff, 0x8890a0, 2.2);
+scene.add(sky);
 const sun = new THREE.DirectionalLight(0xffffff, 1.4);
 sun.position.set(2, 5, 3);
 scene.add(sun);
-scene.add(new THREE.GridHelper(12, 12, dark ? 0x5a616c : 0xb9c0ca, dark ? 0x353a42 : 0xdfe3e8));
+const grid = new THREE.GridHelper(12, 12, dark ? 0x5a616c : 0xb9c0ca, dark ? 0x353a42 : 0xdfe3e8);
+scene.add(grid);
 // The audience side of the floor.
 const front = new THREE.Mesh(new THREE.BoxGeometry(12, 0.01, 0.04), new THREE.MeshBasicMaterial({ color: 0x2f6fdf }));
 front.position.set(0, 0, 6);
 scene.add(front);
+// The stage and its lights (Bamen M5, stage.js): on a stage these give way to its dark and its fixtures, and the
+// picture goes through ACES and a bloom (stageLook.render()).
+const stageLook = createStage(scene, renderer, camera, { background: scene.background, plain: [sky, sun, grid, front] });
 
 // The characters the dancer lines name (characters.js). A dressed figure's sticks are hidden but stay
 // in the scene: a click on the character still finds the limb inside it, and its word.
@@ -437,6 +443,7 @@ function pose(frame) {
   }
   if (clip) characters.pose(clip, clip.figures, frame);
   sceneSet.pose(frame);
+  stageLook.pose(frame);
   // The balls juggled (DESIGN.md 118): in the character's hands where it has one, else in the figure's.
   if (clip) juggle.pose(clip, figures, frame, i => modelBox.checked ? characters.palms(i) : null, true, i => modelBox.checked ? characters.forearms(i) : null, i => modelBox.checked ? characters.track(i) : null);
   else juggle.clear();
@@ -905,6 +912,7 @@ async function record(id) {
   }
   renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
+  stageLook.setSize(width, height);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
 
@@ -930,7 +938,7 @@ async function record(id) {
         const moment = f === count - 1 ? Math.max(0, at - 1e-6) : at;   // the last frame is still the last shot's
         pose(at * filmed.fps);
         if (cut) cutCamera(moment);
-        renderer.render(scene, camera);
+        stageLook.render();
         if (filmContext) {
           filmContext.drawImage(renderer.domElement, 0, 0, width, height);
           if (planned) paintPlan(filmContext, width, height, moment);
@@ -1008,6 +1016,7 @@ window.addEventListener('message', event => {
     shots = message.shots ?? [];
     says = message.says ?? [];
     sceneSet.build(message.set ?? null);
+    stageLook.build(message.stage ?? null);
     planSet = message.set ?? null;
     planArea = null;
     title = message.title ?? '';
@@ -1024,6 +1033,7 @@ window.addEventListener('message', event => {
     characters.setFile(message.file, message.data, message.error);
   } else if (message.type === 'asset') {
     sceneSet.setFile(message.file, message.data, message.error);
+    stageLook.setFile(message.file, message.data, message.error);
   } else if (message.type === 'stems') {
     stemSongs.set(message.key, message);
     applyStems();
@@ -1085,6 +1095,7 @@ function resize() {
   renderer.domElement.style.width = frame ? width + 'px' : '';
   renderer.domElement.style.height = frame ? height + 'px' : '';
   renderer.setSize(width, height, false);
+  stageLook.setSize(width, height);
   camera.aspect = width / Math.max(1, height);
   camera.updateProjectionMatrix();
   if (clip) showPlan(secondsAt(clip, beat));   // the corner plan follows the picture
@@ -1326,7 +1337,7 @@ function tick(now) {
   }
   last = now;
   if (!shotsOn()) controls.update();
-  renderer.render(scene, camera);
+  stageLook.render();
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);

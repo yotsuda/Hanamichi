@@ -55,7 +55,7 @@ public sealed record BoundShot(
 /// statements, in source order; the set, the cast and the lines spoken.
 /// </summary>
 public sealed record BoundFile(string? Title, Dance? Dance, string? DanceFile, IReadOnlyList<BoundShot> Shots, IReadOnlyList<BoundLine>? Lines = null,
-    Scene? Set = null, IReadOnlyList<BoundCast>? Casts = null, IReadOnlyList<BoundSay>? Says = null, Looks? Described = null)
+    Scene? Set = null, IReadOnlyList<BoundCast>? Casts = null, IReadOnlyList<BoundSay>? Says = null, Looks? Described = null, Stages.Stage? Stage = null)
 {
     /// <summary>The words for how things look (M4): `style` and `describe`.</summary>
     public Looks Looks => Described ?? Looks.None;
@@ -121,12 +121,13 @@ public static class Binder
 
         // The set, then the cast put in it (one dance with everyone in it), then the props, which hands may hold (M3).
         bool song = tree.Dances.Count > 0;
-        var (room, shapes, backdrop) = SceneBinder.BindSet(scene, folder, Say);
+        var deck = Stages.StageBinder.BindDeck(tree.Stage, scene, Say);
+        var (room, shapes, backdrop) = SceneBinder.BindSet(scene, folder, Say, deck);
         var casts = new List<BoundCast>();
         if (scene.Casts.Count > 0 && (dance is not null || !song))
             (dance, casts) = Casting.Compose(scene, dance, dances, folder, SceneEnd(tree), shapes, Say);
         var props = SceneBinder.BindProps(scene, shapes, dance, folder, Say);
-        var set = new Scene(room, shapes, props, backdrop);
+        var set = new Scene(room, shapes, props, backdrop, deck);
 
         var shots = new List<BoundShot>();
         var numbers = new Dictionary<int, ShotSyntax>();
@@ -216,7 +217,16 @@ public static class Binder
 
         var says = SceneBinder.BindSays(scene, dance, shots, Say);
         var looks = Looks.Bind(tree, dance, set, shots, folder, Say);
-        return new BoundFile(tree.Titles.Count > 0 ? tree.Titles[0].Value : null, dance, danceFile, shots, lines, set, casts, says, looks);
+        // The stage's lights (M5), worked out for every frame of the dance (or of the scene, without one).
+        Stages.Stage? stage = null;
+        if (deck is not null)
+        {
+            int frames = dance is null
+                ? (int)Math.Ceiling(Math.Max(SceneEnd(tree), shots.Count > 0 ? shots.Max(s => s.End) : 0) * 30) + 1
+                : Math.Max(1, dance.Figures.Count > 0 ? dance.Figures.Max(f => f.Frames.Count) : (int)Math.Ceiling(dance.TotalSeconds * dance.Fps) + 1);
+            stage = Stages.StageBinder.Bind(tree.Stage, deck, dance, folder, frames, Say);
+        }
+        return new BoundFile(tree.Titles.Count > 0 ? tree.Titles[0].Value : null, dance, danceFile, shots, lines, set, casts, says, looks, stage);
     }
 
     /// <summary>
@@ -440,16 +450,59 @@ public static class Binder
         return targets;
     }
 
+    /// <summary>The song's sections as a message lists them: "Intro, Verse1, Chorus (2 times), …".</summary>
+    public static string SectionList(Dance dance)
+    {
+        var names = dance.Sections.Select(s => s.Name).Distinct().ToList();
+        if (names.Count == 0)
+            return "the song names no sections";
+        return "the song's sections: " + string.Join(", ", names.Select(n => dance.SectionsNamed(n, null).Count is int k and > 1 ? $"{n} ({k} times)" : n));
+    }
+
+    /// <summary>The one section a shot's `Chorus` or `Chorus.2` means; null (and said) when there is none or the name comes more than once.</summary>
+    private static DanceSection? SectionOf(SectionTime time, Dance dance, Action<string, DiagnosticSeverity, TextSpan, string> say)
+    {
+        var all = dance.SectionsNamed(time.Name.Value, null);
+        if (all.Count == 0)
+        {
+            say("BM1045", DiagnosticSeverity.Error, time.Span, $"'{time.Name.Value}' is not part of a shot, nor a section of the song ({SectionList(dance)}).");
+            return null;
+        }
+        if (time.Which is { } k)
+        {
+            if (k > all.Count)
+            {
+                say("BM1045", DiagnosticSeverity.Error, time.Span, $"{time.Name.Value} comes {all.Count} time{(all.Count == 1 ? "" : "s")} in the song: there is no {time.Name.Value}.{k}.");
+                return null;
+            }
+            return all[k - 1];
+        }
+        if (all.Count > 1)
+        {
+            say("BM1045", DiagnosticSeverity.Error, time.Span, $"{time.Name.Value} comes {all.Count} times in the song: say which, {string.Join(" or ", Enumerable.Range(1, all.Count).Select(i => $"{time.Name.Value}.{i}"))}.");
+            return null;
+        }
+        return all[0];
+    }
+
     /// <summary>When the shot plays, in seconds from the start of the dance; null when it cannot be said.</summary>
     private static (double Start, double End)? Time(ShotSyntax shot, Dance? dance, bool song, double? previousEnd, Action<string, DiagnosticSeverity, TextSpan, string> say)
     {
-        if (!song && shot.Time is BarsTime or BeatsTime)
+        if (!song && shot.Time is BarsTime or BeatsTime or SectionTime)
         {
-            say("BM1028", DiagnosticSeverity.Error, shot.Time.Span, "`bars` and `beats` count the song of a `dance`; this scene has none: write seconds (2s-4s, or a length: 2s).");
+            say("BM1028", DiagnosticSeverity.Error, shot.Time.Span, shot.Time is SectionTime s
+                ? $"'{s.Name.Value}' is not part of a shot; it would be a section of the song of a `dance`, and this scene has none."
+                : "`bars` and `beats` count the song of a `dance`; this scene has none: write seconds (2s-4s, or a length: 2s).");
             return null;
         }
         switch (shot.Time)
         {
+            case SectionTime section:
+                if (dance is null)
+                    return null;
+                if (SectionOf(section, dance, say) is not { } found)
+                    return null;
+                return (dance.SecondsAt(found.From), dance.SecondsAt(found.To));
             case BarsTime bars:
                 if (bars.Last < bars.First)
                 {

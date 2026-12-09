@@ -23,13 +23,21 @@ public static class SceneBinder
     /// <summary>Reading speed: more characters a second than this (Japanese, and English) is fast to read (BM3010).</summary>
     public const double JapanesePerSecond = 8, EnglishPerSecond = 15;
 
-    /// <summary>The room, the set pieces and the backdrop: what does not depend on the cast.</summary>
-    public static (Room? Room, List<Shape> Shapes, Backdrop? Backdrop) BindSet(SceneSyntax scene, string? folder, Action<string, DiagnosticSeverity, TextSpan, string> say)
+    /// <summary>
+    /// The room, the set pieces and the backdrop: what does not depend on the cast. On a stage (M5, <paramref name="deck"/>)
+    /// the room is the stage's (its back wall only), and stairs go down from it.
+    /// </summary>
+    public static (Room? Room, List<Shape> Shapes, Backdrop? Backdrop) BindSet(SceneSyntax scene, string? folder, Action<string, DiagnosticSeverity, TextSpan, string> say,
+        Stages.StageDeck? deck = null)
     {
         Room? room = null;
         foreach (var extra in scene.Rooms.Skip(1))
             say("BM1003", DiagnosticSeverity.Error, extra.Span, "The scene already has a room: one room a file.");
-        if (scene.Rooms.Count > 0)
+        if (deck is not null)
+        {
+            room = deck.AsRoom();
+        }
+        else if (scene.Rooms.Count > 0)
         {
             var r = scene.Rooms[0];
             if (r.Width <= 0 || r.Depth <= 0 || r.Height is <= 0)
@@ -109,7 +117,26 @@ public static class SceneBinder
                 say("BM1012", DiagnosticSeverity.Error, t.Span, $"A {kind} is more than 0 m wide, deep and high.");
                 continue;
             }
-            var shape = SetPieces.Build(kind, name, at, yaw, c.Size?.Width, c.Size?.Depth, c.Height, t.Span);
+            Shape shape;
+            if (kind == "stairs")
+            {
+                if (deck is null)
+                {
+                    say("BM1046", DiagnosticSeverity.Error, t.Kind.Span, "Stairs go down from a stage to the audience's floor: write the stage first (stage 8x5 up 0.6).");
+                    continue;
+                }
+                if (deck.Up <= 0)
+                {
+                    say("BM1046", DiagnosticSeverity.Error, t.Kind.Span, "The stage is on the audience's floor (`up 0`): there is nothing for stairs to go down.");
+                    continue;
+                }
+                if (c.Height is not null)
+                    say("BM1022", DiagnosticSeverity.Warning, t.Span, "Stairs go down as far as the stage is high (`up` of the stage): `height` is not used.");
+                shape = SetPieces.Stairs(name, at, yaw, c.Size?.Width, c.Size?.Depth, deck.Up, t.Span);
+                shapes.Add(shape);
+                continue;
+            }
+            shape = SetPieces.Build(kind, name, at, yaw, c.Size?.Width, c.Size?.Depth, c.Height, t.Span);
             if (room is not null && shape.Bounds.Corners().Any(p => !room.Inside(p with { Y = 0.01 }, -0.01)))
                 say("BM1036", DiagnosticSeverity.Warning, t.Span, $"The {name} goes through the walls of the room ({N(-room.Width / 2)} to {N(room.Width / 2)} across, {N(-room.Depth / 2)} to {N(room.Depth / 2)} deep).");
             shapes.Add(shape);

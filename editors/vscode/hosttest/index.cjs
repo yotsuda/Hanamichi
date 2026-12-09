@@ -67,7 +67,7 @@ exports.run = async function run() {
     const started = Date.now();
     const written = await Promise.race([
       vscode.commands.executeCommand('bamen.exportVideo', mp4),
-      sleep(240000).then(() => 'timeout'),
+      sleep(1000 * Number(process.env.BAMEN_HOSTTEST_SECONDS || 240)).then(() => 'timeout'),
     ]);
     report.filmSeconds = (Date.now() - started) / 1000;
     const exists = fs.existsSync(mp4);

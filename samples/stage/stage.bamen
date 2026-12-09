@@ -1,0 +1,55 @@
+title "ずんだもんとめたんの自己紹介 — on stage"
+dance "Zunda-to-Metan-no-Jikoshokai.shosa"     // the whole song (Shosa's hello.shosa is cut from it)
+
+stage 8x5 up 0.6
+floor gloss black
+screen back "screen.png"     // white light: the cues colour it
+haze 30%
+riser at 0 -2.1 size 5x0.8 height 0.3
+stairs at 0 2.5
+
+truss front at 0 3.5 up 6
+truss back  at 0 -2.2 up 5.5
+fixture wash x4 wash       on front
+fixture beam x6 moving     on back
+fixture pin     followspot at 0 12 up 4
+
+// The cues: a section name is every time it comes (both choruses).
+cue 1  Intro      wash 70% blue fade 2s; beam 60% uv tilt 25 sweep 2bars delay 1/4; pin 40% on zundamon metan full; screen 50% blue
+cue 2  Verse1     wash 50% warm; beam 40% cyan on zundamon metan; pin on zundamon; screen 40% cyan
+cue 3  bars 7     pin on metan
+cue 4  bars 9     pin on zundamon
+cue 5  bars 11    pin on metan
+cue 6  Chorus     wash 70% white; beam 90% magenta tilt 35 sweep 1bar delay 1/8; pin off; screen magenta pulse beat
+cue 7  Verse2     wash 50% amber; beam 40% blue on zundamon metan; pin on zundamon; screen 40% blue still
+cue 8  bars 23    pin on metan
+cue 9  bars 25    pin on zundamon
+cue 10 bars 27    pin on metan
+cue 11 Bridge     wash 40% purple fade 2s; beam off fade 1s; pin on zundamon metan; screen 40% purple
+cue 12 Final      wash 75% white; beam 100% pink tilt 40 sweep 1bar delay 1/8; pin off; screen pink pulse beat
+cue 13 Coda       wash 50% warm fade 3s; beam 60% amber on zundamon metan fade 2s; pin on zundamon metan full; screen 30% amber still
+
+// The shots, section by section.
+shot 1  wide   high bars 1-4    look zundamon metan  dolly in 1m
+shot 2  medium      bars 5-6    look zundamon
+shot 3  medium      bars 7-8    look metan
+shot 4  close       bars 9-10   look zundamon  follow
+shot 5  close       bars 11-12  look metan  follow
+shot 6  wide   low  bars 13-16  look zundamon metan
+shot 7  medium      bars 17-18  look zundamon metan  from front-left
+shot 8  wide        bars 19-20  look zundamon metan  crane up
+shot 9  medium      bars 21-22  look zundamon  from front-left
+shot 10 medium      bars 23-24  look metan  from front-right
+shot 11 wide        bars 25-28  look zundamon metan  dolly in
+shot 12 wide   high bars 29-32  look zundamon metan  orbit right 60
+shot 13 close  low  bars 33-34  look zundamon  follow
+shot 14 close  low  bars 35-36  look metan  follow
+shot 15 medium      bars 37-38  look zundamon metan
+shot 16 medium      bars 39-40  look zundamon  over metan
+shot 17 medium      bars 41-42  look metan  over zundamon
+shot 18 wide        bars 43-44  look zundamon metan  dolly out 1.5m
+shot 19 medium low  bars 45-48  look zundamon metan  from front-left
+shot 20 wide   high bars 49-50  look zundamon metan  orbit right 60
+shot 21 close       bars 51-52  look zundamon  follow
+shot 22 close       bars 53-54  look metan  follow
+shot 23 wide        bars 55-58  look zundamon metan  dolly out 2m

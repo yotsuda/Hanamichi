@@ -315,14 +315,14 @@ public static class CameraSolver
         List<Diagnostic>? diagnostics, TextSpan? angleSpan)
     {
         var camera = Place(size, s.WholeFigure, -s.TowardCamera, pitch, lens, points);
-        if (camera.Position.Y < LowestCamera && pitch > 0)
+        if (camera.Position.Y < s.Set.FloorAt(camera.Position) + LowestCamera && pitch > 0)
         {
             // Tilted up, the camera went under the floor to frame the feet: tilt it less, as much as it can.
             double low = 0, high = pitch;
             for (int i = 0; i < 30; i++)
             {
                 double mid = (low + high) / 2;
-                if (Place(size, s.WholeFigure, -s.TowardCamera, mid, lens, points).Position.Y >= LowestCamera)
+                if (Place(size, s.WholeFigure, -s.TowardCamera, mid, lens, points).Position is var at && at.Y >= s.Set.FloorAt(at) + LowestCamera)
                     low = mid;
                 else
                     high = mid;
@@ -583,7 +583,7 @@ public static class CameraSolver
         Vec3 Stand(double d)
         {
             var at = mean - along * d;
-            return at with { Y = Math.Max(at.Y, LowestCamera) };
+            return at with { Y = Math.Max(at.Y, s.Set.FloorAt(at) + LowestCamera) };
         }
         double distance = LeastDistance(d =>
         {
@@ -614,7 +614,7 @@ public static class CameraSolver
         CameraPose PoseAt(double d, int i)
         {
             var at = centres[i] - along * d;
-            at = at with { Y = Math.Max(at.Y, LowestCamera) };
+            at = at with { Y = Math.Max(at.Y, s.Set.FloorAt(at) + LowestCamera) };
             return CameraPose.LookAt(at, centres[i], s.Lens);
         }
         double distance = LeastDistance(d =>
