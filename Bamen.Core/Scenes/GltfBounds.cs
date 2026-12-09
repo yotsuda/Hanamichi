@@ -12,30 +12,43 @@ namespace Bamen.Core.Scenes;
 public static class GltfBounds
 {
     /// <summary>The least and greatest corner of the model, in its own metres (y up), or why it cannot be read.</summary>
-    public static (Vec3 Min, Vec3 Max)? Read(string path, out string? problem)
+    public static (Vec3 Min, Vec3 Max)? Read(string path, out string? problem) =>
+        ReadJson(path, out problem) is { } json ? FromJson(json, out problem) : null;
+
+    /// <summary>
+    /// The JSON of a .glb (its first chunk; the binary after it is not read: a character's file is tens of megabytes)
+    /// or of a .gltf, or null and why.
+    /// </summary>
+    internal static string? ReadJson(string path, out string? problem)
     {
         problem = null;
         try
         {
-            byte[] bytes = File.ReadAllBytes(path);
-            string json;
-            if (bytes.Length >= 20 && BitConverter.ToUInt32(bytes, 0) == 0x46546C67)   // "glTF"
+            using var stream = File.OpenRead(path);
+            var header = new byte[20];
+            int got = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+            if (got >= 20 && BitConverter.ToUInt32(header, 0) == 0x46546C67)   // "glTF"
             {
-                int length = BitConverter.ToInt32(bytes, 12);
-                if (BitConverter.ToUInt32(bytes, 16) != 0x4E4F534A)   // "JSON"
+                int length = BitConverter.ToInt32(header, 12);
+                if (BitConverter.ToUInt32(header, 16) != 0x4E4F534A)   // "JSON"
                 {
                     problem = "its first chunk is not JSON.";
                     return null;
                 }
-                json = Encoding.UTF8.GetString(bytes, 20, length);
+                if (length <= 0 || length > stream.Length - 20)
+                {
+                    problem = "its JSON chunk is cut short.";
+                    return null;
+                }
+                var chunk = new byte[length];
+                stream.ReadExactly(chunk);
+                return Encoding.UTF8.GetString(chunk);
             }
-            else
-            {
-                json = Encoding.UTF8.GetString(bytes);
-            }
-            return FromJson(json, out problem);
+            stream.Position = 0;
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            return reader.ReadToEnd();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or EndOfStreamException)
         {
             problem = ex.Message;
             return null;
@@ -49,70 +62,88 @@ public static class GltfBounds
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            var nodes = root.TryGetProperty("nodes", out var n) ? n.EnumerateArray().ToList() : [];
-            var meshes = root.TryGetProperty("meshes", out var m) ? m.EnumerateArray().ToList() : [];
-            var accessors = root.TryGetProperty("accessors", out var a) ? a.EnumerateArray().ToList() : [];
-            List<int> roots;
-            if (root.TryGetProperty("scenes", out var scenes) && scenes.GetArrayLength() > 0)
-            {
-                int scene = root.TryGetProperty("scene", out var s) ? s.GetInt32() : 0;
-                roots = scenes[scene].TryGetProperty("nodes", out var rn) ? rn.EnumerateArray().Select(x => x.GetInt32()).ToList() : [];
-            }
-            else
-            {
-                var children = nodes.SelectMany(x => x.TryGetProperty("children", out var c) ? c.EnumerateArray().Select(y => y.GetInt32()) : []).ToHashSet();
-                roots = Enumerable.Range(0, nodes.Count).Where(i => !children.Contains(i)).ToList();
-            }
-
-            var min = new Vec3(double.MaxValue, double.MaxValue, double.MaxValue);
-            var max = new Vec3(double.MinValue, double.MinValue, double.MinValue);
-            bool any = false;
-            void Visit(int index, double[] parent, int depth)
-            {
-                if (index < 0 || index >= nodes.Count || depth > 64)
-                    return;
-                var node = nodes[index];
-                var matrix = Multiply(parent, Local(node));
-                if (node.TryGetProperty("mesh", out var meshIndex) && meshIndex.GetInt32() < meshes.Count
-                    && meshes[meshIndex.GetInt32()].TryGetProperty("primitives", out var primitives))
-                {
-                    foreach (var primitive in primitives.EnumerateArray())
-                    {
-                        if (!primitive.TryGetProperty("attributes", out var attributes) || !attributes.TryGetProperty("POSITION", out var position))
-                            continue;
-                        var accessor = accessors[position.GetInt32()];
-                        if (!accessor.TryGetProperty("min", out var lo) || !accessor.TryGetProperty("max", out var hi))
-                            continue;
-                        double[] l = lo.EnumerateArray().Select(v => v.GetDouble()).ToArray(), h = hi.EnumerateArray().Select(v => v.GetDouble()).ToArray();
-                        foreach (double x in new[] { l[0], h[0] })
-                            foreach (double y in new[] { l[1], h[1] })
-                                foreach (double z in new[] { l[2], h[2] })
-                                {
-                                    var p = Transform(matrix, x, y, z);
-                                    min = new Vec3(Math.Min(min.X, p.X), Math.Min(min.Y, p.Y), Math.Min(min.Z, p.Z));
-                                    max = new Vec3(Math.Max(max.X, p.X), Math.Max(max.Y, p.Y), Math.Max(max.Z, p.Z));
-                                    any = true;
-                                }
-                    }
-                }
-                if (node.TryGetProperty("children", out var children))
-                    foreach (var child in children.EnumerateArray())
-                        Visit(child.GetInt32(), matrix, depth + 1);
-            }
-            foreach (int r in roots)
-                Visit(r, Identity(), 0);
-            if (!any)
-            {
+            var bounds = BoundsOf(root);
+            if (bounds is null)
                 problem = "it has no mesh with POSITION min and max.";
-                return null;
-            }
-            return (min, max);
+            return bounds;
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException or ArgumentOutOfRangeException)
         {
             problem = ex.Message;
             return null;
         }
+    }
+
+    /// <summary>The box round every mesh of the scene, at rest, or null when no mesh has POSITION min and max.</summary>
+    internal static (Vec3 Min, Vec3 Max)? BoundsOf(JsonElement root)
+    {
+        var nodes = root.TryGetProperty("nodes", out var n) ? n.EnumerateArray().ToList() : [];
+        var meshes = root.TryGetProperty("meshes", out var m) ? m.EnumerateArray().ToList() : [];
+        var accessors = root.TryGetProperty("accessors", out var a) ? a.EnumerateArray().ToList() : [];
+        var world = WorldMatrices(root);
+        var min = new Vec3(double.MaxValue, double.MaxValue, double.MaxValue);
+        var max = new Vec3(double.MinValue, double.MinValue, double.MinValue);
+        bool any = false;
+        for (int index = 0; index < nodes.Count; index++)
+        {
+            var node = nodes[index];
+            if (world[index] is not { } matrix || !node.TryGetProperty("mesh", out var meshIndex) || meshIndex.GetInt32() >= meshes.Count
+                || !meshes[meshIndex.GetInt32()].TryGetProperty("primitives", out var primitives))
+                continue;
+            foreach (var primitive in primitives.EnumerateArray())
+            {
+                if (!primitive.TryGetProperty("attributes", out var attributes) || !attributes.TryGetProperty("POSITION", out var position))
+                    continue;
+                var accessor = accessors[position.GetInt32()];
+                if (!accessor.TryGetProperty("min", out var lo) || !accessor.TryGetProperty("max", out var hi))
+                    continue;
+                double[] l = lo.EnumerateArray().Select(v => v.GetDouble()).ToArray(), h = hi.EnumerateArray().Select(v => v.GetDouble()).ToArray();
+                foreach (double x in new[] { l[0], h[0] })
+                    foreach (double y in new[] { l[1], h[1] })
+                        foreach (double z in new[] { l[2], h[2] })
+                        {
+                            var p = Transform(matrix, x, y, z);
+                            min = new Vec3(Math.Min(min.X, p.X), Math.Min(min.Y, p.Y), Math.Min(min.Z, p.Z));
+                            max = new Vec3(Math.Max(max.X, p.X), Math.Max(max.Y, p.Y), Math.Max(max.Z, p.Z));
+                            any = true;
+                        }
+            }
+        }
+        return any ? (min, max) : null;
+    }
+
+    /// <summary>
+    /// Every node's transform to the scene (null for a node not in the scene shown): the scene's roots and what hangs from
+    /// them, or every node no other holds when the file names no scene.
+    /// </summary>
+    internal static double[]?[] WorldMatrices(JsonElement root)
+    {
+        var nodes = root.TryGetProperty("nodes", out var n) ? n.EnumerateArray().ToList() : [];
+        List<int> roots;
+        if (root.TryGetProperty("scenes", out var scenes) && scenes.GetArrayLength() > 0)
+        {
+            int scene = root.TryGetProperty("scene", out var s) ? s.GetInt32() : 0;
+            roots = scenes[scene].TryGetProperty("nodes", out var rn) ? rn.EnumerateArray().Select(x => x.GetInt32()).ToList() : [];
+        }
+        else
+        {
+            var children = nodes.SelectMany(x => x.TryGetProperty("children", out var c) ? c.EnumerateArray().Select(y => y.GetInt32()) : []).ToHashSet();
+            roots = Enumerable.Range(0, nodes.Count).Where(i => !children.Contains(i)).ToList();
+        }
+        var world = new double[]?[nodes.Count];
+        void Visit(int index, double[] parent, int depth)
+        {
+            if (index < 0 || index >= nodes.Count || depth > 64 || world[index] is not null)
+                return;
+            var matrix = Multiply(parent, Local(nodes[index]));
+            world[index] = matrix;
+            if (nodes[index].TryGetProperty("children", out var children))
+                foreach (var child in children.EnumerateArray())
+                    Visit(child.GetInt32(), matrix, depth + 1);
+        }
+        foreach (int r in roots)
+            Visit(r, Identity(), 0);
+        return world;
     }
 
     // Matrices are column-major, as glTF writes them: element (row r, column c) is at [c * 4 + r].
@@ -132,7 +163,7 @@ public static class GltfBounds
         return m;
     }
 
-    private static Vec3 Transform(double[] m, double x, double y, double z) =>
+    internal static Vec3 Transform(double[] m, double x, double y, double z) =>
         new(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
 
     private static double[] Local(JsonElement node)

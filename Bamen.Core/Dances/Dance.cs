@@ -163,5 +163,12 @@ public sealed class Dance
         return bar;
     }
 
+    /// <summary>The same dance with other figures (the same joints, frames and time).</summary>
+    public Dance WithFigures(IReadOnlyList<DanceFigure> figures) =>
+        new(Title, Fps, TotalBeats, Tempos, Meters, Joints, figures, Music, Bones)
+        {
+            ClipJson = ClipJson, Sections = Sections, Loop = Loop, InSeconds = InSeconds, File = File,
+        };
+
     public int JointIndex(string name) => Joints is List<string> list ? list.IndexOf(name) : Joints.ToList().IndexOf(name);
 }

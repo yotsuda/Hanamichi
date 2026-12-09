@@ -597,6 +597,16 @@ shot 2 medium low Chorus   look zundamon  orbit left 60
 - **検査**：BM4001 (look する人がショットの半分より長く 0.2 未満)、BM4002 (器具ごと・スクリーンで 0.3 以上の立ち上がりを数え、どの 1 秒でも 3 回を超えたら、始めた cue に 1 回)、BM4003、BM4004 (足が舞台の縁を 2 cm より出る：時刻・縁・距離)。
 - **出力**：`check` に舞台・トラス・器具・cue (始まる秒) と、各ショットに「その cue と真ん中で look する人に当たる光」。`bamen cues` (器具ごと・コマごとの level・色・pan・tilt・zoom、スクリーン)。配置図にトラス・器具 (点いていればその色)・床の光の輪。シートは灰色のまま (cue の帯はまだ)。M4 の文への照明の言葉もまだ。
 - **見本** `samples/stage/stage.bamen` + 元の 1 曲 (`Zunda-to-Metan-no-Jikoshokai.shosa`・`.lys`、モデルは `samples/stage/models/README.md`、git に入らない)。8 セクションに cue 13・ショット 23。試験 `Bamen.Tests/StageTests.cs` (14 件)。
-- **見えた問題 (M5 の外、次に直す)**：clip の骨格は 1.75 m 前後 (頭の関節 1.72 m、`hipsHeight` 0.98) だが、プレビューは VRM を `height 150cm` に縮めて描く (`characters.js`：腰の道筋を「VRM の腰 ÷ hipsHeight」倍)。カメラは clip の関節で解くので、VRM の踊りでは見えている体より高く・大きく狙い、close で顔が画面の下端に寄る。M0 から VRM のすべての譜に効いていた。直し方の案：Core で VRM (glTF) の腰の高さと全体の高さを読み、プレビューと同じ倍率を関節に掛けてから解く。
+- **見えた問題 (M5 の外、次に直す)**：clip の骨格は 1.75 m 前後 (頭の関節 1.72 m、`hipsHeight` 0.98) だが、プレビューは VRM を `height 150cm` に縮めて描く (`characters.js`：腰の道筋を「VRM の腰 ÷ hipsHeight」倍)。カメラは clip の関節で解くので、VRM の踊りでは見えている体より高く・大きく狙い、close で顔が画面の下端に寄る。M0 から VRM のすべての譜に効いていた。直し方の案：Core で VRM (glTF) の腰の高さと全体の高さを読み、プレビューと同じ倍率を関節に掛けてから解く。→ 8.5 で直した。
+
+### 8.5 着せた踊り手を見えている体で解く (2026-12-09、ROADMAP 26。自分で決めた)
+
+- **どこで**：束縛の中、`cast` を合成した後・`prop` の前に一度だけ (`Dances/Characters.cs` の `Dress`)。clip の `figures[].model`・`modelHeight` と `hipsHeight` を読み、VRM を Shosa の譜のフォルダから探す (プレビューと同じ)。`Dance.Figures` だけを直し、`ClipJson` はそのまま (プレビューは自分で同じ縮めをする)。だからカメラ・遮蔽・BM1025・BM4004・光の狙い・配置図・シート・下絵がみな見えている体を見る。
+- **読むもの** (`Characters.Read`)：glb の JSON の塊だけ (24 MB の VRM でも頭の 20 バイトと JSON。`GltfBounds.ReadJson` を流れ読みに直した)。VRM 1.0 (`VRMC_vrm`) と 0.x (`VRM`) の hips と head の骨の世界の高さ、全メッシュの上端 (プレビューの `Box3.setFromObject` と同じ量)。
+- **縮め方**：腰の高さと床の道筋は**プレビューと同じ式** (`legs` = VRM の腰 × `height`/上端 ÷ `hipsHeight`、道筋は最初のコマの腰から)。脚の関節は腰から `legs` 倍。**腰より上は別の倍率** (`upper`)：腰から「頭の骨と髪の上端の中間」までの長さ ÷ clip の腰から head までの一番長いとき。solver とシートは head 関節を頭の真ん中として扱う (半径 0.12) ので、その点を VRM の頭の真ん中に合わせる。一様な倍率では見本のずん子の頭が見えているより 22 cm 高く (ずんだもんは 6 cm)：VRM の体つきは clip と違う (頭が大きい、脚が長い)。
+- 見本の 2 人 (`height 150cm`)：ずんだもん legs 0.76・head の真ん中 1.37 m、ずん子 legs 0.86・1.37 m (前は clip の 1.72 m)。close の狙いは 1.2 m 台に下がった。
+- VRM が読めない (無い・VRM でない) 踊り手は clip のまま (プレビューもそのとき棒の人で描く)。診断は出さない (プレビューが言う)。
+- 残り：`cast` で時間や向きを変えた人は clip の `model` を写さない (`Casting.ClipFigure` の identity でないとき) ので、そもそもプレビューで着ていない。座る置き方 (`on chair`) は clip の腰で合わせるので、着せた人は縮めた分だけ座面より低く座る。どちらも VRM の会話の見本ができたときに直す。
+- 撮り直しで見えた別の件 (前から)：`wide low from front` (見本の shot 6) はカメラが客席の床の 0.2 m 上で舞台の床より低く、舞台の前の縁が腰から下を隠す。解き方は隠れる足まで収めようとして、人が画面の上半分に小さく寄る。舞台の縁を遮るものとして見るか、縁より上を収めるかは指摘しだい。
 
 

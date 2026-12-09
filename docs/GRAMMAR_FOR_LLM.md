@@ -27,6 +27,9 @@ shot 6              bars 8     at 3 1.5 4  lens 50  look bob
   and `line …` lines among them (below). Instead of `dance` (or as well), people can be cast one by one into a
   room (`cast`, "A scene" below).
 - Number the shots 1, 2, 3 … in the order they play.
+- A dancer dressed in a character in the Shosa file (`dancer alice humanoid "girl.vrm" height 150cm`) is framed
+  at the character's size, as the preview draws it: its hips, head and path are read from the VRM file. Nothing
+  to write for it here; a VRM that cannot be found is framed as Shosa's 1.75 m figure.
 
 ## A shot
 

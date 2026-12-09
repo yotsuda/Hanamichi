@@ -126,6 +126,9 @@ public static class Binder
         var casts = new List<BoundCast>();
         if (scene.Casts.Count > 0 && (dance is not null || !song))
             (dance, casts) = Casting.Compose(scene, dance, dances, folder, SceneEnd(tree), shapes, Say);
+        // Dressed dancers at their characters' size, as the preview draws them (DESIGN.md 8.5): the model paths are the Shosa file's.
+        if (dance is not null)
+            dance = Characters.Dress(dance, dance.File is { } shosa ? Path.GetDirectoryName(shosa) : folder);
         var props = SceneBinder.BindProps(scene, shapes, dance, folder, Say);
         var set = new Scene(room, shapes, props, backdrop, deck);
 
