@@ -39,7 +39,7 @@ public sealed record SectionTime(TextSpan Span, Located<string> Name, int? Which
 public sealed record LookTarget(TextSpan Span, Located<string> Name, Located<string>? Part);
 
 /// <summary>How the camera moves during a shot (DESIGN.md 4.2): one movement a shot.</summary>
-public enum MoveKind { Dolly, Truck, Crane, Pan, Tilt, Orbit, Follow }
+public enum MoveKind { Dolly, Truck, Crane, Pan, Tilt, Orbit, Follow, Track, Zoom }
 
 /// <summary>
 /// Which way a movement goes. Left and right are the camera's own (`truck left` moves to the camera's
@@ -49,10 +49,15 @@ public enum MoveWay { None, In, Out, Left, Right, Up, Down }
 
 /// <summary>
 /// A movement as written: `dolly in`, `dolly in to close`, `dolly out 0.5m`, `truck left`, `crane up to high`,
-/// `pan`, `pan left 30`, `tilt up 15`, `orbit right 45`, `follow`. <see cref="Amount"/> is metres for dolly,
-/// truck and crane, degrees for pan, tilt and orbit; null when the movement is said by the composition.
+/// `pan`, `pan left 30`, `tilt up 15`, `orbit right 45`, `follow`, `track left 3m`, `zoom in to close`. <see cref="Amount"/>
+/// is metres for dolly, truck, crane and track, degrees for pan, tilt and orbit; null when the movement is said by the
+/// composition (a zoom is always said by the size).
 /// </summary>
-public sealed record MoveSyntax(TextSpan Span, MoveKind Kind, MoveWay Way, double? Amount, Located<ShotSize>? ToSize, Located<ShotAngle>? ToAngle);
+public sealed record MoveSyntax(TextSpan Span, MoveKind Kind, MoveWay Way, double? Amount, Located<ShotSize>? ToSize, Located<ShotAngle>? ToAngle)
+{
+    /// <summary>`pan to metan`: whom the camera turns to, from what the shot looks at first (DESIGN.md 8.8).</summary>
+    public IReadOnlyList<LookTarget> To { get; init; } = [];
+}
 
 /// <summary>`over bob` or `over bob.left`: over whose shoulder, and which (right when not said).</summary>
 public sealed record OverSyntax(TextSpan Span, Located<string> Name, Located<string>? Shoulder);

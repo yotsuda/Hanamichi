@@ -12,7 +12,8 @@ the dance; songs need the Lily# extension.
   or seconds), what it looks at (dancers, a part of one such as `alice.face`, or a thing of the set) and the
   side it is seen from. The camera is placed from the figures' joints: as close as the lens allows with
   everything the size frames in the picture at every frame.
-- The camera moves: `dolly`, `truck`, `crane`, `pan`, `tilt`, `orbit`, `follow`; over a shoulder (`over bob`);
+- The camera moves: `dolly`, `truck`, `crane`, `pan`, `tilt`, `orbit`, `follow`, `track` (past the subject, turning to
+  keep it), `zoom` (from far to a face), `pan to` (from one singer to the other); over a shoulder (`over bob`);
   placed by hand (`at X Y Z`, `lens 50`).
 - The line of action: inferred from the shots or written (`line alice bob`), kept from cut to cut, crossed on
   purpose with `cross`.

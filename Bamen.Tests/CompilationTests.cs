@@ -153,7 +153,7 @@ public class CompilationTests
         var c = Compile("""
             dance "d.shosa"
             camera 1
-            shot 1 wide wide zoom bars 1-8 look alice
+            shot 1 wide wide swoop bars 1-8 look alice
             shot x
             title "open
             """);

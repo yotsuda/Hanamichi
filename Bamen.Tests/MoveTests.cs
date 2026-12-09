@@ -65,6 +65,7 @@ public class MoveTests
         {
             "dolly in", "dolly out", "dolly in to close", "dolly out 0.5m", "truck left", "truck right 1m", "crane up", "crane down to low",
             "crane up 1m", "pan", "pan left 30", "tilt", "tilt up 15", "orbit left", "orbit right 45", "follow",
+            "track left", "track right 3m", "zoom in", "zoom out to wide", "pan to bob",
         })
         {
             var tree = SyntaxTree.Parse($"shot 1 medium 2s look alice {clause}");
@@ -169,6 +170,57 @@ public class MoveTests
         var crane = Compile("shot 1 medium bars 1-4 look alice crane up", Still).Cameras[0];
         Assert.True(crane.End.Position.Y > crane.Start.Position.Y + 0.5);
         Assert.InRange(crane.End.Pitch, -31, -29);   // it ends at the high angle
+    }
+
+    /// <summary>alice and carol side by side, 2.5 m apart, facing the audience.</summary>
+    private static readonly Dance Pair = Dance(("alice", _ => Pose(-1.25, 0)), ("carol", _ => Pose(1.25, 0)));
+
+    [Fact]
+    public void ATrackGoesPastTurningToKeepTheSubject()
+    {
+        // DESIGN.md 8.8: 2 m to the camera's right, the fixed camera in the middle of it, always aiming at alice, the lens
+        // the same all the way.
+        var c = Compile("shot 1 medium bars 1-4 look alice track right 2m", Still);
+        NoErrors(c);
+        var camera = c.Cameras[0];
+        Assert.Equal(2, (camera.End.Position - camera.Start.Position).Length, 3);
+        Assert.True((camera.End.Position - camera.Start.Position).Dot(camera.Start.Right) > 0);   // to its right
+        Assert.All(camera.Poses, p => Assert.Equal(camera.Start.FocalLength, p.FocalLength, 9));
+        foreach (var pose in camera.Poses)
+            Assert.InRange(pose.Project(Joint(Still, "alice", 0, "chest")).X, -0.2, 0.2);
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "BM3003");
+        // Without an amount, as far as the camera stands from her: a bold move.
+        var bold = Compile("shot 1 medium bars 1-4 look alice track left", Still).Cameras[0];
+        Assert.True((bold.End.Position - bold.Start.Position).Length >= 1.5);
+    }
+
+    [Fact]
+    public void AZoomChangesTheLensWhereTheCameraStands()
+    {
+        var c = Compile("shot 1 wide bars 1-4 look alice zoom in to close", Still);
+        NoErrors(c);
+        var camera = c.Cameras[0];
+        Assert.All(camera.Poses, p => Assert.True((p.Position - camera.Start.Position).Length < 1e-9));
+        Assert.True(camera.End.FocalLength > camera.Start.FocalLength * 2.5);
+        Assert.InRange(camera.End.Project(Joint(Still, "alice", 0, "head")).Y, -0.6, 0.9);   // her face fills the close shot
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "BM3003");   // the feet leave on purpose
+        Assert.Contains("BM1017", Compile("shot 1 close bars 1-4 look alice zoom in", Still).Diagnostics.Select(d => d.Code));
+        Assert.Contains("BM1018", Compile("shot 1 medium bars 1-4 look alice zoom in to wide", Still).Diagnostics.Select(d => d.Code));
+    }
+
+    [Fact]
+    public void APanToTurnsFromOneToTheOther()
+    {
+        // DESIGN.md 8.8: from where it stands it holds on alice, turns to carol and holds on her, each the size of the shot.
+        var c = Compile("shot 1 medium bars 1-4 look alice pan to carol", Pair);
+        NoErrors(c);
+        var camera = c.Cameras[0];
+        Assert.All(camera.Poses, p => Assert.True((p.Position - camera.Start.Position).Length < 1e-9));
+        Assert.InRange(camera.Start.Project(Joint(Pair, "alice", 0, "chest")).X, -0.25, 0.25);
+        Assert.InRange(camera.End.Project(Joint(Pair, "carol", 0, "chest")).X, -0.25, 0.25);
+        Assert.True(Math.Abs(camera.Start.Project(Joint(Pair, "carol", 0, "chest")).X) > 0.6);   // she is not in the middle at first
+        Assert.DoesNotContain(c.Diagnostics, d => d.Code == "BM3003");
+        Assert.Contains("BM1007", Compile("shot 1 medium bars 1-4 look alice pan to nobody", Pair).Diagnostics.Select(d => d.Code));
     }
 
     [Fact]

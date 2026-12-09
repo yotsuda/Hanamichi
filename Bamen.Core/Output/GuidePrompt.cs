@@ -190,6 +190,8 @@ public static class GuidePrompt
             MoveKind.Tilt => $"the camera tilts {way}",
             MoveKind.Orbit => $"the camera orbits {way} around {subject}",
             MoveKind.Follow => $"tracking shot, the camera follows {subject}",
+            MoveKind.Track => $"the camera tracks {way} quickly past {subject}, keeping them in frame",
+            MoveKind.Zoom => $"the camera zooms {way}",
             _ => "static camera",
         };
     }

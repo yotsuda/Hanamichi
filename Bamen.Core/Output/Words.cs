@@ -50,10 +50,12 @@ public static class Words
             words.Add("to " + Of(size.Value));
         if (move.ToAngle is { } angle)
             words.Add("to " + Of(angle.Value));
+        if (move.To.Count > 0)
+            words.Add("to " + string.Join(" ", move.To.Select(t => t.Part is { } p ? $"{t.Name.Value}.{p.Value}" : t.Name.Value)));
         if (move.Amount is { } amount)
         {
             string n = Math.Round(amount, 3).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            words.Add(move.Kind is MoveKind.Dolly or MoveKind.Truck or MoveKind.Crane ? n + "m" : n);
+            words.Add(move.Kind is MoveKind.Dolly or MoveKind.Truck or MoveKind.Crane or MoveKind.Track ? n + "m" : n);
         }
         return string.Join(" ", words);
     }

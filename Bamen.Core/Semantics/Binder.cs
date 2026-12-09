@@ -48,6 +48,9 @@ public sealed record BoundShot(
     bool Cross = false)
 {
     public double Length => End - Start;
+
+    /// <summary>`pan to metan`: whom the camera turns to during the shot, from <see cref="Look"/> (empty for every other shot).</summary>
+    public IReadOnlyList<BoundTarget> PanTo { get; init; } = [];
 }
 
 /// <summary>
@@ -154,7 +157,8 @@ public static class Binder
             if (shot.LookSpan is null)
                 Say("BM1006", DiagnosticSeverity.Error, shot.Number.Span, $"Shot {shot.Number.Value} looks at nothing: look alice, or look alice.face.");
 
-            var targets = dance is null ? [] : BindTargets(shot, dance, set, Say);
+            var targets = dance is null ? [] : BindTargets(shot.Look, dance, set, Say);
+            var panTo = dance is null || shot.Move is not { To.Count: > 0 } pan ? [] : BindTargets(pan.To, dance, set, Say);
             if (shot.Size is { Value: ShotSize.Insert } insert && targets.Any(x => x is { IsThing: false, Part: null }))
                 Say("BM1029", DiagnosticSeverity.Error, insert.Span, "`insert` fills the picture with a thing or a part of someone (look letter, look hanako.hands), not a whole person: medium or close.");
             var span = Time(shot, dance, song, previousEnd, Say);
@@ -183,7 +187,7 @@ public static class Binder
             if (span is { } s && (shot.Size is not null || shot.At is not null) && cameraOk && (shot.Over is null || over is not null))
                 shots.Add(new BoundShot(shot.Number.Value, shot.Size?.Value, shot.Angle?.Value ?? ShotAngle.Eye, shot.Side?.Value ?? ShotSide.Front,
                     s.Start, s.End, targets, shot, shot.Move, over,
-                    shot.At is { } at ? new Vec3(at.X, at.Y, at.Z) : null, shot.Lens?.Value, shot.Cross is not null));
+                    shot.At is { } at ? new Vec3(at.X, at.Y, at.Z) : null, shot.Lens?.Value, shot.Cross is not null) { PanTo = panTo });
         }
 
         if (song && casts.Count == 0 && dance is not null && previous is not null && previousEnd is { } last && last < dance.TotalSeconds - 1e-3)
@@ -313,8 +317,9 @@ public static class Binder
         if (shot.Move is not { } move || size is null)
             return ok;
 
-        if (move.Kind == MoveKind.Dolly && move.Amount is null)
+        if (move.Kind is MoveKind.Dolly or MoveKind.Zoom && move.Amount is null)
         {
+            string name = move.Kind == MoveKind.Zoom ? "zoom" : "dolly";
             int from = Rank(size.Value);
             if (move.ToSize is { } to)
             {
@@ -322,14 +327,16 @@ public static class Binder
                 if (move.Way == MoveWay.In ? target <= from : target >= from)
                 {
                     say("BM1018", DiagnosticSeverity.Error, to.Span, move.Way == MoveWay.In
-                        ? $"`dolly in` goes to a closer size than {Words.Of(size.Value)}."
-                        : $"`dolly out` goes to a wider size than {Words.Of(size.Value)}.");
+                        ? $"`{name} in` goes to a closer size than {Words.Of(size.Value)}."
+                        : $"`{name} out` goes to a wider size than {Words.Of(size.Value)}.");
                     ok = false;
                 }
             }
             else if (move.Way == MoveWay.In ? from == 2 : from == 0)
             {
-                say("BM1017", DiagnosticSeverity.Error, move.Span, move.Way == MoveWay.In
+                say("BM1017", DiagnosticSeverity.Error, move.Span, move.Kind == MoveKind.Zoom
+                    ? (move.Way == MoveWay.In ? "Nothing is closer than close: start the zoom wider (wide … zoom in to close)." : "Nothing is wider than wide: start the zoom closer (close … zoom out to wide).")
+                    : move.Way == MoveWay.In
                     ? "Nothing is closer than close: say how far, dolly in 0.5m."
                     : "Nothing is wider than wide: say how far, dolly out 1m.");
                 ok = false;
@@ -404,11 +411,11 @@ public static class Binder
         return new BoundOver(over.Name.Value, left, over.Span, over.Shoulder is not null);
     }
 
-    private static List<BoundTarget> BindTargets(ShotSyntax shot, Dance dance, Scene set, Action<string, DiagnosticSeverity, TextSpan, string> say)
+    private static List<BoundTarget> BindTargets(IReadOnlyList<LookTarget> look, Dance dance, Scene set, Action<string, DiagnosticSeverity, TextSpan, string> say)
     {
         var targets = new List<BoundTarget>();
         var names = dance.Figures.Select(f => f.Name).ToList();
-        foreach (var target in shot.Look)
+        foreach (var target in look)
         {
             if (!names.Contains(target.Name.Value) && set.HasThing(target.Name.Value))
             {

@@ -183,8 +183,13 @@ public static class CameraSolver
         public bool WholeFigure => Shot.Look.Any(t => t.Part is null && !t.IsThing);
     }
 
+    /// <summary>The share of a `pan to` shot spent on the first subject, and where the turn to the second ends (DESIGN.md 8.8).</summary>
+    public const double PanToTurns = 0.3, PanToTurned = 0.7;
+
     public static SolvedCamera SolveShot(BoundShot shot, Dance dance, List<Diagnostic> diagnostics, LineOfAction? line = null, Scene? set = null)
     {
+        if (shot.Move is { Kind: MoveKind.Pan } && shot.PanTo.Count > 0)
+            return SolvePanTo(shot, dance, diagnostics, line, set);
         set ??= Scene.Empty;
         var joints = new JointNames(dance);
         var (first, last) = dance.FramesOf(shot.Start, shot.End);
@@ -288,6 +293,8 @@ public static class CameraSolver
         {
             MoveKind.Dolly => Dolly(s, start, move, diagnostics),
             MoveKind.Truck => Truck(start, move),
+            MoveKind.Track => Track(s, start, move),
+            MoveKind.Zoom => Zoom(s, start, move),
             MoveKind.Crane => Crane(s, start, move, diagnostics),
             MoveKind.Orbit => Orbit(start, move),
             _ => Turn(start, move),   // pan and tilt by an amount
@@ -296,6 +303,32 @@ public static class CameraSolver
         for (int i = 0; i < s.Count; i++)
             poses.Add(path(Ease(s.Count == 1 ? 1 : (double)i / (s.Count - 1))));
         return new SolvedCamera(shot, poses, pitch, front, first, last);
+    }
+
+    /// <summary>
+    /// `look zundamon pan to metan` (DESIGN.md 8.8): the camera stands between where each would be shot alone at the shot's
+    /// size and side, holds on the first, turns to the second (from <see cref="PanToTurns"/> to <see cref="PanToTurned"/> of
+    /// the shot, eased) and holds on it; the lens changes with the turn so that each is the size the shot says.
+    /// </summary>
+    private static SolvedCamera SolvePanTo(BoundShot shot, Dance dance, List<Diagnostic> diagnostics, LineOfAction? line, Scene? set)
+    {
+        var alone = shot with { Move = null, PanTo = [] };
+        var a = SolveShot(alone, dance, diagnostics, line, set);
+        var b = SolveShot(alone with { Look = shot.PanTo }, dance, [], line, set);
+        var from = a.Start;
+        var to = b.Start;
+        var at = Lerp(from.Position, to.Position, 0.5);
+        double lensA = from.FocalLength * (from.Aim - at).Length / Math.Max(1e-6, (from.Aim - from.Position).Length);
+        double lensB = to.FocalLength * (to.Aim - at).Length / Math.Max(1e-6, (to.Aim - to.Position).Length);
+        var poses = new List<CameraPose>();
+        int count = Math.Max(1, a.LastFrame - a.FirstFrame + 1);
+        for (int i = 0; i < count; i++)
+        {
+            double t = count == 1 ? 1 : (double)i / (count - 1);
+            double k = Ease(Math.Clamp((t - PanToTurns) / (PanToTurned - PanToTurns), 0, 1));
+            poses.Add(CameraPose.LookAt(at, Lerp(from.Aim, to.Aim, k), lensA * Math.Pow(lensB / lensA, k)));
+        }
+        return new SolvedCamera(shot, poses, a.Pitch, a.Facing, a.FirstFrame, a.LastFrame);
     }
 
     /// <summary>Slow out, slow in (DESIGN.md 4.2, point 3): 0 to 1 as t goes 0 to 1, still at both ends.</summary>
@@ -539,6 +572,56 @@ public static class CameraSolver
         double metres = move.Amount ?? distance * SolvedCamera.SensorWidth / start.FocalLength / 3;
         var delta = start.Right * (move.Way == MoveWay.Right ? metres : -metres);
         return t => start with { Position = start.Position + delta * t, Aim = start.Aim + delta * t };
+    }
+
+    /// <summary>
+    /// `track left`, `track right 3m` (DESIGN.md 8.8): sideways past the subject on a straight line, turning to keep it in
+    /// the picture. The line has the fixed camera in its middle (from half the way to one side to half the way to the
+    /// other). It aims at the middle of what the size frames, from its lowest point to its highest (a medium two-shot is
+    /// as far away as its width asks: aimed as the fixed camera is, its people sat low in the picture). The lens stays.
+    /// Without an amount, as far as the camera stands from the subject, and 1.5 m at least: a bold move.
+    /// </summary>
+    private static Func<double, CameraPose> Track(Setup s, CameraPose start, MoveSyntax move)
+    {
+        var points = s.All.ToList();
+        double low = points.Count > 0 ? points.Min(p => p.P.Y - p.R) : start.Aim.Y, high = points.Count > 0 ? points.Max(p => p.P.Y + p.R) : start.Aim.Y;
+        var pivot = start.Aim with { Y = (low + high) / 2 };
+        double metres = move.Amount ?? Math.Max(1.5, (pivot - start.Position).Flat.Length);
+        var across = start.Right.Flat.Normalized() * (move.Way == MoveWay.Right ? metres : -metres);
+        return t => CameraPose.LookAt(start.Position + across * (t - 0.5), pivot, start.FocalLength);
+    }
+
+    /// <summary>
+    /// `zoom in`, `zoom in to close`, `zoom out to wide` (DESIGN.md 8.8): the camera stays where the shot's size puts it and
+    /// changes its lens, turning to where the size it ends at frames the subject. The lens goes in equal ratios (a zoom
+    /// that looks even), from the shot's to the one that frames the next size (or the one after `to`) from here.
+    /// </summary>
+    private static Func<double, CameraPose> Zoom(Setup s, CameraPose start, MoveSyntax move)
+    {
+        var to = move.ToSize?.Value ?? Step(s.Size, move.Way == MoveWay.In ? 1 : -1);
+        var points = FramedPerFrame(s.Shot, s.Dance, s.First, s.Last, to, s.Joints, s.Set).SelectMany(f => f).ToList();
+        var sized = FixedPose(s, to, start.Pitch, start.FocalLength, points, null, null).Pose;
+        var centre = Centre(points);
+        double from = start.FocalLength;
+        double guess = Math.Clamp(from * (centre - start.Position).Length / Math.Max(1e-6, (centre - sized.Position).Length), 10, 400);
+        // What it ends looking at: the point the camera of that size aims at, seen from here.
+        var aim = sized.Aim;
+        // Zooming in, the longest lens up to that guess that still has all the size frames in the picture at every frame.
+        double end = guess;
+        if (move.Way == MoveWay.In && !Fits(CameraPose.LookAt(start.Position, aim, guess), points, Fill(to)))
+        {
+            double low = from, high = guess;
+            for (int i = 0; i < 30; i++)
+            {
+                double mid = (low + high) / 2;
+                if (Fits(CameraPose.LookAt(start.Position, aim, mid), points, Fill(to)))
+                    low = mid;
+                else
+                    high = mid;
+            }
+            end = low;
+        }
+        return t => CameraPose.LookAt(start.Position, Lerp(start.Aim, aim, t), from * Math.Pow(end / from, t));
     }
 
     /// <summary>

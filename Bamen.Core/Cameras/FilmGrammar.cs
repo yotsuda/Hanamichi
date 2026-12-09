@@ -103,7 +103,17 @@ public static class FilmGrammar
     {
         var shot = camera.Shot;
         var size = shot.Size ?? ShotSize.Medium;
-        foreach (var target in shot.Look)
+        // A dolly or a zoom said by the size ends closer: what that size frames is what must stay in (a wide shot that zooms
+        // in to close loses the feet on purpose).
+        if (shot.Move is { Kind: MoveKind.Dolly or MoveKind.Zoom, Way: MoveWay.In, Amount: null } closer)
+            size = closer.ToSize?.Value ?? (size == ShotSize.Wide ? ShotSize.Medium : ShotSize.Close);
+        // A `pan to` shot (DESIGN.md 8.8) keeps the first subject in until it turns, and the one it turns to from when it has.
+        int count = camera.LastFrame - camera.FirstFrame;
+        int turns = camera.FirstFrame + (int)(count * CameraSolver.PanToTurns), turned = camera.FirstFrame + (int)Math.Ceiling(count * CameraSolver.PanToTurned);
+        var watched = shot.PanTo.Count == 0
+            ? shot.Look.Select(t => (Target: t, From: int.MinValue, To: int.MaxValue))
+            : shot.Look.Select(t => (Target: t, From: int.MinValue, To: turns)).Concat(shot.PanTo.Select(t => (Target: t, From: turned, To: int.MaxValue)));
+        foreach (var (target, watchFrom, watchTo) in watched)
         {
             // A thing (M3): its middle must stay in the picture.
             var figure = target.IsThing ? null : dance.Figures.First(f => f.Name == target.Figure);
@@ -115,6 +125,8 @@ public static class FilmGrammar
                 : figure.Joint(frame, j);
             bool Out(int frame)
             {
+                if (frame < watchFrom || frame > watchTo)
+                    return false;
                 var pose = camera.PoseAt(frame);
                 foreach (int j in kept)
                 {

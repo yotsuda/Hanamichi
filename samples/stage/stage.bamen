@@ -30,27 +30,41 @@ cue 11 Bridge     wash 40% purple fade 2s; beam off fade 1s; pin on zundamon met
 cue 12 Final      wash 75% white; beam 100% pink tilt 40 sweep 1bar delay 1/8; pin off; screen pink pulse beat; floor hearts
 cue 13 Coda       wash 50% warm fade 3s; beam 60% amber on zundamon metan fade 2s; pin on zundamon metan full; screen 30% amber still; floor stars
 
-// The shots, section by section.
-shot 1  wide   high bars 1-4    look zundamon metan  dolly in 1m
-shot 2  medium      bars 5-6    look zundamon
-shot 3  medium      bars 7-8    look metan
-shot 4  close       bars 9-10   look zundamon  follow
-shot 5  close       bars 11-12  look metan  follow
-shot 6  wide   low  bars 13-16  look zundamon metan
-shot 7  medium      bars 17-18  look zundamon metan  from front-left
-shot 8  wide        bars 19-20  look zundamon metan  crane up
-shot 9  medium      bars 21-22  look zundamon  from front-left
-shot 10 medium      bars 23-24  look metan  from front-right
-shot 11 wide        bars 25-28  look zundamon metan  dolly in
-shot 12 wide   high bars 29-32  look zundamon metan  orbit right 60
-shot 13 close  low  bars 33-34  look zundamon  follow
-shot 14 close  low  bars 35-36  look metan  follow
-shot 15 medium      bars 37-38  look zundamon metan
-shot 16 medium      bars 39-40  look zundamon  over metan
-shot 17 medium      bars 41-42  look metan  over zundamon
-shot 18 wide        bars 43-44  look zundamon metan  dolly out 1.5m
-shot 19 medium low  bars 45-48  look zundamon metan  from front-left
-shot 20 wide   high bars 49-50  look zundamon metan  orbit right 60
-shot 21 close       bars 51-52  look zundamon  follow
-shot 22 close       bars 53-54  look metan  follow
-shot 23 wide        bars 55-58  look zundamon metan  dolly out 2m
+// The shots, section by section. The camera moves boldly where the song lifts (a zoom from far into a chorus, tracks past
+// the singers, a pan from one singer to the other where the line passes between them) and holds still in the bridge.
+shot 1  wide   high bars 1-4    look zundamon metan  crane down to eye
+// Verse 1: they trade lines two bars each.
+shot 2  medium      bars 5-6    look zundamon  track right
+shot 3  close       bars 7-8    look metan  follow
+shot 4  close       bars 9      look zundamon  follow
+shot 5  medium      bars 10-11  look zundamon  pan to metan
+shot 6  close       bars 12     look metan  follow
+// Chorus.
+shot 7  wide        bars 13-14  look zundamon  zoom in to close
+shot 8  medium      bars 15-16  look zundamon metan  track left
+shot 9  close  low  bars 17-18  look zundamon  pan to metan
+shot 10 wide   high bars 19-20  look zundamon metan  orbit right 45
+// Verse 2.
+shot 11 medium      bars 21-22  look zundamon  from front-left
+shot 12 medium      bars 23-24  look metan  track left
+shot 13 wide        bars 25     look zundamon metan
+shot 14 medium      bars 26-27  look zundamon  pan to metan
+shot 15 close       bars 28     look metan  follow
+// Chorus, again.
+shot 16 wide   low  bars 29-30  look zundamon metan  track right
+shot 17 close       bars 31-32  look zundamon  follow
+shot 18 close       bars 33-34  look metan  follow
+shot 19 medium      bars 35-36  look zundamon metan  orbit left 60
+// Bridge: slower, the camera mostly still.
+shot 20 wide   high bars 37-40  look zundamon metan  crane down to eye
+shot 21 medium      bars 41-42  look zundamon  over metan
+shot 22 medium      bars 43-44  look metan  over zundamon
+// Final chorus.
+shot 23 wide        bars 45-46  look metan  zoom in to close
+shot 24 medium      bars 47-48  look zundamon metan  track right
+shot 25 close       bars 49-50  look zundamon  pan to metan
+shot 26 wide   high bars 51-52  look zundamon metan  orbit right 45
+shot 27 close       bars 53     look zundamon  follow
+shot 28 close       bars 54     look metan  follow
+// Coda.
+shot 29 medium      bars 55-58  look zundamon metan  zoom out to wide

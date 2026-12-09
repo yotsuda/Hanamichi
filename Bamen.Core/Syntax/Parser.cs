@@ -25,7 +25,8 @@ internal sealed partial class Parser
     internal static readonly Dictionary<string, MoveKind> Moves = new()
     {
         ["dolly"] = MoveKind.Dolly, ["truck"] = MoveKind.Truck, ["crane"] = MoveKind.Crane, ["pan"] = MoveKind.Pan,
-        ["tilt"] = MoveKind.Tilt, ["orbit"] = MoveKind.Orbit, ["follow"] = MoveKind.Follow,
+        ["tilt"] = MoveKind.Tilt, ["orbit"] = MoveKind.Orbit, ["follow"] = MoveKind.Follow, ["track"] = MoveKind.Track,
+        ["zoom"] = MoveKind.Zoom,
     };
 
     /// <summary>The words that begin a clause of a shot: `look` stops at them.</summary>
@@ -358,6 +359,7 @@ internal sealed partial class Parser
         double? amount = null;
         Located<ShotSize>? toSize = null;
         Located<ShotAngle>? toAngle = null;
+        List<LookTarget> to = [];
 
         // Metres for dolly, truck and crane: `0.5m`. A bare number is a slip worth naming.
         bool Metres()
@@ -432,6 +434,41 @@ internal sealed partial class Parser
                 }
                 Metres();
                 break;
+            case MoveKind.Track:
+                way = Way(("left", MoveWay.Left), ("right", MoveWay.Right));
+                if (way == MoveWay.None)
+                {
+                    Error("BM0002", Here, "`track` is followed by `left` or `right` (the camera's own): track left, track right 3m.");
+                    return null;
+                }
+                Metres();
+                break;
+            case MoveKind.Zoom:
+                way = Way(("in", MoveWay.In), ("out", MoveWay.Out));
+                if (way == MoveWay.None)
+                {
+                    Error("BM0002", Here, "`zoom` is followed by `in` or `out`: zoom in, zoom in to close, zoom out to wide.");
+                    return null;
+                }
+                if (TakeWord("to"))
+                {
+                    if (Current.Kind == TokenKind.Word && Sizes.TryGetValue(Current.Text, out var zs))
+                    {
+                        toSize = new Located<ShotSize>(zs, Current.Span);
+                        end = Current.Span.End;
+                        _at++;
+                    }
+                    else
+                    {
+                        Error("BM0002", Here, "`to` is followed by the size the zoom ends at: wide, medium or close.");
+                    }
+                }
+                else if (Current.Kind == TokenKind.Metres)
+                {
+                    Error("BM0002", Current.Span, "A zoom is said by the size it ends at, not metres: zoom in, zoom in to close.");
+                    _at++;
+                }
+                break;
             case MoveKind.Crane:
                 way = Way(("up", MoveWay.Up), ("down", MoveWay.Down));
                 if (way == MoveWay.None)
@@ -456,6 +493,16 @@ internal sealed partial class Parser
                 {
                     Metres();
                 }
+                break;
+            case MoveKind.Pan when Current.Kind == TokenKind.Word && Current.Text == "to":
+                // `pan to metan`: from what the shot looks at to whom it names.
+                _at++;
+                way = MoveWay.None;
+                to = ParseTargets();
+                if (to.Count == 0)
+                    Error("BM0002", Here, "`pan to` is followed by whom the camera turns to: look zundamon pan to metan.");
+                else
+                    end = to[^1].Span.End;
                 break;
             case MoveKind.Pan:
             case MoveKind.Tilt:
@@ -485,7 +532,7 @@ internal sealed partial class Parser
                 way = MoveWay.None;
                 break;
         }
-        return new MoveSyntax(TextSpan.FromBounds(keyword.Span.Start, end), kind, way, amount, toSize, toAngle);
+        return new MoveSyntax(TextSpan.FromBounds(keyword.Span.Start, end), kind, way, amount, toSize, toAngle) { To = to };
     }
 
     /// <summary>`over bob` or `over bob.left`.</summary>
