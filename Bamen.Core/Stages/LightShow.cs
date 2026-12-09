@@ -73,16 +73,20 @@ public sealed class LightShow
 
     private readonly LightLook[][] _looks;
     private readonly (double Level, Vec3 Colour)[] _screen;
-    private readonly double[] _beats;
+    private readonly double[] _beats, _bars;
 
-    public LightShow(double fps, IReadOnlyList<FixtureUnit> units, LightLook[][] looks, (double Level, Vec3 Colour)[] screen, double[] beats)
+    public LightShow(double fps, IReadOnlyList<FixtureUnit> units, LightLook[][] looks, (double Level, Vec3 Colour)[] screen, double[] beats, double[] bars)
     {
         Fps = fps;
         Units = units;
         _looks = looks;
         _screen = screen;
         _beats = beats;
+        _bars = bars;
     }
+
+    /// <summary>The song's bar (from 0) at a frame, with how far into it: 2.5 is halfway through the third bar.</summary>
+    public double BarAt(int frame) => _bars[Math.Clamp(frame, 0, Frames - 1)];
 
     /// <summary>The song's beat (counted from 0) at a frame: what moves on the beat moves with the song, its tempo changes too.</summary>
     public double BeatAt(int frame) => _beats[Math.Clamp(frame, 0, Frames - 1)];
@@ -141,6 +145,8 @@ public sealed class LightShow
         }
         var screenLooks = new (double, Vec3)[frames];
         var beats = new double[frames];
+        var bars = new double[frames];
+        int bar = 0;
         double screenLevel = screen is null ? 0 : 1;
         var screenColour = screen?.Colour ?? new Vec3(1, 1, 1);
         LightEffect? screenEffect = null;
@@ -201,6 +207,16 @@ public sealed class LightShow
             double beat = dance?.BeatAt(seconds) ?? seconds * 2;
             double beatsPerFrame = (dance?.BeatAt(seconds + 1 / fps) ?? (seconds + 1 / fps) * 2) - beat;
             beats[f] = beat;
+            if (dance is not null)
+            {
+                // The bar, from 0, and how far into it: what flashes on the bar's first beat.
+                while (dance.BeatAtBar(bar + 2) <= beat + 1e-9)
+                    bar++;
+                double from = dance.BeatAtBar(bar + 1), to = dance.BeatAtBar(bar + 2);
+                bars[f] = bar + (beat - from) / Math.Max(1e-9, to - from);
+            }
+            else
+                bars[f] = beat / 4;
             for (int u = 0; u < units.Count; u++)
             {
                 var s = states[u];
@@ -224,7 +240,7 @@ public sealed class LightShow
             }
             screenLooks[f] = (level, colour);
         }
-        return new LightShow(fps, units, looks, screenLooks, beats);
+        return new LightShow(fps, units, looks, screenLooks, beats, bars);
     }
 
     private static double Smooth(double k)

@@ -47,11 +47,15 @@ public sealed record LightEffectSyntax(TextSpan Span, Located<string> Kind, Note
 public sealed record AimSyntax(TextSpan Span, IReadOnlyList<LookTarget> People, Located<string>? Size, double? X, double? Z);
 
 /// <summary>
-/// One change of a cue: a group (`wash`), one of it (`beam.3`), `all`, `screen` or `blackout`, and what changes: its level
+/// One change of a cue: a group (`wash`), one of it (`beam.3`), `all`, `screen`, `floor` or `blackout`, and what changes: its level
 /// (`80%`, `off`), colour, aim, pan, tilt, zoom, an effect or `still`, its fade and the delay from one unit to the next.
 /// </summary>
 public sealed record LightChangeSyntax(TextSpan Span, Located<string> Group, int? Unit, double? Level, ColourSyntax? Colour, AimSyntax? Aim,
-    double? Pan, double? Tilt, double? Zoom, LightEffectSyntax? Effect, bool Still, double? Fade, NoteLength? Delay);
+    double? Pan, double? Tilt, double? Zoom, LightEffectSyntax? Effect, bool Still, double? Fade, NoteLength? Delay)
+{
+    /// <summary>`floor hearts`: the floor's LED pattern from this cue on (only with the group `floor`).</summary>
+    public Located<string>? Pattern { get; init; }
+}
 
 /// <summary>`cue 2 Chorus wash 80% white; beam magenta sweep 1bar`: from that moment, the changes; the rest stays as it was.</summary>
 public sealed record CueSyntax(TextSpan Span, Located<int> Number, ShotTime? Time, IReadOnlyList<LightChangeSyntax> Changes);

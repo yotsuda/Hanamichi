@@ -75,6 +75,9 @@ public sealed class Stage
     /// <summary>`starcloth`: the colour of its LEDs, or null when the back wall is plain.</summary>
     public Vec3? Starcloth { get; }
 
+    /// <summary>`cue … floor hearts`: the seconds the floor's pattern changes and the pattern from then on, in order of time.</summary>
+    public IReadOnlyList<(double Seconds, string Pattern)> FloorChanges { get; init; } = [];
+
     public IReadOnlyList<Truss> Trusses { get; }
     public IReadOnlyList<FixtureGroup> Groups { get; }
     public IEnumerable<FixtureUnit> Units => Groups.SelectMany(g => g.Units);

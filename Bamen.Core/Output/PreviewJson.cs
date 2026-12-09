@@ -250,6 +250,16 @@ public static class PreviewJson
         w.WriteString("colour", Stages.LightColours.Hex(stage.Floor.Colour));
         if (stage.Floor.Pattern is { } pattern)
             w.WriteString("pattern", pattern);
+        // The cues that change the pattern: [seconds, pattern] in order of time.
+        w.WriteStartArray("changes");
+        foreach (var (seconds, next) in stage.FloorChanges)
+        {
+            w.WriteStartArray();
+            w.WriteNumberValue(R(seconds));
+            w.WriteStringValue(next);
+            w.WriteEndArray();
+        }
+        w.WriteEndArray();
         w.WriteEndObject();
         w.WriteNumber("haze", R(stage.Haze));
         if (stage.Starcloth is { } star)
@@ -258,6 +268,11 @@ public static class PreviewJson
         w.WriteStartArray("beats");
         for (int f = 0; f < show.Frames; f++)
             w.WriteNumberValue(Math.Round(show.BeatAt(f), 3));
+        w.WriteEndArray();
+        // The bar at each frame (from 0, with how far into it), for what flashes on a bar's first beat.
+        w.WriteStartArray("bars");
+        for (int f = 0; f < show.Frames; f++)
+            w.WriteNumberValue(Math.Round(show.BarAt(f), 3));
         w.WriteEndArray();
         w.WriteNumber("fps", R(show.Fps));
         if (stage.Screen is { } screen)

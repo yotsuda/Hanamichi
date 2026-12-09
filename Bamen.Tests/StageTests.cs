@@ -247,6 +247,23 @@ public class StageTests
     }
 
     [Fact]
+    public void ACueChangesTheFloorsPattern()
+    {
+        // Every time its section comes (both choruses); the floor keeps the screen's colour and level, so a level is an error.
+        var c = Compile(Rig + "floor gloss black pattern stars\nscreen back blue\ncue 1 Chorus floor hearts; screen magenta\ncue 2 Verse floor rings\nshot 1 wide bars 1-2 look a\n");
+        Assert.Empty(c.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.Code + " " + d.Message));
+        Assert.Equal([(8.0, "hearts"), (16.0, "rings"), (24.0, "hearts")], c.Bound.Stage!.FloorChanges);
+        using var document = System.Text.Json.JsonDocument.Parse(Bamen.Core.Output.PreviewJson.Write(c));
+        var changes = document.RootElement.GetProperty("stage").GetProperty("floor").GetProperty("changes");
+        Assert.Equal(3, changes.GetArrayLength());
+        Assert.Equal("rings", changes[1][1].GetString());
+
+        Assert.Contains("BM1048", Compile(Rig + "cue 1 bars 1 floor hearts 50%\nshot 1 wide bars 1-2 look a\n").Diagnostics.Select(d => d.Code));
+        Assert.Contains("BM1048", Compile(Rig + "cue 1 bars 1 floor\nshot 1 wide bars 1-2 look a\n").Diagnostics.Select(d => d.Code));
+        Assert.Contains("BM1047", Compile(Rig + "fixture floor x2 led on front\nshot 1 wide bars 1-2 look a\n").Diagnostics.Select(d => d.Code));
+    }
+
+    [Fact]
     public void TheFloorsPatternAndTheStarclothAreRead()
     {
         var c = Compile(Rig + "floor gloss black pattern rings\nstarcloth warm\nscreen back blue\nshot 1 wide bars 1-2 look a\n");
@@ -264,7 +281,12 @@ public class StageTests
         var beats = json.GetProperty("beats");
         Assert.Equal(0.2, beats[1].GetDouble() - beats[0].GetDouble(), 3);
 
-        Assert.Contains("BM0002", Compile(Rig + "floor gloss black pattern hearts\nshot 1 wide bars 1-2 look a\n").Diagnostics.Select(d => d.Code));
+        // The bar at every frame: 4 beats a bar, so a fifth of a beat a frame is a twentieth of a bar.
+        var bars = json.GetProperty("bars");
+        Assert.Equal(0.05, bars[1].GetDouble() - bars[0].GetDouble(), 3);
+        Assert.Equal(2.0, bars[40].GetDouble(), 3);   // 4 s in: the third bar begins
+
+        Assert.Contains("BM0002", Compile(Rig + "floor gloss black pattern clouds\nshot 1 wide bars 1-2 look a\n").Diagnostics.Select(d => d.Code));
         Assert.Contains("BM1046", Compile(Rig + "starcloth\nstarcloth\nshot 1 wide bars 1-2 look a\n").Diagnostics.Select(d => d.Code));
     }
 

@@ -17,18 +17,18 @@ fixture pin     followspot at 0 12 up 4
 
 // The cues: a section name is every time it comes (both choruses).
 cue 1  Intro      wash 70% blue fade 2s; beam 60% uv tilt 25 sweep 2bars delay 1/4; pin 40% on zundamon metan full; screen 50% blue
-cue 2  Verse1     wash 50% warm; beam 40% cyan on zundamon metan; pin on zundamon; screen 40% cyan
+cue 2  Verse1     wash 50% warm; beam 40% cyan on zundamon metan; pin on zundamon; screen 40% cyan; floor rings
 cue 3  bars 7     pin on metan
 cue 4  bars 9     pin on zundamon
 cue 5  bars 11    pin on metan
-cue 6  Chorus     wash 70% white; beam 90% magenta tilt 35 sweep 1bar delay 1/8; pin off; screen magenta pulse beat
-cue 7  Verse2     wash 50% amber; beam 40% blue on zundamon metan; pin on zundamon; screen 40% blue still
+cue 6  Chorus     wash 70% white; beam 90% magenta tilt 35 sweep 1bar delay 1/8; pin off; screen magenta pulse beat; floor hearts
+cue 7  Verse2     wash 50% amber; beam 40% blue on zundamon metan; pin on zundamon; screen 40% blue still; floor tiles
 cue 8  bars 23    pin on metan
 cue 9  bars 25    pin on zundamon
 cue 10 bars 27    pin on metan
-cue 11 Bridge     wash 40% purple fade 2s; beam off fade 1s; pin on zundamon metan; screen 40% purple
-cue 12 Final      wash 75% white; beam 100% pink tilt 40 sweep 1bar delay 1/8; pin off; screen pink pulse beat
-cue 13 Coda       wash 50% warm fade 3s; beam 60% amber on zundamon metan fade 2s; pin on zundamon metan full; screen 30% amber still
+cue 11 Bridge     wash 40% purple fade 2s; beam off fade 1s; pin on zundamon metan; screen 40% purple; floor stars
+cue 12 Final      wash 75% white; beam 100% pink tilt 40 sweep 1bar delay 1/8; pin off; screen pink pulse beat; floor hearts
+cue 13 Coda       wash 50% warm fade 3s; beam 60% amber on zundamon metan fade 2s; pin on zundamon metan full; screen 30% amber still; floor stars
 
 // The shots, section by section.
 shot 1  wide   high bars 1-4    look zundamon metan  dolly in 1m

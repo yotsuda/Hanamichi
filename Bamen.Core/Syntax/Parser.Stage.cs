@@ -40,7 +40,7 @@ internal sealed partial class Parser
     private readonly List<CueSyntax> _cues = [];
 
     /// <summary>The LED patterns a floor may have.</summary>
-    internal static readonly string[] FloorPatterns = ["stars", "rings", "tiles"];
+    internal static readonly string[] FloorPatterns = ["stars", "rings", "tiles", "hearts"];
 
     private StageSceneSyntax StageTree() => new(_stages, _floors, _screens, _hazes, _starcloths, _trusses, _fixtures, _cues);
 
@@ -412,7 +412,7 @@ internal sealed partial class Parser
         var first = Current;
         if (first.Kind != TokenKind.Word || (IsChangeWord(first.Text) && first.Text != "blackout"))
         {
-            Error("BM0002", first.Span, "A change of a cue begins with the group it changes (wash, beam.3, all, screen) or blackout.");
+            Error("BM0002", first.Span, "A change of a cue begins with the group it changes (wash, beam.3, all, screen, floor) or blackout.");
             while (!AtLineEnd && Current.Kind != TokenKind.Semicolon)
                 _at++;
             return null;
@@ -431,6 +431,7 @@ internal sealed partial class Parser
         LightEffectSyntax? effect = null;
         NoteLength? delay = null;
         bool still = false;
+        Located<string>? pattern = null;
         var seen = new HashSet<string>();
         bool Once(Token token, string key)
         {
@@ -546,7 +547,12 @@ internal sealed partial class Parser
                     Error("BM0002", token.Span, $"`{token.Text}` says how much of someone the beam takes: on zundamon {token.Text}.");
                     break;
                 default:
-                    if (EffectKinds.Contains(token.Text))
+                    if (group.Value == "floor" && FloorPatterns.Contains(token.Text))
+                    {
+                        if (Once(token, "a pattern"))
+                            pattern = new Located<string>(token.Text, token.Span);
+                    }
+                    else if (EffectKinds.Contains(token.Text))
                     {
                         if (ParseNoteLength() is { } period)
                         {
@@ -565,7 +571,7 @@ internal sealed partial class Parser
                     break;
             }
         }
-        return new LightChangeSyntax(TextSpan.FromBounds(first.Span.Start, LastEnd), group, unit, level, colour, aim, pan, tilt, zoom, effect, still, fade, delay);
+        return new LightChangeSyntax(TextSpan.FromBounds(first.Span.Start, LastEnd), group, unit, level, colour, aim, pan, tilt, zoom, effect, still, fade, delay) { Pattern = pattern };
     }
 
     /// <summary>`alice bob.face`, up to a word <paramref name="stop"/> says is not a name.</summary>

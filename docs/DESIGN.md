@@ -620,3 +620,14 @@ shot 2 medium low Chorus   look zundamon  orbit left 60
   - 星の幕：0.2 m と 0.5 m の升に 2 層の粒、ゆっくり瞬き、大きい粒は拍で光って十字に光る。色は自分の色に 4 割スクリーンの色。**ユーザーの指摘 (両端の光る壁が目立ちすぎ)** で明るさを 1/4 ほどに下げ、舞台の幅より外では消える (`reach`)。
 - **歌声が入っていない (歌詞のパートで楽器が鳴っている)**：楽譜は `singer Zundamon "neutrino/ZUNDAMON" sings on zunda` ともう歌い手を持っていた。原因は 2 つ。(1) 書き出しが Lily# のパート (stems) の出来上がりを待たず、ノートの楽器の音で書いていた：`songSound` が stems の `loading` の間は待つ (最大 15 分。答えが来なければ 5 秒)、ready の後に遅れて届くファイルも待つ。利用者が開いてすぐ MP4 を押したときも同じ傷だった。(2) `test-extension-host.ps1 -Lily` の空のプロファイルに Cantoria の拡張と設定がなかった：Cantoria を写し、ユーザー設定の `cantoria.*` だけを渡す。ページは MP4 の音の出どころを `recorded` の `from` で返し、拡張の内部コマンド `bamen.lastVideoSound` でテストが確かめる (`-Lily` で「stems: voice zunda, voice metan, part keys …」)。歌を待つ分、1 曲の撮影は 21 秒 → 34 秒。
 
+
+### 8.7 床と壁に大きな柄と拍の明滅 (2026-12-10。ユーザーの声：「なかなか良い。床や壁の模様が単調でなく、大きな柄が入っていたり、柄と拍子に合わせて明滅したりすると良い」。細部は 4.6 の方針で自分で決めた)
+
+- ユーザーが良いと言ったこと (残す)：寄りのカメラが表情をよく捉える、歌のリップシンクが揃っている。カメラワークにはまだ改善の余地 (具体は聞いていない)。
+- **大きな柄**：各柄に、床いっぱいの小さなものと真ん中の大きな形を持たせた。stars は回る大きな星 (半径 1.75 m) と逆に回る小さな星、rings は 12 本の回るスポークと真ん中の円、tiles は拍ごとに広がる菱形と小節ごとに裏返る市松、**`hearts` を足した** (散らばる小さなハートと、2 拍に 1 度ドクンと打つ大きなハート、小節ごとに外へ広がるハート。客席から見て丸みが奥・先が手前)。形は Inigo Quilez の距離関数 (星・ハート)。
+- **拍と小節の明滅**：拍ごとの小さな光と小節の頭の大きな光 (`onBeat`・`onBar`)。小節の頭が分かるよう、JSON にコマごとの小節の位置 `stage.bars` (`LightShow.BarAt`、拍子の変化も通す) を足した。
+- **cue で柄を変える**：`cue … floor hearts`。床の色・明るさ・pulse はスクリーンのものなので、`floor` が取るのは柄だけ (ほかの値は BM1048)。`floor` は器具の名に使えない (BM1047)。変わる時は新しい柄が真ん中から 1 拍で広がり、境に光の輪 (`wipe`)。`Stage.FloorChanges`、JSON `floor.changes`。
+- **星の幕にも大きな柄**：小さい粒の層が、スクリーンの真ん中から外へ走る形を描く (stars・hearts は放射の線、rings は輪、tiles は上へ上がる帯と拍で替わる縦の列)。床の柄に合わせて替わる。小節の頭で幕全体が少し光る。前回下げた明るさの尺度 (0.35) はそのまま。
+- 見本は Intro stars → Verse1 rings → Chorus hearts → Verse2 tiles → Bridge stars → Final hearts → Coda stars。
+- 撮り直しは `out\hosttest\stage-v2.mp4` (前の `stage.mp4` はユーザーが開いていて上書きできなかった。`samples\stage\stage-v2.bamen` は見本の写しで git に入れない)。
+

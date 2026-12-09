@@ -101,9 +101,9 @@ public static class StageBinder
         foreach (var fx in syntax.Fixtures)
         {
             string name = fx.Name.Value;
-            if (groups.Any(g => g.Name == name) || trusses.Any(t => t.Name == name) || name is "all" or "screen" or "blackout")
+            if (groups.Any(g => g.Name == name) || trusses.Any(t => t.Name == name) || name is "all" or "screen" or "floor" or "blackout")
             {
-                say("BM1047", DiagnosticSeverity.Error, fx.Name.Span, name is "all" or "screen" or "blackout"
+                say("BM1047", DiagnosticSeverity.Error, fx.Name.Span, name is "all" or "screen" or "floor" or "blackout"
                     ? $"'{name}' is a word of the cues; give the fixtures another name."
                     : $"The name '{name}' is already used on the stage.");
                 continue;
@@ -145,6 +145,7 @@ public static class StageBinder
         var cues = new List<BoundCue>();
         var steps = new List<LightStep>();
         var numbers = new Dictionary<int, CueSyntax>();
+        var floorChanges = new List<(double Seconds, string Pattern)>();
         foreach (var cue in syntax.Cues)
         {
             if (numbers.ContainsKey(cue.Number.Value))
@@ -154,7 +155,16 @@ public static class StageBinder
             var starts = Starts(cue, dance, say);
             var changes = new List<LightChange>();
             foreach (var change in cue.Changes)
-                if (BindChange(change, cue, groups, allUnits, screen, dance, starts.FirstOrDefault(), say) is { } bound)
+                if (change.Group.Value == "floor")
+                {
+                    // The floor's pattern changes; its colour and level are the screen's.
+                    if (change.Pattern is not { } pattern || change.Level is not null || change.Colour is not null || change.Aim is not null || change.Effect is not null || change.Fade is not null)
+                        say("BM1048", DiagnosticSeverity.Error, change.Span, $"A change of the floor names its pattern ({string.Join(", ", Syntax.Parser.FloorPatterns)}): floor hearts. Its colour, level and pulse are the screen's.");
+                    else
+                        foreach (double start in starts)
+                            floorChanges.Add((start, pattern.Value));
+                }
+                else if (BindChange(change, cue, groups, allUnits, screen, dance, starts.FirstOrDefault(), say) is { } bound)
                     changes.Add(bound);
             if (starts.Count == 0)
                 continue;
@@ -163,7 +173,7 @@ public static class StageBinder
                 steps.Add(new LightStep(start, changes));
         }
         var show = LightShow.Build(dance, deck, allUnits, steps, screen, frames);
-        return new Stage(deck, floor, screen, haze, starcloth, trusses, groups, cues, show);
+        return new Stage(deck, floor, screen, haze, starcloth, trusses, groups, cues, show) { FloorChanges = floorChanges.OrderBy(x => x.Seconds).ToList() };
     }
 
     /// <summary>The seconds a cue begins at: one, or one for every time its section comes.</summary>

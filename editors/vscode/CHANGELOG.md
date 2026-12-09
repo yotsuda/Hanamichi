@@ -21,7 +21,7 @@ the dance; songs need the Lily# extension.
   `cast … on chair` or `on sofa left`; what they `say`, as subtitles; `insert` shots of a thing.
 - Words for how it looks, for a video model: `describe` and `style`.
 - A stage and its lights, for a music video: `stage` (with `riser` and `stairs`), a `floor` with an LED pattern
-  (`pattern stars`, `rings`, `tiles`), an LED `screen` on the back wall and a `starcloth` round it, `haze`;
+  (`pattern stars`, `rings`, `tiles`, `hearts`: a big figure in the middle, flashing on the beat and the bar, changed by a cue), an LED `screen` on the back wall and a `starcloth` round it, `haze`;
   `truss` and `fixture` (wash, spot, moving heads, strobe, followspot, LED bars), and `cue`s timed by the song's
   sections, aimed at the dancers, with fades, sweeps, chases, pulses and strobes on the beat. `bamen cues`
   gives every fixture's level, colour, pan, tilt and zoom at every frame.

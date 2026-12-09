@@ -211,17 +211,17 @@ fixture pin     followspot at 0 12 up 4
 cue 1 Intro    wash 70% blue fade 2s; beam 60% uv tilt 25 sweep 2bars delay 1/4; pin 40% on zundamon metan full
 cue 2 Verse1   wash 50% warm; beam 40% cyan on zundamon metan; pin on zundamon
 cue 3 bars 7   pin on metan
-cue 4 Chorus   wash 70% white; beam magenta tilt 35 sweep 1bar delay 1/8; pin off; screen magenta pulse beat
+cue 4 Chorus   wash 70% white; beam magenta tilt 35 sweep 1bar delay 1/8; pin off; screen magenta pulse beat; floor hearts
 cue 5 bars 33  blackout fade 0.5s
 ```
 
 | statement | words | default |
 |---|---|---|
 | stage | `stage 8x5 [up 0.6] [height 6]`: width (x) by depth (z) about 0 0; `up` how high its floor is above the audience's; `height` its back wall (at the far edge, −z). The sides and the front are open; round it is dark. Not with `room` | up 0.6, height 6 |
-| floor | `floor gloss black [pattern stars]`, `floor matte #303040`: the finish (`gloss`, `matte`), a colour (`black`, `grey`, a light's colour below) and an LED pattern in it: `stars` (twinkling stars and glitter), `rings` (rings going out from the middle on the beat), `tiles` (LED tiles that light on the beat). The pattern, the strip along the deck's front that comes with it, and the starcloth are on the screen's channel: its colour, level and `pulse`, dark in a blackout (without a screen, a steady white) | `gloss grey`, no pattern |
+| floor | `floor gloss black [pattern stars]`, `floor matte #303040`: the finish (`gloss`, `matte`), a colour (`black`, `grey`, a light's colour below) and an LED pattern in it, small things all over and one big figure in the middle, flashing on every beat and more on each bar's first: `stars` (twinkling stars and glitter; a big star turning), `rings` (rings going out from the middle; spokes lit in turn), `tiles` (LED tiles; a diamond going out on every beat, a checker turning over on every bar), `hearts` (small hearts; a big heart beating, another going out on every bar). A cue changes it: `floor hearts` (the new one wipes out from the middle in a beat), so each section can have its own. The pattern, the strip along the deck's front that comes with it, and the starcloth are on the screen's channel: its colour, level and `pulse`, dark in a blackout (without a screen, a steady white) | `gloss grey`, no pattern |
 | screen | `screen back "screen.png"` or `screen back blue`: the back wall as an LED screen, 16:9, as wide as fits. A picture (.png, .jpg) is best white light on black: the screen shows it times its colour | none |
 | haze | `haze 30%`: how much the beams show | 0% |
-| starcloth | `starcloth [colour]`: the back wall round the screen as a black drape of twinkling LEDs (white unless a colour is given, a little of the screen's colour in it); it fades out past the stage's sides | none |
+| starcloth | `starcloth [colour]`: the back wall round the screen as a black drape of twinkling LEDs (white unless a colour is given, a little of the screen's colour in it); a figure runs out from the screen's middle on its LEDs with the song, by the floor's pattern (rays, rings, bands going up); it fades out past the stage's sides | none |
 | riser, stairs | set pieces (see "A scene"): `riser [name] at X Z size WxD height H` (black); `stairs at X Z [facing …] [size WxD]`: `at` the middle of the top edge, going down the way it faces | riser 2x1, 0.4; stairs 1.2 wide |
 | truss | `truss NAME at X Z up Y [width W]` | width: the stage's + 1 m |
 | fixture | `fixture NAME [xN] KIND on TRUSS` (N of them, spread evenly along it from stage right, −x) or `fixture NAME KIND at X Z up Y` (one) | 1 |
@@ -238,7 +238,8 @@ it is plainly lit). A **shot** may be timed by a section too: `shot 4 wide Choru
 more than once needs its number; write the section before `look`).
 
 **A change**: a group (`wash`), one of it (`beam.3`), `all` (every fixture), `screen`, or `blackout` (every light and
-the screen out; only `fade` with it), then any of:
+the screen out; only `fade` with it), then any of the words below. `floor` takes only a pattern (`floor hearts`): its
+colour, level and pulse are the screen's.
 
 | words | what |
 |---|---|

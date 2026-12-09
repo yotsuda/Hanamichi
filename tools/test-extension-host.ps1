@@ -26,6 +26,7 @@ $keep = Join-Path $root 'out\hosttest'
 New-Item -ItemType Directory -Force $keep | Out-Null
 $mp4 = Join-Path $keep ([IO.Path]::ChangeExtension((Split-Path $File -Leaf), '.mp4'))
 Remove-Item $mp4, (Join-Path $keep 'shot*.png') -ErrorAction SilentlyContinue
+if (Test-Path $mp4) { throw "$mp4 could not be replaced: is it open in a player? Close it and run again." }
 
 $arguments = @(
     "--extensionDevelopmentPath=$extension",
