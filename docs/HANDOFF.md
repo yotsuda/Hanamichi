@@ -39,6 +39,7 @@
 - 確かめたこと：公開中の **Shosa 0.3.0 の shosa で見本 5 本の check が通る** (GitHub のリリースの vsix から取り出して BAMEN_SHOSA で)。dotnet test 111 件、npm test 4 件、vsix (35.8 MB) をこの PC に入れ、入れた `bamen.exe` で grammar と check、`test-extension-host.ps1 -Lily` が緑。
 - **残り (ユーザーの手)**：(1) GitHub の Bamen の Settings → Secrets → Actions に **`VSCE_PAT`** を足す (Shosa と同じトークン、2027-10-16 まで)。(2) `git push`。(3) できれば Actions で Release を手で 1 回 (pack だけ、版を使わない)。(4) `git tag v0.1.0` → `git push origin v0.1.0`。CHANGELOG の日付は 2026-12-09：出す日が変われば直す (Release は版と CHANGELOG の頭の節を確かめる)。
 - 次の版から CHANGELOG に Unreleased の節を作って書く。
+- ★ **M5 をステージと照明 (MV) に差し替えた (2026-12-09、ユーザーと決めた)**。台詞は M6、人型以外は M7。案は `docs/DESIGN.md` 8 (見本 8.1、ユーザーが決める 3 点は 8.2、自分で決める細部は 8.3)。照明は本物の器具の言葉で作る (後で本物の舞台のプリビズになるように)。本物の舞台の照明の DSL は Bamen とは別の構想 (8.0)。**次はユーザーが 8.2 の 3 点を決める** (ROADMAP 24)。実装の最初に MToon が色のスポットにどう応えるかを確かめる。
 - ComfyUI は `generate.ps1` が要るときに起こす (ポート 8188。走っている間は VRAM を持つ)。止めるのは `Get-Process python | Where-Object Path -like 'C:\Tools\ComfyUI*' | Stop-Process`。
 
 ## よく使うコマンド
