@@ -3,7 +3,7 @@
 撮影 (カメラとカット) をテキストで書き、動く絵コンテにする言語。Lily# (音)、Shosa (人の動き) の上に重なる 3 つ目。
 リポジトリは `C:\MyProj\Bamen`。下のパスはリポジトリの根から。
 
-## 現在地 (2026-12-10、ユーザーの 3 回目の声 (大胆なカメラワーク、一人から一人へ振る) を入れた (DESIGN.md 8.8)。次は 27 の続き：stage-v2.mp4 をユーザーが見て M5 を閉じるか)
+## 現在地 (2026-12-10、ユーザーの 4 回目の声 (pan to は遠くから) を入れた (DESIGN.md 8.9)。次は 27 の続き：stage-v3.mp4 をユーザーが見て M5 を閉じるか)
 
 - この日にリポジトリを作った。中身は文書だけで、コードはまだない。
 - 製品の大きな絵、リポジトリを Shosa と分けた理由、名前 (Konte を退けて Bamen) は `docs/DESIGN.md` 1〜2 (ユーザーと決めた)。
@@ -45,6 +45,7 @@
 - ★ **stage.mp4 へのユーザーの 1 回目の指摘を直した (2026-12-09〜10、DESIGN.md 8.6)**：(1) 客席から見上げる `wide low` で舞台の縁が 2 人を隠す → 足への視線が縁を越える高さまでカメラを上げる (`CameraSolver.Clear`、BM2001 が縁と言う)。(2) 床に何もなく背景が真っ暗 → `floor … pattern stars|rings|tiles` と `starcloth [色]` (スクリーンのチャンネルに乗って光る。JSON にコマごとの拍 `stage.beats`。描画は `stage.js` のシェーダー)。見本は `pattern stars` と `starcloth`。(3) 歌声が入っていない → 楽譜はもう `singer` を持っていた。MP4 の書き出しが Lily# のパートの出来上がりを待つ (`main.js` の `songSound`)、`test-extension-host.ps1 -Lily` が Cantoria と設定の `cantoria.*` を写す、テストが音の出どころを確かめる (`bamen.lastVideoSound`)。(4) 両端の星の幕が目立ちすぎ → 1/4 に暗くし、舞台の幅より外で消す。試験 131 件。`out\hosttest\stage.mp4` を撮り直した (音は「stems: voice zunda, voice metan, part keys, gtr, bass, kit」)。
 - ★ **2 回目の声 (2026-12-10、DESIGN.md 8.7)**：ユーザーは stage.mp4 を「なかなか良い」(寄りが表情を捉える、リップシンクが揃う。カメラワークには改善の余地)。床と壁を単調でなく → 各柄に大きな形 (回る星、スポーク、菱形と市松、新しい `hearts`)、拍と小節の頭で明滅 (JSON `stage.bars`)、`cue … floor hearts` で柄を替える (真ん中から 1 拍で広がる)、星の幕に放射・輪・帯の走る柄。見本はセクションごとに柄を替えた。試験 132 件。撮り直しは **`out\hosttest\stage-v2.mp4`** (`stage.mp4` は開かれていて上書きできなかった。`samples\stage\stage-v2.bamen` は写しで git の外、要らなければ消してよい)。
 - ★ **3 回目の声 (2026-12-10、DESIGN.md 8.8)**：カメラをもっと大胆に・一人から一人へ振る → `track left|right` (横へ大きく、向きは被写体へ)、`zoom in|out [to SIZE]` (その場でレンズ、一人の wide → close は 35→150 mm)、`look A pan to B` (A で留まり、30〜70% で B へ振る)。BM3003 は寄る動きの終わりの大きさで見る。見本は 29 ショットに書き直した。試験 135 件。撮り直しは `out\hosttest\stage-v2.mp4`。
+- ★ **4 回目の声 (2026-12-10、DESIGN.md 8.9)**：「だいぶそれっぽくなった」。`pan to` は遠くから → 85 mm 以上で二人の正面の遠く (見本で 7〜10 m) に立ち、片方を真ん中に置いてもう片方が画に残る幅で撮る。撮り直しは **`out\hosttest\stage-v3.mp4`** (`stage-v2.mp4` が開かれていた。`samples\stage\stage-v2.bamen`・`stage-v3.bamen` は写しで git の外)。`test-extension-host.ps1` は途中で止まった回の作業フォルダを始めに消す。
 - 残りの小物 (指摘しだい)：シートの cue の帯、M4 の文 (`guides`) への照明の言葉、動画のスクリーン。見本の BM3003 (shot 1・20 の終わりに一瞬枠の外) はそのまま。
 - `samples/stage/try.bamen` は試し撮り用 (頭 20 小節だけ)、git に入れていない。要らなければ消してよい。
 - ComfyUI は `generate.ps1` が要るときに起こす (ポート 8188。走っている間は VRAM を持つ)。止めるのは `Get-Process python | Where-Object Path -like 'C:\Tools\ComfyUI*' | Stop-Process`。

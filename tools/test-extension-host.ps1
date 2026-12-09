@@ -20,6 +20,7 @@ $code = (Get-Command code.cmd -ErrorAction Stop).Source
 $exe = Join-Path (Split-Path (Split-Path $code -Parent) -Parent) 'Code.exe'
 $temp = Join-Path ([IO.Path]::GetTempPath()) "bamen-hosttest-$PID"
 $work = Join-Path $temp 'work'
+Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue   # left by a run that stopped early
 New-Item -ItemType Directory -Force $work | Out-Null
 Copy-Item (Join-Path $root 'samples\*') $work -Recurse   # a copy: the test edits the file (and undoes it)
 $keep = Join-Path $root 'out\hosttest'
