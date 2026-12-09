@@ -3,7 +3,7 @@ using Bamen.Core.Dances;
 using Bamen.Core.Output;
 
 const string Usage = """
-    bamen — camera and cuts in text, for a moving storyboard (prototype, M4)
+    bamen — camera and cuts in text, for a moving storyboard (prototype, M5)
 
       bamen check FILE            diagnostics, then the dance and what each shot came to:
                                   when it plays (seconds and beats), size, angle, side, what it
@@ -29,6 +29,8 @@ const string Usage = """
       bamen otio FILE [-o F] [--fps 16] [--media DIR]
                                   the edit as OpenTimelineIO: a clip for each shot. Its media is
                                   DIR\shotNN.mp4 (a generated video), or else the depth guide
+      bamen cues FILE [-o F]      the stage's lights (M5) as JSON: every fixture's level, colour,
+                                  pan, tilt and zoom at every frame, and the cues
       bamen grammar [-o F]        the whole language in one text, for an AI that will write it
                                   (to the output, or to F)
 
@@ -120,7 +122,7 @@ for (int i = 2; i < args.Length; i++)
         return 2;
     }
 }
-if (command is not ("check" or "cameras" or "sheet" or "plan" or "preview" or "guides" or "otio"))
+if (command is not ("check" or "cameras" or "sheet" or "plan" or "preview" or "guides" or "otio" or "cues"))
 {
     Console.Error.WriteLine($"bamen: unknown command '{command}'");
     Console.WriteLine(Usage);
@@ -173,6 +175,22 @@ switch (command)
         foreach (string line in CheckReport.Summary(compilation, path))
             Console.WriteLine(line);
         break;
+
+    case "cues":
+    {
+        string cues = CuesJson.Write(compilation);
+        if (output is null)
+        {
+            using var stdout = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false));
+            stdout.WriteLine(cues);
+        }
+        else
+        {
+            File.WriteAllText(output, cues + Environment.NewLine);
+            Console.WriteLine(output);
+        }
+        break;
+    }
 
     case "cameras":
         string json = CamerasJson.Write(compilation);

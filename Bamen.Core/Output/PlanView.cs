@@ -311,6 +311,43 @@ public static class PlanView
         }
     }
 
+    /// <summary>
+    /// The stage's lights (M5) at a frame: the trusses as dark bars, each lit fixture's pool of light on the floor as a ring
+    /// in its colour, and the fixtures as dots (in their colour when lit).
+    /// </summary>
+    private static void Lights(Canvas canvas, Map map, Stages.Stage? stage, int frame, bool names)
+    {
+        if (stage is null)
+            return;
+        static uint Rgb(Vec3 c) => (uint)(Math.Clamp(c.X, 0, 1) * 255) << 16 | (uint)(Math.Clamp(c.Y, 0, 1) * 255) << 8 | (uint)(Math.Clamp(c.Z, 0, 1) * 255);
+        foreach (var truss in stage.Trusses)
+        {
+            var (ax, ay) = map.At(truss.Middle - new Vec3(truss.Width / 2, 0, 0));
+            var (bx, by) = map.At(truss.Middle + new Vec3(truss.Width / 2, 0, 0));
+            canvas.Line(ax, ay, bx, by, 3, WallInk);
+            if (names)
+                canvas.Text((int)bx + 3, (int)by - 3, truss.Name, 1, Faint);
+        }
+        var show = stage.Show;
+        for (int u = 0; u < show.Units.Count; u++)
+        {
+            var look = show.Look(u, frame);
+            var unit = show.Units[u];
+            if (look.Level > 0.01)
+            {
+                // Where the beam meets the floor: about its width there.
+                double radius = Math.Tan(look.Angle * Math.PI / 360) * (look.Aim - unit.Position).Length;
+                var (px, py) = map.At(look.Aim with { Y = 0 });
+                var (ex, _) = map.At(look.Aim with { Y = 0 } + new Vec3(radius, 0, 0));
+                // Darker than the light, so that a white one shows on the white plan.
+                canvas.Ring(px, py, Math.Max(2, Math.Abs(ex - px)), 1, Rgb(look.Colour * 0.75));
+            }
+            var (x, y) = map.At(unit.Position with { Y = 0 });
+            canvas.Disc(x, y, 2.5, look.Level > 0.01 ? Rgb(look.Colour) : Other);
+            canvas.Ring(x, y, 2.5, 1, PieceEdge);
+        }
+    }
+
     private static void Dancers(Canvas canvas, Map map, Dance dance, int first, int last, ISet<string> looked, bool names)
     {
         int hips = Math.Max(0, dance.JointIndex("pelvis"));
@@ -371,6 +408,7 @@ public static class PlanView
         canvas.Clip = (x, y, width, height);
         Floor(canvas, map, x, y, width, height);
         Set(canvas, map, compilation.Bound.Scene, dance, camera.FirstFrame, names);
+        Lights(canvas, map, compilation.Bound.Stage, camera.FirstFrame, names);
         if (LinePoints(dance, review, camera.FirstFrame) is { } line)
             Line(canvas, map, line, review.Status is LineStatus.Crossed or LineStatus.CrossedOnPurpose ? ColorOf(review.Status) : LineColor, 2);
         var looked = camera.Shot.Look.Select(t => t.Figure).ToHashSet();
@@ -409,6 +447,7 @@ public static class PlanView
         canvas.Clip = (x, y, width, height);
         Floor(canvas, map, x, y, width, height);
         Set(canvas, map, compilation.Bound.Scene, dance, compilation.Cameras.Min(c => c.FirstFrame), true);
+        Lights(canvas, map, compilation.Bound.Stage, compilation.Cameras.Min(c => c.FirstFrame), true);
         var cameras = compilation.Cameras;
         int first = cameras.Min(c => c.FirstFrame), last = cameras.Max(c => c.LastFrame);
         var drawn = new HashSet<string>();
