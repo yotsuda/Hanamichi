@@ -20,6 +20,11 @@ the dance; songs need the Lily# extension.
   `box`); props from `.glb` files (`prop`, `put`); a `backdrop`; people cast one by one (`cast`), sitting with
   `cast … on chair` or `on sofa left`; what they `say`, as subtitles; `insert` shots of a thing.
 - Words for how it looks, for a video model: `describe` and `style`.
+- A stage and its lights, for a music video: `stage` (with `riser` and `stairs`), a `floor` with an LED pattern
+  (`pattern stars`, `rings`, `tiles`), an LED `screen` on the back wall and a `starcloth` round it, `haze`;
+  `truss` and `fixture` (wash, spot, moving heads, strobe, followspot, LED bars), and `cue`s timed by the song's
+  sections, aimed at the dancers, with fades, sweeps, chases, pulses and strobes on the beat. `bamen cues`
+  gives every fixture's level, colour, pan, tilt and zoom at every frame.
 
 ### Checking
 
@@ -32,7 +37,8 @@ the dance; songs need the Lily# extension.
 
 - The preview plays the dance through each shot's camera, cut by cut, with the song; the line of the shot
   being shown lights up; a plan from above in the corner, red on a cut across the line.
-- **Bamen: Export MP4 Video…**: the animatic at 1920×1080, with the song and the subtitles.
+- **Bamen: Export MP4 Video…**: the animatic at 1920×1080, with the song and the subtitles. A song Lily# sings is
+  waited for, so that the video has its voices.
 
 ### In a terminal
 

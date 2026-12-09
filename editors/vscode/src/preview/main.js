@@ -39,7 +39,7 @@
 //   out  { type: 'export', what: 'model' | 'video', score, music, id? }   a button was clicked
 //   in   { type: 'export', what, id }     the same click, made by a command (id comes back in the out)
 //   in   { type: 'record', id }           film the score shown, with its song as the preview plays it
-//   out  { type: 'recorded', id, data?, silent?, error?, stopped? }   the MP4's bytes, or why not
+//   out  { type: 'recorded', id, data?, silent?, from?, error?, stopped? }   the MP4's bytes (and where its sound came from), or why not
 //   in   { type: 'mix', id }              mix the song of the score shown as the mixer has it
 //   out  { type: 'mixed', id, left?, right?, sampleRate?, error? }   its samples (ArrayBuffers of floats), or why not
 import * as THREE from 'three';
@@ -845,13 +845,29 @@ videoButton.addEventListener('click', () => {
 // score without one), the same sound font. { sound } or { silent: why the video has none }.
 async function songSound(filmed, seconds) {
   if (!soundBox.checked) return { silent: 'the Sound box is off' };
-  // The song as the Mixer mixes it, when Lily# handed it out one stem at a time.
+  // The song as the Mixer mixes it, when Lily# handed it out one stem at a time. While Lily# is still making
+  // them (a sung part takes its singer a while), the video waits for them: filmed before, its voices would be
+  // the notes' instruments. Asked for and not yet answered, it waits a few seconds for the answer.
+  const songKey = stemsKeyOf(filmed);
+  if (songKey) {
+    const begun = Date.now();
+    for (;;) {
+      const message = stemSongs.get(songKey);
+      if (message ? message.state !== 'loading' : Date.now() - begun > 5000) break;
+      if (Date.now() - begun > 15 * 60 * 1000) break;
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+  }
   const stems = stemsOf(filmed);
   if (stems) {
-    try {
-      return { sound: await stemPlayer.render(stems.offset, seconds) };
-    } catch {
-      // the Mixer says why; the recording or the notes below
+    // The files follow the message that they are ready: one not here yet is waited for a while.
+    for (let tries = 0; tries < 120; tries++) {
+      try {
+        return { sound: await stemPlayer.render(stems.offset, seconds), from: 'stems: ' + stems.message.stems.map(s => s.kind + ' ' + s.name).join(', ') };
+      } catch (error) {
+        if (!/did not arrive/.test(String(error && error.message || error))) break;   // the Mixer says why; the recording or the notes below
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
     }
   }
   // The recording the dance keeps time with, as recorded; the notes only when it cannot be read.
@@ -859,7 +875,7 @@ async function songSound(filmed, seconds) {
   if (recording) {
     try {
       const buffer = await recorder.buffer(recording.audio);
-      if (buffer) return { sound: cutRecording(buffer, recording.offset, seconds) };
+      if (buffer) return { sound: cutRecording(buffer, recording.offset, seconds), from: 'the recording' };
     } catch {
       // the Sound box says why; the notes below
     }
@@ -878,6 +894,7 @@ async function songSound(filmed, seconds) {
         font: await response.arrayBuffer(), notes, seconds, secondsAt: at => secondsAt(filmed, at),
         pause: () => new Promise(resolve => setTimeout(resolve, 0)),
       }),
+      from: key ? 'the notes' : 'the clicks',
     };
   } catch (error) {
     return { silent: String(error && error.message || error) };
@@ -930,7 +947,8 @@ async function record(id) {
   const filmContext = planned || subtitled ? film.getContext('2d') : null;
   try {
     videoButton.textContent = 'Stop';
-    const { sound, silent } = await songSound(filmed, count / VIDEO_FPS);
+    const { sound, silent, from } = await songSound(filmed, count / VIDEO_FPS);
+    if (from) answer.from = from;
     const made = await encodeVideo({
       canvas: film, width, height, fps: VIDEO_FPS, count, sound,
       draw: f => {

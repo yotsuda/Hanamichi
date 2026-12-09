@@ -3,7 +3,8 @@
 # then `npm install` and `npm run build` in editors\vscode.
 #
 #   tools\test-extension-host.ps1          the extension in editors\vscode and Shosa's: the MP4 is silent (no Lily#)
-#   tools\test-extension-host.ps1 -Lily    with the Lily# extensions installed on this PC: the MP4 has the song
+#   tools\test-extension-host.ps1 -Lily    with the Lily# extensions installed on this PC: the MP4 has the song (its voices
+#                                          sung by Cantoria, with your cantoria.* settings)
 #   tools\test-extension-host.ps1 -File camera-moving.bamen    another file of samples\ (its name names the MP4)
 #   tools\test-extension-host.ps1 -Lily -File stage\stage.bamen -Minutes 20    the stage (M5): a whole song takes long to film
 #
@@ -36,13 +37,28 @@ $arguments = @(
 $extensions = Join-Path $temp 'extensions'
 New-Item -ItemType Directory -Force $extensions | Out-Null
 $names = @('^yotsuda\.shosa-\d')
-if ($Lily) { $names += '^yotsuda\.lilysharp-\d', '^yotsuda\.lilysharp-soundfont-' }
+if ($Lily) { $names += '^yotsuda\.lilysharp-\d', '^yotsuda\.lilysharp-soundfont-', '^yotsuda\.cantoria-\d' }
 foreach ($name in $names) {
     $found = Get-ChildItem (Join-Path $env:USERPROFILE '.vscode\extensions') -Directory | Where-Object Name -match $name |
         Sort-Object LastWriteTime | Select-Object -Last 1
     if ($found) { Copy-Item $found.FullName $extensions -Recurse } else { "no $name installed" }
 }
 $arguments += "--extensions-dir=$extensions"
+# With -Lily the song's voices sing: Lily# hands them to Cantoria, which finds its singing engines by your settings.
+# Only the cantoria.* settings are copied into the empty profile.
+if ($Lily) {
+    $mine = Join-Path $env:APPDATA 'Code\User\settings.json'
+    $settings = [ordered]@{}
+    if (Test-Path $mine) {
+        foreach ($m in [regex]::Matches((Get-Content $mine -Raw), '"(cantoria\.[^"]+)"\s*:\s*("(?:[^"\\]|\\.)*"|true|false|-?[\d.]+)')) {
+            $settings[$m.Groups[1].Value] = $m.Groups[2].Value | ConvertFrom-Json
+        }
+    }
+    $user = Join-Path $temp 'profile\User'
+    New-Item -ItemType Directory -Force $user | Out-Null
+    $json = $settings | ConvertTo-Json
+    [IO.File]::WriteAllText((Join-Path $user 'settings.json'), $json, [Text.UTF8Encoding]::new($false))
+}
 $arguments += $work
 
 $env:BAMEN_HOSTTEST_OUT = Join-Path $temp 'report.json'
@@ -61,6 +77,7 @@ try {
         }
         foreach ($failure in $report.failures | Where-Object { $_ -like 'threw:*' }) { $failure }
         if ($report.mp4) { "MP4: $($report.mp4.size) bytes, boxes $($report.mp4.boxes -join ' '), filmed in $($report.filmSeconds) s" }
+        if ($report.sound) { "sound: $($report.sound)" }
     } else {
         'FAIL no report was written (the test did not run)'
     }

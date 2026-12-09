@@ -230,13 +230,42 @@ public class StageTests
     }
 
     [Fact]
-    public void ALowCameraInFrontOfTheStageGoesDownToTheAudiencesFloor()
+    public void ALowCameraInFrontOfTheStageSeesOverItsEdge()
     {
-        var c = Compile(Rig + "shot 1 wide low bars 1-2 look a b\n");
-        var camera = c.Cameras.Single();
+        // A wide shot frames the feet: from below the stage's floor its front edge would hide them (DESIGN.md 8.6), so the
+        // camera comes up to the stage's floor and looks up less, and BM2001 says it was the edge.
+        var wide = Compile(Rig + "shot 1 wide low bars 1-2 look a b\n");
+        var camera = wide.Cameras.Single();
         Assert.True(camera.Position.Z > 2.5);   // in front of the stage
-        Assert.True(camera.Position.Y < 0.2);   // lower than the stage's floor allows
-        Assert.True(camera.Position.Y >= -0.4 - 1e-9);
+        Assert.InRange(camera.Position.Y, -1e-3, 0.05);
+        Assert.Contains(wide.Diagnostics, d => d.Code == "BM2001" && d.Message.Contains("stage's edge"));
+
+        // A medium shot frames from the waist up: the edge does not stand in its way, and it looks up as much as it was told.
+        var medium = Compile(Rig + "shot 1 medium low bars 1-2 look a b\n");
+        Assert.DoesNotContain(medium.Diagnostics, d => d.Code == "BM2001");
+        Assert.Equal(20, medium.Cameras.Single().Pitch, 6);
+    }
+
+    [Fact]
+    public void TheFloorsPatternAndTheStarclothAreRead()
+    {
+        var c = Compile(Rig + "floor gloss black pattern rings\nstarcloth warm\nscreen back blue\nshot 1 wide bars 1-2 look a\n");
+        Assert.Empty(Codes(c));
+        var stage = c.Bound.Stage!;
+        Assert.Equal("rings", stage.Floor.Pattern);
+        Assert.Equal(LightColours.Named["warm"], stage.Starcloth);
+        Assert.Contains("pattern rings", string.Join("\n", Bamen.Core.Output.CheckReport.Summary(c, "x.bamen")));
+
+        using var document = System.Text.Json.JsonDocument.Parse(Bamen.Core.Output.PreviewJson.Write(c));
+        var json = document.RootElement.GetProperty("stage");
+        Assert.Equal("rings", json.GetProperty("floor").GetProperty("pattern").GetString());
+        Assert.True(json.TryGetProperty("starcloth", out _));
+        // The song's beat at every frame: 120 bpm at 10 frames a second is 0.2 of a beat a frame.
+        var beats = json.GetProperty("beats");
+        Assert.Equal(0.2, beats[1].GetDouble() - beats[0].GetDouble(), 3);
+
+        Assert.Contains("BM0002", Compile(Rig + "floor gloss black pattern hearts\nshot 1 wide bars 1-2 look a\n").Diagnostics.Select(d => d.Code));
+        Assert.Contains("BM1046", Compile(Rig + "starcloth\nstarcloth\nshot 1 wide bars 1-2 look a\n").Diagnostics.Select(d => d.Code));
     }
 
     [Fact]

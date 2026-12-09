@@ -22,11 +22,11 @@ public static class StageBinder
             say("BM1046", DiagnosticSeverity.Error, extra.Span, "The scene already has a stage: one stage a file.");
         if (stage.Stages.Count == 0)
         {
-            TextSpan? first = stage.Floors.Select(f => (TextSpan?)f.Span).Concat(stage.Screens.Select(s => (TextSpan?)s.Span)).Concat(stage.Hazes.Select(h => (TextSpan?)h.Span))
+            TextSpan? first = stage.Floors.Select(f => (TextSpan?)f.Span).Concat(stage.Screens.Select(s => (TextSpan?)s.Span)).Concat(stage.Hazes.Select(h => (TextSpan?)h.Span)).Concat(stage.Starcloths.Select(h => (TextSpan?)h.Span))
                 .Concat(stage.Trusses.Select(t => (TextSpan?)t.Span)).Concat(stage.Fixtures.Select(f => (TextSpan?)f.Span)).Concat(stage.Cues.Select(c => (TextSpan?)c.Span))
                 .OrderBy(s => s!.Value.Start).FirstOrDefault();
             if (first is { } span)
-                say("BM1046", DiagnosticSeverity.Error, span, "There is no stage for this: write one first (stage 8x5 up 0.6). The floor, the screen, the haze, the trusses, the fixtures and the cues are a stage's.");
+                say("BM1046", DiagnosticSeverity.Error, span, "There is no stage for this: write one first (stage 8x5 up 0.6). The floor, the screen, the haze, the starcloth, the trusses, the fixtures and the cues are a stage's.");
             return null;
         }
         var s = stage.Stages[0];
@@ -50,9 +50,14 @@ public static class StageBinder
             say("BM1046", DiagnosticSeverity.Error, extra.Span, "The stage already has a screen.");
         foreach (var extra in syntax.Hazes.Skip(1))
             say("BM1046", DiagnosticSeverity.Error, extra.Span, "The stage already has a haze.");
-        var floor = new StageFloor(true, LightColours.Named["grey"]);
+        foreach (var extra in syntax.Starcloths.Skip(1))
+            say("BM1046", DiagnosticSeverity.Error, extra.Span, "The stage already has a starcloth.");
+        var floor = new StageFloor(true, LightColours.Named["grey"], null);
         if (syntax.Floors.FirstOrDefault() is { } f)
-            floor = new StageFloor(f.Finish?.Value != "matte", f.Colour is { } c ? LightColours.Of(c.Text) ?? floor.Colour : floor.Colour);
+            floor = new StageFloor(f.Finish?.Value != "matte", f.Colour is { } c ? LightColours.Of(c.Text) ?? floor.Colour : floor.Colour, f.Pattern?.Value);
+        Vec3? starcloth = syntax.Starcloths.FirstOrDefault() is { } star
+            ? star.Colour is { } sc0 ? LightColours.Of(sc0.Text) ?? new Vec3(1, 1, 1) : new Vec3(1, 1, 1)
+            : null;
         StageScreen? screen = null;
         if (syntax.Screens.FirstOrDefault() is { } sc)
         {
@@ -158,7 +163,7 @@ public static class StageBinder
                 steps.Add(new LightStep(start, changes));
         }
         var show = LightShow.Build(dance, deck, allUnits, steps, screen, frames);
-        return new Stage(deck, floor, screen, haze, trusses, groups, cues, show);
+        return new Stage(deck, floor, screen, haze, starcloth, trusses, groups, cues, show);
     }
 
     /// <summary>The seconds a cue begins at: one, or one for every time its section comes.</summary>

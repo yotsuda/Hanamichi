@@ -315,24 +315,59 @@ public static class CameraSolver
         List<Diagnostic>? diagnostics, TextSpan? angleSpan)
     {
         var camera = Place(size, s.WholeFigure, -s.TowardCamera, pitch, lens, points);
-        if (camera.Position.Y < s.Set.FloorAt(camera.Position) + LowestCamera && pitch > 0)
+        if (!Clear(s, camera.Position, points) && pitch > 0)
         {
-            // Tilted up, the camera went under the floor to frame the feet: tilt it less, as much as it can.
+            // Tilted up, the camera went under the floor (or under the stage's edge) to frame the feet: tilt it less, as much as it can.
             double low = 0, high = pitch;
             for (int i = 0; i < 30; i++)
             {
                 double mid = (low + high) / 2;
-                if (Place(size, s.WholeFigure, -s.TowardCamera, mid, lens, points).Position is var at && at.Y >= s.Set.FloorAt(at) + LowestCamera)
+                if (Clear(s, Place(size, s.WholeFigure, -s.TowardCamera, mid, lens, points).Position, points))
                     low = mid;
                 else
                     high = mid;
             }
             camera = Place(size, s.WholeFigure, -s.TowardCamera, low, lens, points);
+            // What stopped it: the floor just past where it stopped, or the stage's edge.
+            var past = Place(size, s.WholeFigure, -s.TowardCamera, Math.Min(pitch, low + 0.5), lens, points).Position;
+            bool underFloor = past.Y < s.Set.FloorAt(past) + LowestCamera;
             diagnostics?.Add(new Diagnostic("BM2001", DiagnosticSeverity.Info, angleSpan ?? s.Shot.Syntax.Number.Span,
-                $"Shot {s.Shot.Number} looks up {N(low)}°, not {N(pitch)}°: any lower and the camera would be under the floor."));
+                $"Shot {s.Shot.Number} looks up {N(low)}°, not {N(pitch)}°: any lower and " +
+                (underFloor ? "the camera would be under the floor." : "the stage's edge would hide what it frames (the camera comes up to the stage's floor).")));
             return (camera, low);
         }
         return (camera, pitch);
+    }
+
+    /// <summary>
+    /// Whether a camera at <paramref name="at"/> is above the floor under it and, off a stage and lower than its floor, sees
+    /// every framed point on the stage over the stage's edge (the bottom of each point's room, but not below the stage's floor):
+    /// from the audience's floor the deck's front hides the feet (DESIGN.md 8.6).
+    /// </summary>
+    private static bool Clear(Setup s, Vec3 at, List<(Vec3 P, double R)> points)
+    {
+        if (at.Y < s.Set.FloorAt(at) + LowestCamera)
+            return false;
+        if (s.Set.Deck is not { } deck || deck.OnStage(at) || at.Y >= 0)
+            return true;
+        foreach (var (p, r) in points)
+        {
+            if (!deck.OnStage(p))
+                continue;
+            double low = Math.Max(p.Y - r, 0);
+            // Where the line from the camera to the point comes over the stage's edge (the rectangle, in x and z).
+            double enter = 0;
+            foreach (var (from, to, half) in new[] { (at.X, p.X, deck.Width / 2), (at.Z, p.Z, deck.Depth / 2) })
+            {
+                if (Math.Abs(from) <= half || Math.Abs(to - from) < 1e-9)
+                    continue;
+                double edge = from > half ? half : -half;
+                enter = Math.Max(enter, (edge - from) / (to - from));
+            }
+            if (at.Y + (low - at.Y) * enter < -1e-6)
+                return false;
+        }
+        return true;
     }
 
     private static string Subject(BoundShot shot) => string.Join(" and ", shot.Look.Select(t => t.Figure).Distinct());

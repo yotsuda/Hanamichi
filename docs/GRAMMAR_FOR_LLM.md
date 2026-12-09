@@ -195,9 +195,10 @@ the haze's beams and a bloom, as a music video. Sample: `samples/stage/stage.bam
 ```
 dance "song.shosa"
 stage 8x5 up 0.6                       // the stage's floor is where the dancers stand (y 0); the audience's is 0.6 m below
-floor gloss black
+floor gloss black pattern stars        // LED stars in the floor, glowing with the screen's cues
 screen back "screen.png"               // the back wall is an LED screen: a picture (white light, coloured by the cues) or a colour
 haze 30%                               // the beams show in it
+starcloth                              // the back wall round the screen twinkles
 riser at 0 -2.1 size 5x0.8 height 0.3
 stairs at 0 2.5                        // down from the front edge to the audience's floor
 
@@ -217,9 +218,10 @@ cue 5 bars 33  blackout fade 0.5s
 | statement | words | default |
 |---|---|---|
 | stage | `stage 8x5 [up 0.6] [height 6]`: width (x) by depth (z) about 0 0; `up` how high its floor is above the audience's; `height` its back wall (at the far edge, −z). The sides and the front are open; round it is dark. Not with `room` | up 0.6, height 6 |
-| floor | `floor gloss black`, `floor matte #303040`: the finish (`gloss`, `matte`) and a colour (`black`, `grey`, a light's colour below) | `gloss grey` |
+| floor | `floor gloss black [pattern stars]`, `floor matte #303040`: the finish (`gloss`, `matte`), a colour (`black`, `grey`, a light's colour below) and an LED pattern in it: `stars` (twinkling stars and glitter), `rings` (rings going out from the middle on the beat), `tiles` (LED tiles that light on the beat). The pattern, the strip along the deck's front that comes with it, and the starcloth are on the screen's channel: its colour, level and `pulse`, dark in a blackout (without a screen, a steady white) | `gloss grey`, no pattern |
 | screen | `screen back "screen.png"` or `screen back blue`: the back wall as an LED screen, 16:9, as wide as fits. A picture (.png, .jpg) is best white light on black: the screen shows it times its colour | none |
 | haze | `haze 30%`: how much the beams show | 0% |
+| starcloth | `starcloth [colour]`: the back wall round the screen as a black drape of twinkling LEDs (white unless a colour is given, a little of the screen's colour in it); it fades out past the stage's sides | none |
 | riser, stairs | set pieces (see "A scene"): `riser [name] at X Z size WxD height H` (black); `stairs at X Z [facing …] [size WxD]`: `at` the middle of the top edge, going down the way it faces | riser 2x1, 0.4; stairs 1.2 wide |
 | truss | `truss NAME at X Z up Y [width W]` | width: the stage's + 1 m |
 | fixture | `fixture NAME [xN] KIND on TRUSS` (N of them, spread evenly along it from stage right, −x) or `fixture NAME KIND at X Z up Y` (one) | 1 |
@@ -321,7 +323,7 @@ writes `out\gen\FILE\shotNN.mp4` and `compare.mp4` (the grey V-conte beside the 
 
 ## Notes the solver gives (not errors)
 
-- BM2001: a low angle tilts less, or the camera would go under the floor.
+- BM2001: a low angle tilts less, or the camera would go under the floor, or (in front of a stage, a shot that frames the feet) under the stage's floor, where its front edge would hide the feet: such a camera comes up to the stage's floor.
 - BM2002: the subject faces every way during the shot; its front is taken as the audience's side.
 - BM2003 (warning): a fixed camera leaves the subject small (under half the picture); use `follow` or `pan`.
 - BM2004: several dancers stand one behind another from the side asked for; the side is turned toward the
@@ -381,7 +383,7 @@ model or backdrop file not found (a grey box stands in). M4: BM1039 `describe` o
 described twice; BM1041 `describe shot N` of a shot that is not there; BM1042 (warning) a picture on a shot;
 BM1002 a `picture` not found. BM1044 a seat that cannot be: the dancer never sits (error), sits on another height than the piece's seat, or `left`/`right` on a piece that seats one (warnings).
 M5: BM1045 a section the song does not have, or one that comes more than once without its number (`Chorus.2`);
-BM1046 the stage (none written for a floor, screen, haze, truss, fixture or cue; a room with it; two of a kind;
+BM1046 the stage (none written for a floor, screen, haze, starcloth, truss, fixture or cue; a room with it; two of a kind;
 stairs without a stage); BM1047 a truss or fixture (no such truss, a name used twice, several fixtures `at` one
 place); BM1048 a cue (no such group or unit, a level or zoom out of range, `sweep` on a fixture without motors,
 `on` with `pan`/`tilt`, the screen given an aim, a cue number twice).

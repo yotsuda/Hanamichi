@@ -75,6 +75,11 @@ exports.run = async function run() {
     check('the shots are filmed as an MP4', Array.isArray(written) && written.length === 1 && exists && bytes.length > 100000,
       { written, size: bytes.length });
     report.mp4 = { size: bytes.length, boxes: boxes(bytes, ['ftyp', 'moov', 'avc1', 'mp4a']) };
+    report.sound = await vscode.commands.executeCommand('bamen.lastVideoSound');
+    if (report.lily) {
+      // A song Lily# hands out in parts sounds as those parts, its sung ones by their singers (Cantoria): not as the notes.
+      check('the sound is the song\'s parts from Lily#', /^stems:/.test(report.sound || ''), report.sound);
+    }
   } catch (error) {
     report.failures.push('threw: ' + (error && error.stack || error));
   }

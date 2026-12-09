@@ -19,8 +19,8 @@ public sealed record StageDeck(double Width, double Depth, double Up, double Hei
         Math.Abs(p.X) <= Width / 2 - margin && Math.Abs(p.Z) <= Depth / 2 - margin;
 }
 
-/// <summary>`floor gloss black`: its finish and colour.</summary>
-public sealed record StageFloor(bool Gloss, Vec3 Colour);
+/// <summary>`floor gloss black pattern stars`: its finish, colour and LED pattern (null for none; it glows with the screen's cues).</summary>
+public sealed record StageFloor(bool Gloss, Vec3 Colour, string? Pattern);
 
 /// <summary>`screen back "sky.png"` or `screen back blue`: the back wall as an LED screen; the picture (when one) and its colour.</summary>
 public sealed record StageScreen(string? File, string? FullPath, Vec3 Colour, TextSpan Span);
@@ -51,13 +51,14 @@ public sealed record BoundCue(int Number, IReadOnlyList<double> Starts, CueSynta
 /// </summary>
 public sealed class Stage
 {
-    public Stage(StageDeck deck, StageFloor floor, StageScreen? screen, double haze, IReadOnlyList<Truss> trusses, IReadOnlyList<FixtureGroup> groups,
+    public Stage(StageDeck deck, StageFloor floor, StageScreen? screen, double haze, Vec3? starcloth, IReadOnlyList<Truss> trusses, IReadOnlyList<FixtureGroup> groups,
         IReadOnlyList<BoundCue> cues, LightShow show)
     {
         Deck = deck;
         Floor = floor;
         Screen = screen;
         Haze = haze;
+        Starcloth = starcloth;
         Trusses = trusses;
         Groups = groups;
         Cues = cues;
@@ -70,6 +71,9 @@ public sealed class Stage
 
     /// <summary>The haze, 0 to 1.</summary>
     public double Haze { get; }
+
+    /// <summary>`starcloth`: the colour of its LEDs, or null when the back wall is plain.</summary>
+    public Vec3? Starcloth { get; }
 
     public IReadOnlyList<Truss> Trusses { get; }
     public IReadOnlyList<FixtureGroup> Groups { get; }

@@ -73,14 +73,19 @@ public sealed class LightShow
 
     private readonly LightLook[][] _looks;
     private readonly (double Level, Vec3 Colour)[] _screen;
+    private readonly double[] _beats;
 
-    public LightShow(double fps, IReadOnlyList<FixtureUnit> units, LightLook[][] looks, (double Level, Vec3 Colour)[] screen)
+    public LightShow(double fps, IReadOnlyList<FixtureUnit> units, LightLook[][] looks, (double Level, Vec3 Colour)[] screen, double[] beats)
     {
         Fps = fps;
         Units = units;
         _looks = looks;
         _screen = screen;
+        _beats = beats;
     }
+
+    /// <summary>The song's beat (counted from 0) at a frame: what moves on the beat moves with the song, its tempo changes too.</summary>
+    public double BeatAt(int frame) => _beats[Math.Clamp(frame, 0, Frames - 1)];
 
     public double Fps { get; }
     public IReadOnlyList<FixtureUnit> Units { get; }
@@ -135,6 +140,7 @@ public sealed class LightShow
             fades[u] = (0, 0, default);
         }
         var screenLooks = new (double, Vec3)[frames];
+        var beats = new double[frames];
         double screenLevel = screen is null ? 0 : 1;
         var screenColour = screen?.Colour ?? new Vec3(1, 1, 1);
         LightEffect? screenEffect = null;
@@ -194,6 +200,7 @@ public sealed class LightShow
 
             double beat = dance?.BeatAt(seconds) ?? seconds * 2;
             double beatsPerFrame = (dance?.BeatAt(seconds + 1 / fps) ?? (seconds + 1 / fps) * 2) - beat;
+            beats[f] = beat;
             for (int u = 0; u < units.Count; u++)
             {
                 var s = states[u];
@@ -217,7 +224,7 @@ public sealed class LightShow
             }
             screenLooks[f] = (level, colour);
         }
-        return new LightShow(fps, units, looks, screenLooks);
+        return new LightShow(fps, units, looks, screenLooks, beats);
     }
 
     private static double Smooth(double k)

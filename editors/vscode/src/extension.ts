@@ -281,6 +281,10 @@ export function activate(context: vscode.ExtensionContext): void {
     void panel.webview.postMessage({ type: 'record', id });
   };
 
+  // Where the sound of the last video came from (the song's parts from Lily#, the recording, the notes): the host test asks.
+  let lastVideoSound = '';
+  context.subscriptions.push(vscode.commands.registerCommand('bamen.lastVideoSound', () => lastVideoSound));
+
   context.subscriptions.push(vscode.commands.registerCommand('bamen.exportVideo', async (given?: string): Promise<string[]> => {
     if (!panel) {
       await vscode.commands.executeCommand('bamen.openPreview');
@@ -301,7 +305,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   interface PageMessage {
     type: string; what?: string; id?: string; data?: ArrayBuffer | Uint8Array; error?: string; silent?: string; stopped?: boolean;
-    spans?: [number, number][]; start?: number; length?: number; key?: string; music?: ClipMusic;
+    spans?: [number, number][]; start?: number; length?: number; key?: string; music?: ClipMusic; from?: string;
   }
 
   const exported = (message: PageMessage): boolean => {
@@ -329,6 +333,7 @@ export function activate(context: vscode.ExtensionContext): void {
         asked.delete(message.id);
       }
       const done = filmed?.done ?? from?.done ?? (() => undefined);
+      lastVideoSound = message.from ?? (message.silent ? 'silent: ' + message.silent : '');
       if (message.error || !filmed || !message.data) {
         if (message.error) {
           void vscode.window.showErrorMessage(`Bamen: no video was written: ${message.error}`);

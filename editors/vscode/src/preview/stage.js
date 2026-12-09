@@ -34,6 +34,94 @@ function beamMaterial() {
   });
 }
 
+// The LED surfaces (the floor's pattern, the deck's front strip, the starcloth) are on the screen's channel: they glow in its
+// colour and level, pulse with it, and go dark in a blackout. Without a screen, a steady white at GLOW_ALONE.
+const GLOW_ALONE = 0.6;
+const PATTERN = { stars: 1, rings: 2, tiles: 3 };
+
+const HASH = `
+  float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  vec2 hash2(vec2 p){ float a = hash(p); return vec2(a, hash(p + a + 17.0)); }`;
+
+// The floor's LED pattern, drawn additively just over the deck: x and z in metres from the middle, the song's beat.
+function patternMaterial(kind, width, depth) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { color: { value: new THREE.Color(1, 1, 1) }, level: { value: 0 }, beat: { value: 0 }, time: { value: 0 },
+      kind: { value: kind }, halfSize: { value: new THREE.Vector2(width / 2, depth / 2) } },
+    vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 color; uniform float level, beat, time; uniform int kind; uniform vec2 halfSize; varying vec2 vP;
+      ${HASH}
+      float stars(vec2 p){
+        vec2 cell = floor(p / 0.45), q = p - (cell + 0.2 + 0.6 * hash2(cell)) * 0.45;
+        float r = hash(cell + 3.1);
+        if (r < 0.35) return 0.0;
+        float s = 0.03 + 0.07 * hash(cell + 9.7);
+        float tw = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(6.2832 * (beat * 0.5 + r * 7.0)), 3.0);
+        vec2 d = abs(q);
+        float core = smoothstep(s, 0.0, length(q));
+        float rays = smoothstep(0.012, 0.0, d.x) * smoothstep(s * 3.0, 0.0, d.y) + smoothstep(0.012, 0.0, d.y) * smoothstep(s * 3.0, 0.0, d.x);
+        vec2 gcell = floor(p / 0.05), gq = fract(p / 0.05) - 0.5;
+        float glitter = step(0.97, hash(gcell + floor(time * 5.0 + hash(gcell) * 3.0))) * smoothstep(0.3, 0.0, length(gq)) * 0.8;
+        return (core * 1.6 + rays) * tw + glitter;
+      }
+      float rings(vec2 p){
+        float d = length(p * vec2(1.0, 1.25));
+        float w = abs(fract(d / 0.7 - beat * 0.5) - 0.5) * 0.7;
+        float star = smoothstep(0.03, 0.0, abs(fract(atan(p.y, p.x) / 6.2832 * 16.0 + beat * 0.125) - 0.5) * d * 0.4) * 0.35;
+        return smoothstep(0.045, 0.0, w) * (1.3 - 0.25 * d) + star * smoothstep(3.0, 0.5, d);
+      }
+      float tiles(vec2 p){
+        vec2 id = floor(p / 0.5), q = fract(p / 0.5);
+        float inside = smoothstep(0.03, 0.06, min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y)));
+        float wave = 0.5 + 0.5 * sin(6.2832 * ((id.x + id.y) * 0.11 - beat * 0.25));
+        float on = step(0.6, hash(id + floor(beat))) * exp(-fract(beat) * 2.5);
+        return inside * (0.07 + 0.2 * wave * wave + 0.6 * on);
+      }
+      void main(){
+        float v = kind == 1 ? stars(vP) : kind == 2 ? rings(vP) : tiles(vP);
+        float edge = smoothstep(0.0, 0.25, min(halfSize.x - abs(vP.x), halfSize.y - abs(vP.y)));
+        gl_FragColor = vec4(color * level * v * edge * 1.4, 1.0);
+      }`,
+  });
+}
+
+// The starcloth: a black drape over the back wall with LEDs on it twinkling, not where the screen is. x and y in metres.
+function starclothMaterial(hole, reach) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { color: { value: new THREE.Color(1, 1, 1) }, tint: { value: new THREE.Color(1, 1, 1) }, level: { value: 0 },
+      beat: { value: 0 }, time: { value: 0 }, hole: { value: hole }, reach: { value: reach } },
+    vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 color, tint; uniform float level, beat, time, reach; uniform vec4 hole; varying vec2 vP;
+      ${HASH}
+      void main(){
+        vec2 h = abs(vP - hole.xy) - hole.zw;
+        if (max(h.x, h.y) < 0.05) discard;
+        float sum = 0.0;
+        for (int i = 0; i < 2; i++) {
+          float size = i == 0 ? 0.2 : 0.5;
+          vec2 cell = floor(vP / size), q = vP - (cell + 0.15 + 0.7 * hash2(cell + float(i) * 31.0)) * size;
+          float r = hash(cell + 5.3 + float(i) * 11.0);
+          float tw = pow(0.5 + 0.5 * sin(time * (1.2 + 2.5 * r) + r * 60.0), 6.0);
+          float flash = i == 1 ? exp(-fract(beat + r) * 5.0) * step(0.7, r) : 0.0;
+          float radius = i == 0 ? 0.028 : 0.045;
+          float bright = 0.2 + 1.2 * tw + 1.5 * flash;
+          sum += exp(-dot(q, q) / (radius * radius)) * bright;
+          // The big ones flare in a cross when they twinkle.
+          if (i == 1) {
+            vec2 d = abs(q);
+            sum += (exp(-d.x / 0.004) * exp(-d.y / 0.12) + exp(-d.y / 0.004) * exp(-d.x / 0.12)) * (tw + flash) * 0.6;
+          }
+        }
+        vec3 c = mix(color, tint, 0.4);
+        // Past the stage's sides the cloth fades out: its ends stay dark, the stars round the dancers.
+        float ends = smoothstep(reach + 1.5, reach - 0.5, abs(vP.x));
+        gl_FragColor = vec4(c * sum * level * 0.35 * ends, 1.0);
+      }`,
+  });
+}
+
 /**
  * @param {THREE.Scene} scene
  * @param {THREE.WebGLRenderer} renderer
@@ -57,6 +145,7 @@ export function createStage(scene, renderer, camera, page) {
   let data = null;
   let units = [];            // { data, light, body, lens, cone }
   let screen = null;         // { mesh, data }
+  let leds = [];             // the floor's pattern, the deck's strip, the starcloth: { material, gain, starcloth? }
   let shadowCount = 0;
 
   function clear() {
@@ -70,6 +159,7 @@ export function createStage(scene, renderer, camera, page) {
     }
     units = [];
     screen = null;
+    leds = [];
   }
 
   function plain(on) {
@@ -116,6 +206,35 @@ export function createStage(scene, renderer, camera, page) {
       mesh.position.set(0, 0.3 + h / 2, -depth / 2 + 0.01);
       group.add(mesh);
       screen = { mesh, data: data.screen };
+    }
+
+    // The LED surfaces. The floor's pattern lies just over the deck; with it, a strip along the deck's front.
+    if (PATTERN[data.floor.pattern]) {
+      const material = patternMaterial(PATTERN[data.floor.pattern], width, depth);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), material);
+      mesh.rotation.x = -Math.PI / 2;   // plane x is world x, plane y is world -z
+      mesh.position.y = 0.004;
+      mesh.renderOrder = 1;
+      group.add(mesh);
+      leds.push({ material });
+      for (const y of [-0.035, -Math.max(up, 0.1) + 0.035]) {
+        const strip = new THREE.Mesh(new THREE.PlaneGeometry(width, 0.025), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+        strip.position.set(0, y, depth / 2 + 0.003);
+        group.add(strip);
+        leds.push({ material: strip.material, gain: 0.9 });
+      }
+    }
+    if (data.starcloth) {
+      const w = width + 6, h = height + up;
+      const sw = data.screen ? Math.min(width * 0.9, (height - 0.6) * 16 / 9) : 0;
+      const centreY = (height - up) / 2;
+      const hole = data.screen ? new THREE.Vector4(0, 0.3 + sw * 9 / 32 - centreY, sw / 2, sw * 9 / 32) : new THREE.Vector4(0, 0, -1, -1);
+      const material = starclothMaterial(hole, width / 2);
+      material.uniforms.color.value.set(data.starcloth);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+      mesh.position.set(0, centreY, -depth / 2 + 0.005);
+      group.add(mesh);
+      leds.push({ material, starcloth: true });
     }
 
     for (const truss of data.trusses) {
@@ -213,7 +332,38 @@ export function createStage(scene, renderer, camera, page) {
       // The colours are as written (`#101848` is that colour on the screen), dimmed by the level.
       screen.mesh.material.color.setRGB(frames[k + 1], frames[k + 2], frames[k + 3], THREE.SRGBColorSpace).multiplyScalar(frames[k] * SCREEN_GAIN);
     }
+    if (leds.length) {
+      // The LED surfaces on the screen's channel (its colour, level and pulse), or a steady white without a screen.
+      let level = GLOW_ALONE;
+      glow.setRGB(1, 1, 1);
+      if (data.screen && data.screen.frames) {
+        const frames = data.screen.frames, k = Math.max(0, Math.min(frames.length / 4 - 1, Math.round(frame))) * 4;
+        level = frames[k];
+        glow.setRGB(frames[k + 1], frames[k + 2], frames[k + 3], THREE.SRGBColorSpace);
+      }
+      const beats = data.beats || [];
+      const beat = beats.length ? beats[Math.max(0, Math.min(beats.length - 1, Math.round(frame)))] : frame / (data.fps || 30) * 2;
+      const time = frame / (data.fps || 30);
+      for (const led of leds) {
+        const u = led.material.uniforms;
+        if (!u) {
+          led.material.color.copy(glow).multiplyScalar(level * (led.gain ?? 1));
+          continue;
+        }
+        u.beat.value = beat;
+        u.time.value = time;
+        if (led.starcloth) {
+          // The starcloth keeps its own colour, a little of the screen's in it; it dims with the screen and is out in a blackout.
+          u.tint.value.copy(glow);
+          u.level.value = THREE.MathUtils.smoothstep(level, 0, 0.12) * (0.45 + 0.55 * Math.min(1, level));
+        } else {
+          u.color.value.copy(glow);
+          u.level.value = level;
+        }
+      }
+    }
   }
+  const glow = new THREE.Color();
 
   /** The screen's picture, from the extension. */
   function setFile(file, bytes, error) {

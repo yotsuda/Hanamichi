@@ -111,11 +111,11 @@ internal sealed partial class Parser
             }
             else if (first.Kind == TokenKind.Word && ParseStageStatement(first.Text))
             {
-                // stage, floor, screen, haze, truss, fixture, cue (M5): Parser.Stage.cs
+                // stage, floor, screen, haze, starcloth, truss, fixture, cue (M5): Parser.Stage.cs
             }
             else
             {
-                Error("BM0001", first.Span, $"'{first.Text}' does not begin a statement. A line is `title \"…\"`, `dance \"file.shosa\"`, `cast …`, `room …`, a set piece (table, chair, sofa, shelf, bed, box, riser, stairs), `prop …`, `put …`, `backdrop \"…\"`, `say …`, `style \"…\"`, `describe …`, `stage …`, `floor …`, `screen …`, `haze …`, `truss …`, `fixture …`, `cue …`, `line alice bob` or `shot N …`.");
+                Error("BM0001", first.Span, $"'{first.Text}' does not begin a statement. A line is `title \"…\"`, `dance \"file.shosa\"`, `cast …`, `room …`, a set piece (table, chair, sofa, shelf, bed, box, riser, stairs), `prop …`, `put …`, `backdrop \"…\"`, `say …`, `style \"…\"`, `describe …`, `stage …`, `floor …`, `screen …`, `haze …`, `starcloth`, `truss …`, `fixture …`, `cue …`, `line alice bob` or `shot N …`.");
                 SkipLine();
             }
         }

@@ -248,8 +248,17 @@ public static class PreviewJson
         w.WriteStartObject("floor");
         w.WriteBoolean("gloss", stage.Floor.Gloss);
         w.WriteString("colour", Stages.LightColours.Hex(stage.Floor.Colour));
+        if (stage.Floor.Pattern is { } pattern)
+            w.WriteString("pattern", pattern);
         w.WriteEndObject();
         w.WriteNumber("haze", R(stage.Haze));
+        if (stage.Starcloth is { } star)
+            w.WriteString("starcloth", Stages.LightColours.Hex(star));
+        // The song's beat at each frame, for what the page moves on the beat (the floor's pattern, the starcloth).
+        w.WriteStartArray("beats");
+        for (int f = 0; f < show.Frames; f++)
+            w.WriteNumberValue(Math.Round(show.BeatAt(f), 3));
+        w.WriteEndArray();
         w.WriteNumber("fps", R(show.Fps));
         if (stage.Screen is { } screen)
         {

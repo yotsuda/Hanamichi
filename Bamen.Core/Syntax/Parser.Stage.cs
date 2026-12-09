@@ -9,6 +9,7 @@ namespace Bamen.Core.Syntax;
 /// floor gloss black
 /// screen back "sky.png"
 /// haze 30%
+/// starcloth
 /// truss front at 0 3.5 up 6
 /// fixture wash x4 wash on front
 /// fixture pin followspot at 0 10 up 4
@@ -33,11 +34,15 @@ internal sealed partial class Parser
     private readonly List<FloorSyntax> _floors = [];
     private readonly List<ScreenSyntax> _screens = [];
     private readonly List<HazeSyntax> _hazes = [];
+    private readonly List<StarclothSyntax> _starcloths = [];
     private readonly List<TrussSyntax> _trusses = [];
     private readonly List<FixtureSyntax> _fixtures = [];
     private readonly List<CueSyntax> _cues = [];
 
-    private StageSceneSyntax StageTree() => new(_stages, _floors, _screens, _hazes, _trusses, _fixtures, _cues);
+    /// <summary>The LED patterns a floor may have.</summary>
+    internal static readonly string[] FloorPatterns = ["stars", "rings", "tiles"];
+
+    private StageSceneSyntax StageTree() => new(_stages, _floors, _screens, _hazes, _starcloths, _trusses, _fixtures, _cues);
 
     /// <summary>Parses the line if its first word begins a stage statement; false (nothing taken) otherwise.</summary>
     private bool ParseStageStatement(string word)
@@ -48,6 +53,7 @@ internal sealed partial class Parser
             case "floor": ParseFloor(); break;
             case "screen": ParseScreen(); break;
             case "haze": ParseHaze(); break;
+            case "starcloth": ParseStarcloth(); break;
             case "truss": ParseTruss(); break;
             case "fixture": ParseFixture(); break;
             case "cue": ParseCue(); break;
@@ -124,7 +130,7 @@ internal sealed partial class Parser
     {
         int start = Current.Span.Start;
         _at++;
-        Located<string>? finish = null;
+        Located<string>? finish = null, pattern = null;
         ColourSyntax? colour = null;
         while (!AtLineEnd)
         {
@@ -134,19 +140,40 @@ internal sealed partial class Parser
                 finish = new Located<string>(token.Text, token.Span);
                 _at++;
             }
+            else if (token.Kind == TokenKind.Word && token.Text == "pattern" && pattern is null)
+            {
+                _at++;
+                if (Current.Kind == TokenKind.Word && FloorPatterns.Contains(Current.Text))
+                {
+                    pattern = new Located<string>(Current.Text, Current.Span);
+                    _at++;
+                }
+                else
+                    Error("BM0002", Here, $"`pattern` is followed by the floor's LED pattern: {string.Join(", ", FloorPatterns)}.");
+            }
             else if (colour is null && TakeColour() is { } c)
             {
                 colour = c;
             }
             else
             {
-                Error("BM0006", token.Span, $"'{token.Text}' is not part of a floor. A floor takes its finish (gloss or matte) and a colour (black, grey, a light's colour, or #rrggbb).");
+                Error("BM0006", token.Span, $"'{token.Text}' is not part of a floor. A floor takes its finish (gloss or matte), a colour (black, grey, a light's colour, or #rrggbb) and a pattern (pattern stars, rings or tiles).");
                 _at++;
             }
         }
-        if (finish is null && colour is null)
+        if (finish is null && colour is null && pattern is null)
             Error("BM0002", Here, "`floor` is followed by its finish and colour: floor gloss black.");
-        _floors.Add(new FloorSyntax(TextSpan.FromBounds(start, LastEnd), finish, colour));
+        _floors.Add(new FloorSyntax(TextSpan.FromBounds(start, LastEnd), finish, colour, pattern));
+    }
+
+    /// <summary>`starcloth`, `starcloth warm`.</summary>
+    private void ParseStarcloth()
+    {
+        int start = Current.Span.Start;
+        _at++;
+        var colour = TakeColour();
+        _starcloths.Add(new StarclothSyntax(TextSpan.FromBounds(start, LastEnd), colour));
+        ExpectLineEnd();
     }
 
     /// <summary>`screen back "sky.png"`, `screen back #102040`.</summary>

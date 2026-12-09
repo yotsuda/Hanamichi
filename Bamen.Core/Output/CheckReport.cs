@@ -126,11 +126,13 @@ public static class CheckReport
     private static IEnumerable<string> StageLines(Stages.Stage stage, string text)
     {
         var d = stage.Deck;
-        var parts = new List<string> { $"stage {N(d.Width)}x{N(d.Depth)} up {N(d.Up)}, its back wall {N(d.Height)} m high", $"floor {(stage.Floor.Gloss ? "gloss" : "matte")} {Stages.LightColours.Name(stage.Floor.Colour)}" };
+        var parts = new List<string> { $"stage {N(d.Width)}x{N(d.Depth)} up {N(d.Up)}, its back wall {N(d.Height)} m high", $"floor {(stage.Floor.Gloss ? "gloss" : "matte")} {Stages.LightColours.Name(stage.Floor.Colour)}{(stage.Floor.Pattern is { } pattern ? $" pattern {pattern}" : "")}" };
         if (stage.Screen is { } screen)
             parts.Add($"screen back {(screen.File is { } file ? $"\"{file}\"" : Stages.LightColours.Name(screen.Colour))}");
         if (stage.Haze > 0)
             parts.Add($"haze {N(stage.Haze * 100)}%");
+        if (stage.Starcloth is { } star)
+            parts.Add($"starcloth {Stages.LightColours.Name(star)}");
         yield return "  " + string.Join("; ", parts);
         foreach (var t in stage.Trusses)
             yield return $"  truss {t.Name} at ({N(t.Middle.X)}, {N(t.Middle.Z)}) up {N(t.Middle.Y)}, {N(t.Width)} m long";

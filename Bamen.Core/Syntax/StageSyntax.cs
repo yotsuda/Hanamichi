@@ -9,8 +9,14 @@ public sealed record StageSyntax(TextSpan Span, double Width, double Depth, doub
 /// <summary>A colour as written: a name (`magenta`, `warm`) or `#rrggbb`.</summary>
 public sealed record ColourSyntax(TextSpan Span, string Text);
 
-/// <summary>`floor gloss black`: how the stage's floor looks, its finish (`gloss`, `matte`) and its colour.</summary>
-public sealed record FloorSyntax(TextSpan Span, Located<string>? Finish, ColourSyntax? Colour);
+/// <summary>
+/// `floor gloss black pattern stars`: how the stage's floor looks, its finish (`gloss`, `matte`), its colour, and the LED
+/// pattern in it (`stars`, `rings`, `tiles`), which glows with the screen's cues.
+/// </summary>
+public sealed record FloorSyntax(TextSpan Span, Located<string>? Finish, ColourSyntax? Colour, Located<string>? Pattern);
+
+/// <summary>`starcloth [white]`: the back wall round the screen as a black drape full of twinkling LEDs, their colour.</summary>
+public sealed record StarclothSyntax(TextSpan Span, ColourSyntax? Colour);
 
 /// <summary>`screen back "sky.png"` or `screen back #102040`: the back wall as an LED screen, showing a picture or a colour.</summary>
 public sealed record ScreenSyntax(TextSpan Span, Located<string>? File, ColourSyntax? Colour);
@@ -56,11 +62,12 @@ public sealed record StageSceneSyntax(
     IReadOnlyList<FloorSyntax> Floors,
     IReadOnlyList<ScreenSyntax> Screens,
     IReadOnlyList<HazeSyntax> Hazes,
+    IReadOnlyList<StarclothSyntax> Starcloths,
     IReadOnlyList<TrussSyntax> Trusses,
     IReadOnlyList<FixtureSyntax> Fixtures,
     IReadOnlyList<CueSyntax> Cues)
 {
-    public static readonly StageSceneSyntax Empty = new([], [], [], [], [], [], []);
+    public static readonly StageSceneSyntax Empty = new([], [], [], [], [], [], [], []);
 
-    public bool IsEmpty => Stages.Count == 0 && Floors.Count == 0 && Screens.Count == 0 && Hazes.Count == 0 && Trusses.Count == 0 && Fixtures.Count == 0 && Cues.Count == 0;
+    public bool IsEmpty => Stages.Count == 0 && Floors.Count == 0 && Screens.Count == 0 && Hazes.Count == 0 && Starcloths.Count == 0 && Trusses.Count == 0 && Fixtures.Count == 0 && Cues.Count == 0;
 }

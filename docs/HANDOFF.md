@@ -3,7 +3,7 @@
 撮影 (カメラとカット) をテキストで書き、動く絵コンテにする言語。Lily# (音)、Shosa (人の動き) の上に重なる 3 つ目。
 リポジトリは `C:\MyProj\Bamen`。下のパスはリポジトリの根から。
 
-## 現在地 (2026-12-09、M5 (ステージと照明) を実装し、VRM の背丈をカメラに入れた (ROADMAP 26)。次は 27：ユーザーが stage.mp4 を見て M5 を閉じるか)
+## 現在地 (2026-12-10、M5 (ステージと照明) の stage.mp4 へのユーザーの 1 回目の指摘を直した (DESIGN.md 8.6)。次は 27 の続き：撮り直した stage.mp4 をユーザーが見て M5 を閉じるか)
 
 - この日にリポジトリを作った。中身は文書だけで、コードはまだない。
 - 製品の大きな絵、リポジトリを Shosa と分けた理由、名前 (Konte を退けて Bamen) は `docs/DESIGN.md` 1〜2 (ユーザーと決めた)。
@@ -42,6 +42,7 @@
 - ★ **M5 をステージと照明 (MV) に差し替えた (2026-12-09、ユーザーと決めた)**。台詞は M6、人型以外は M7。案は `docs/DESIGN.md` 8 (見本 8.1、ユーザーが決める 3 点は 8.2、自分で決める細部は 8.3)。照明は本物の器具の言葉で作る (後で本物の舞台のプリビズになるように)。本物の舞台の照明の DSL は Bamen とは別の構想 (8.0)。**8.2 の 3 点はユーザーが決めた** (同じ日)：§1.8 を改めて MV の絵まで上げる (§1.8 を書き直した)、組み込みの舞台は 8.2 の形、見せるのは `hello.shosa` の元の 1 曲まるごと (Shosa の `scratch\Zunda-to-Metan-no-Jikoshokai.shosa`・`.lys`、git に入っていない)。**次は ROADMAP 25 の実装**。MToon の確かめは済んだ (同じ日、DESIGN.md 8.3：色のスポットに素直に応える、強さと床の色の目安、`out\m5\probe\`)。**見本は公開のリポジトリに入れてよい** (ユーザー、同じ日)：元の曲と踊りを `samples/stage/` に写して使う (キャラクターのモデルは入れない)。
 - ★ **ROADMAP 25 (M5 の実装) を済ませた (2026-12-09、DESIGN.md 8.4)**：`stage`・`floor`・`screen back`・`haze`・`riser`・`stairs`・`truss`・`fixture`・`cue` (`Syntax/Parser.Stage.cs`、`Stages/`)。曲のセクション名で shot と cue の時刻 (`Chorus`・`Chorus.2`)。cue は卓のトラッキングで、Core (`Stages/LightShow.cs`) が器具ごと・コマごとの光を一度だけ解き、プレビュー・`bamen cues`・検査 BM4001〜4004 が同じ光を見る。プレビューは `editors/vscode/src/preview/stage.js` (SpotLight・影・もやの円錐・ACES・ブルーム)。配置図にトラスと器具と光の輪、`check` に cue と各ショットの被写体に当たる光。見本 `samples/stage/stage.bamen` + 元の 1 曲 (モデルは `samples/stage/models/README.md`、ローカルには Shosa の `samples\models` から写した)。試験 125 件。**本物の VS Code で 1 曲まるごとの MP4 を撮った**：`out\hosttest\stage.mp4` (108.8 秒・曲つき、撮影 21 秒)。`test-extension-host.ps1` に `-Minutes` と `samples\` の下のフォルダ。
 - **ROADMAP 26 を直した (2026-12-09、DESIGN.md 8.5)**：clip の骨格 (頭の関節 1.72 m) と VRM の `height 150cm` の食い違いで close の顔が下端に寄っていた。`Dances/Characters.cs` が VRM (glb の JSON だけ) の腰・頭の骨・上端を読み、束縛の中で `Dance.Figures` を縮める (脚と道筋はプレビューと同じ倍率、腰より上は VRM の胴の長さ。`ClipJson` はそのまま)。カメラ・検査・配置図・シート・下絵がみな見えている体を見る。試験 130 件。`out\hosttest\stage.mp4` を撮り直し、close (shot 4・5・13・22) と肩越し (16) で顔が真ん中に来た。残り (cast の人の model、座る高さ、shot 6 で舞台の縁が脚を隠す件) は DESIGN.md 8.5 の最後。
+- ★ **stage.mp4 へのユーザーの 1 回目の指摘を直した (2026-12-09〜10、DESIGN.md 8.6)**：(1) 客席から見上げる `wide low` で舞台の縁が 2 人を隠す → 足への視線が縁を越える高さまでカメラを上げる (`CameraSolver.Clear`、BM2001 が縁と言う)。(2) 床に何もなく背景が真っ暗 → `floor … pattern stars|rings|tiles` と `starcloth [色]` (スクリーンのチャンネルに乗って光る。JSON にコマごとの拍 `stage.beats`。描画は `stage.js` のシェーダー)。見本は `pattern stars` と `starcloth`。(3) 歌声が入っていない → 楽譜はもう `singer` を持っていた。MP4 の書き出しが Lily# のパートの出来上がりを待つ (`main.js` の `songSound`)、`test-extension-host.ps1 -Lily` が Cantoria と設定の `cantoria.*` を写す、テストが音の出どころを確かめる (`bamen.lastVideoSound`)。(4) 両端の星の幕が目立ちすぎ → 1/4 に暗くし、舞台の幅より外で消す。試験 131 件。`out\hosttest\stage.mp4` を撮り直した (音は「stems: voice zunda, voice metan, part keys, gtr, bass, kit」)。
 - 残りの小物 (指摘しだい)：シートの cue の帯、M4 の文 (`guides`) への照明の言葉、動画のスクリーン。見本の BM3003 (shot 1・20 の終わりに一瞬枠の外) はそのまま。
 - `samples/stage/try.bamen` は試し撮り用 (頭 20 小節だけ)、git に入れていない。要らなければ消してよい。
 - ComfyUI は `generate.ps1` が要るときに起こす (ポート 8188。走っている間は VRAM を持つ)。止めるのは `Get-Process python | Where-Object Path -like 'C:\Tools\ComfyUI*' | Stop-Process`。
@@ -68,7 +69,7 @@ tools\test-extension-host.ps1 -Lily -File stage\stage.bamen -Minutes 20   # 舞�
 tools\generate.ps1 samples\talk.bamen [-Shots 2,3] [-Control auto|depth|pose] [-Seed 1] [-Prompt "…"] [-KeepGuides] [-NoGenerate]   # ComfyUI (C:\Tools\ComfyUI、BAMEN_COMFY) で生成、out\gen\talk\compare.mp4。複数の shot は pwsh -Command で渡す (-File だと 2,3 が 23 になる)
 tools\make-sample-assets.ps1        # 見本の素材 (letter.glb, lamp.glb, dusk.png) を samples\ に作り直す
 cd editors\vscode; npm install; npm run build; npx tsc --noEmit   # 拡張 (F5 は .vscode\launch.json)
-tools\test-extension-host.ps1 [-Lily] [-File camera-moving.bamen]   # 本物の VS Code で拡張を試す。MP4 と各カットのコマを out\hosttest へ (動く shot は始め・終わり近くも)。-Lily で曲つき、-File で samples\ の別の見本
+tools\test-extension-host.ps1 [-Lily] [-File camera-moving.bamen]   # 本物の VS Code で拡張を試す。MP4 と各カットのコマを out\hosttest へ (動く shot は始め・終わり近くも)。-Lily で曲つき (歌は Cantoria、設定の cantoria.* を写す。音の出どころを "sound:" で言う)、-File で samples\ の別の見本
 ```
 
 ## 最初に読むもの
