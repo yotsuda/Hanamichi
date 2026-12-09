@@ -9,7 +9,7 @@
 | M2 | 映像の文法の検査 (DESIGN.md 1.5) と診断、上からの配置図 | 180 度の線を越えると配置図が赤くなるデモ | 文法決定 (DESIGN.md 5.2、判断を任された)。実装した (5.3、5.4)：`line`・`cross`、BM3001〜3008、`bamen plan`、シートとプレビュー・MP4 の配置図。見本 `samples/line.bamen`。**閉じた (2026-11-23)** |
 | M3 | セットと物：テキストの部屋、glTF の素材、360 度の背景、1 人ずつの `cast` (と台詞の文字) | 短い会話の場面 | 文法決定 (DESIGN.md 6.2、3 点とも第 1 案)。細部は 6.3。Shosa に依頼 1・2。**実装した (6.4)**：見本 `samples/talk.bamen`、MP4 は `tools\test-extension-host.ps1 -File talk.bamen`。背景の向きを直した (6.4.1)。**閉じた (2026-11-23)** |
 | M4 | 書き出し：glTF (カメラ込み)、OpenTimelineIO、動画生成 AI 向けの下絵 (深度・骨格・線画) | Bamen の V コンテ → 動画生成 AI の本番の絵 | 文法決定 (DESIGN.md 7.2、3 点とも第 1 案：下絵＋OTIO で glTF は後、この PC で生成を走らせる、`describe`・`style`)。実装 1 (7.4)：`describe`・`style`、`bamen guides`、`bamen otio`。実装 2 (7.5)：ComfyUI と Wan2.2 Fun 5B Control、`tools\generate.ps1`、`out\gen\talk\compare.mp4` |
-| M5 | ステージと照明 (MV)：舞台、本物の器具の言葉の照明、曲の小節とセクションで切り替える cue、影・もや・ブルーム (DESIGN.md 8) | `hello.shosa` (Shosa の README の 30 秒) の元の 1 曲まるごとの踊りを、舞台・照明・カット割りつきの MV に | 文法決定 (DESIGN.md 8.2、2026-12-09。1・2 は第 1 案、3 は元の長い版) |
+| M5 | ステージと照明 (MV)：舞台、本物の器具の言葉の照明、曲の小節とセクションで切り替える cue、影・もや・ブルーム (DESIGN.md 8) | `hello.shosa` (Shosa の README の 30 秒) の元の 1 曲まるごとの踊りを、舞台・照明・カット割りつきの MV に | 文法決定 (DESIGN.md 8.2、2026-12-09。1・2 は第 1 案、3 は元の長い版)。**実装した (8.4)**：見本 `samples/stage/stage.bamen`、MP4 は `tools\test-extension-host.ps1 -Lily -File stage\stage.bamen -Minutes 20` |
 | M6 | 台詞：字幕、音声合成、口の形 (Shosa の歌の口を流用) | 台詞つきの V コンテ | — |
 | M7 | 人型以外の骨のあるモデル (動物、乗り物) | — | — |
 
@@ -41,4 +41,6 @@
 22. ~~ユーザーが `out\gen\talk\compare.mp4` (灰色の V コンテ ↔ 生成、12 秒) を見て M4 を閉じるか決める。~~ (2026-12-08：指摘 5 つを直して撮り直した (DESIGN.md 7.6)。**M4 はユーザーが閉じた**)
 23. ~~M5 をステージと照明に差し替え、案を書く。~~ (2026-12-09、ユーザーと決めた：Shosa の動画に一番足りないのは体の自然な動きだが、舞台と照明があれば動きは今のままで MV として十分になりうる。照明は本物の器具の言葉で。本物の舞台の照明の DSL は別の構想。DESIGN.md 8)
 24. ~~ユーザーが M5 の 3 点 (DESIGN.md 8.2) を決める。~~ (2026-12-09：§1.8 を改めて MV の絵まで上げる、組み込みの舞台はその形、見せるのは `hello.shosa` の元の 1 曲まるごと `Zunda-to-Metan-no-Jikoshokai`)
-25. M5 の実装：~~まず VRM の MToon が色のついたスポットにどう応えるかを確かめ (8.3 の危うさ)~~ (2026-12-09、素直に応える。DESIGN.md 8.3)、舞台・器具・cue・描画・検査、元の 1 曲を `samples/stage/` に写して (公開してよい、ユーザー) 舞台に載せた MP4。
+25. ~~M5 の実装：まず VRM の MToon が色のついたスポットにどう応えるかを確かめ (8.3 の危うさ)、舞台・器具・cue・描画・検査、元の 1 曲を `samples/stage/` に写して舞台に載せた MP4。~~ (2026-12-09。DESIGN.md 8.4。`out\hosttest\stage.mp4`、108.8 秒・曲つき)
+26. VRM の背丈をカメラの解き方に入れる (DESIGN.md 8.4 の最後：clip の骨格 1.75 m と VRM の 1.5 m の食い違いで close の顔が下端に寄る。M0 からの問題)。
+27. ユーザーが `out\hosttest\stage.mp4` を見て M5 を閉じるか決める。残りの小物 (シートの cue の帯、M4 の文への照明の言葉、動画のスクリーン) は指摘しだい。

@@ -583,4 +583,20 @@ shot 2 medium low Chorus   look zundamon  orbit left 60
 - **出力**：配置図にトラスと器具と光の輪、`check` に cue の行、**`bamen cues`** (時刻ごとの器具ごとの値の JSON。本物の照明への書き出しの種)、M4 の文 (`guides`) に照明の言葉 (`magenta stage lights, haze, backlit`)。シートは灰色のまま、段の下に cue の名と色の帯。
 - **`docs/GRAMMAR_FOR_LLM.md`** に舞台・器具・cue・効果と新しい診断を足し、試験が語の漏れを見張る。
 
+### 8.4 実装 (2026-12-09、ROADMAP 25。使う側の細部は自分で決めた)
+
+- **座標**：舞台の床が踊り手の床 (y 0)。客席の床は `up` だけ下。`up` も器具の高さもすべて舞台の床から測る (今までの解き方をそのまま使える)。舞台はカメラの解き方には「奥の壁だけの部屋」(`StageDeck.AsRoom`) として渡す。`room` とは一緒に書けない (BM1046)。カメラは舞台の外 (客席の側) では客席の床の 0.2 m 上まで下りられる (`Scene.FloorAt`。low の客席からのあおり)。
+- **組み込み**：`stage`・`floor`・`screen back`・`haze`・`truss`・`fixture`、`riser`・`stairs` は set piece (段は黒、階段は舞台の前の縁から客席の床まで 0.2 m ずつ)。
+- **時刻**：曲のセクション名 (`shosa clip` の `sections`、`Dance.Sections`)。cue の `Chorus` は来るたび、`Chorus.2` は 2 回目。shot の `Chorus` は 1 回しか来ないときだけ (BM1045 が番号を求める)。shot の中の知らない語はほかに時刻がなければセクション名として読む (`look` の前に書く)。cue の時刻は瞬間：`bars 9`・`beats 33`・`12.5s`・セクション。範囲は BM0002。
+- **cue は卓のトラッキング**：変えると書いた値だけ変わり、後の cue が同じ値を変えるまで続く。最初の cue の前は暗い (cue が一つもなければ全体を 70% で見せる)。消えている群れを値なしで名指しすると 100% で点く。`fade` なしは拍の上で即座に。`blackout` は器具とスクリーンをすべて 0 に。
+- **計算は Core で一度だけ** (`Stages/LightShow.cs`)：器具ごと・コマごとに level・色・狙う点・光の幅。プレビュー・`bamen cues`・検査が同じ光を見る。プレビューの JSON は器具ごとに 8 数 × コマ (見本の 1 曲で 1.4 MB、clip は 7.3 MB)。
+- **人を狙う**：`moving`・`followspot` は毎コマ追い、光の幅を体に合わせる (followspot は既定で上半身、moving は全身で最大 18°：2 人に向けても霧の壁にならず光の柱のまま)。`wash`・`spot`・`led`・`strobe` は動かない器具なので cue の瞬間の位置に一度だけフォーカスする (本物と同じ)。`sweep` は moving と followspot だけ (BM1048)。
+- **pan・tilt**：tilt は真下から、pan は客席 (+z) から stage left (+x) へ (`facing` と同じ向き)。吊った器具は 135° まで (BM4003)。
+- **明るさの尺度**：器具の種類ごとの「狙った所に置く光」(`LightShow.Brightness`、wash 0.5・spot 0.8・moving 0.6・followspot 0.9・strobe 1.2・led 0.5。1 が顔によく当たった明るさ)。プレビューは強さ = level × これ × 距離^1.2 (probe の MToon の式)。最初の絵は 1 人に 2.5 当たって白く飛んだので尺度をこれに下げた。検査 (`StageChecks.LightOn`) も同じ数で数え、0.2 未満を暗いとする (0.1 では青 70% の導入部が黒いのに通った)。
+- **描画** (`editors/vscode/src/preview/stage.js`)：舞台があるときだけ背景を黒・格子と昼の光を消し、ACES・影 (followspot と中寄りの wash の 4 台まで)・もやの加算の円錐・ブルーム (0.7, 0.5, しきい 0.8)。黒い床は光の輪が見えないので中間の灰へ半分寄せる (probe の結論)。スクリーンは 16:9 で入るだけ大きく、色は書いたとおり (sRGB) で明るさ 0.3 倍 (1 倍では舞台を食った)。絵は白黒の光を勧め、cue の色で染める (見本の `screen.png` は `tools\make-sample-assets.ps1` が作る)。動画のスクリーンはまだ (BM1046 の警告)。MP4 も同じ描画 (1 曲 108.8 秒を 21 秒で撮った)。
+- **検査**：BM4001 (look する人がショットの半分より長く 0.2 未満)、BM4002 (器具ごと・スクリーンで 0.3 以上の立ち上がりを数え、どの 1 秒でも 3 回を超えたら、始めた cue に 1 回)、BM4003、BM4004 (足が舞台の縁を 2 cm より出る：時刻・縁・距離)。
+- **出力**：`check` に舞台・トラス・器具・cue (始まる秒) と、各ショットに「その cue と真ん中で look する人に当たる光」。`bamen cues` (器具ごと・コマごとの level・色・pan・tilt・zoom、スクリーン)。配置図にトラス・器具 (点いていればその色)・床の光の輪。シートは灰色のまま (cue の帯はまだ)。M4 の文への照明の言葉もまだ。
+- **見本** `samples/stage/stage.bamen` + 元の 1 曲 (`Zunda-to-Metan-no-Jikoshokai.shosa`・`.lys`、モデルは `samples/stage/models/README.md`、git に入らない)。8 セクションに cue 13・ショット 23。試験 `Bamen.Tests/StageTests.cs` (14 件)。
+- **見えた問題 (M5 の外、次に直す)**：clip の骨格は 1.75 m 前後 (頭の関節 1.72 m、`hipsHeight` 0.98) だが、プレビューは VRM を `height 150cm` に縮めて描く (`characters.js`：腰の道筋を「VRM の腰 ÷ hipsHeight」倍)。カメラは clip の関節で解くので、VRM の踊りでは見えている体より高く・大きく狙い、close で顔が画面の下端に寄る。M0 から VRM のすべての譜に効いていた。直し方の案：Core で VRM (glTF) の腰の高さと全体の高さを読み、プレビューと同じ倍率を関節に掛けてから解く。
+
 

@@ -3,7 +3,7 @@
 撮影 (カメラとカット) をテキストで書き、動く絵コンテにする言語。Lily# (音)、Shosa (人の動き) の上に重なる 3 つ目。
 リポジトリは `C:\MyProj\Bamen`。下のパスはリポジトリの根から。
 
-## 現在地 (2026-12-08、M4 の実装 2・ROADMAP 17 (座る)・compare.mp4 の指摘 5 つの直しまで。M4 はユーザーが閉じた)
+## 現在地 (2026-12-09、M5 (ステージと照明) を実装した。次は ROADMAP 26：VRM の背丈をカメラに)
 
 - この日にリポジトリを作った。中身は文書だけで、コードはまだない。
 - 製品の大きな絵、リポジトリを Shosa と分けた理由、名前 (Konte を退けて Bamen) は `docs/DESIGN.md` 1〜2 (ユーザーと決めた)。
@@ -40,6 +40,10 @@
 - **残り (ユーザーの手)**：(1) GitHub の Bamen の Settings → Secrets → Actions に **`VSCE_PAT`** を足す (Shosa と同じトークン、2027-10-16 まで)。(2) `git push`。(3) できれば Actions で Release を手で 1 回 (pack だけ、版を使わない)。(4) `git tag v0.1.0` → `git push origin v0.1.0`。CHANGELOG の日付は 2026-12-09：出す日が変われば直す (Release は版と CHANGELOG の頭の節を確かめる)。
 - 次の版から CHANGELOG に Unreleased の節を作って書く。
 - ★ **M5 をステージと照明 (MV) に差し替えた (2026-12-09、ユーザーと決めた)**。台詞は M6、人型以外は M7。案は `docs/DESIGN.md` 8 (見本 8.1、ユーザーが決める 3 点は 8.2、自分で決める細部は 8.3)。照明は本物の器具の言葉で作る (後で本物の舞台のプリビズになるように)。本物の舞台の照明の DSL は Bamen とは別の構想 (8.0)。**8.2 の 3 点はユーザーが決めた** (同じ日)：§1.8 を改めて MV の絵まで上げる (§1.8 を書き直した)、組み込みの舞台は 8.2 の形、見せるのは `hello.shosa` の元の 1 曲まるごと (Shosa の `scratch\Zunda-to-Metan-no-Jikoshokai.shosa`・`.lys`、git に入っていない)。**次は ROADMAP 25 の実装**。MToon の確かめは済んだ (同じ日、DESIGN.md 8.3：色のスポットに素直に応える、強さと床の色の目安、`out\m5\probe\`)。**見本は公開のリポジトリに入れてよい** (ユーザー、同じ日)：元の曲と踊りを `samples/stage/` に写して使う (キャラクターのモデルは入れない)。
+- ★ **ROADMAP 25 (M5 の実装) を済ませた (2026-12-09、DESIGN.md 8.4)**：`stage`・`floor`・`screen back`・`haze`・`riser`・`stairs`・`truss`・`fixture`・`cue` (`Syntax/Parser.Stage.cs`、`Stages/`)。曲のセクション名で shot と cue の時刻 (`Chorus`・`Chorus.2`)。cue は卓のトラッキングで、Core (`Stages/LightShow.cs`) が器具ごと・コマごとの光を一度だけ解き、プレビュー・`bamen cues`・検査 BM4001〜4004 が同じ光を見る。プレビューは `editors/vscode/src/preview/stage.js` (SpotLight・影・もやの円錐・ACES・ブルーム)。配置図にトラスと器具と光の輪、`check` に cue と各ショットの被写体に当たる光。見本 `samples/stage/stage.bamen` + 元の 1 曲 (モデルは `samples/stage/models/README.md`、ローカルには Shosa の `samples\models` から写した)。試験 125 件。**本物の VS Code で 1 曲まるごとの MP4 を撮った**：`out\hosttest\stage.mp4` (108.8 秒・曲つき、撮影 21 秒)。`test-extension-host.ps1` に `-Minutes` と `samples\` の下のフォルダ。
+- **見えた問題 → ROADMAP 26**：clip の骨格 (頭の関節 1.72 m、`hipsHeight` 0.98) と VRM の `height 150cm` が食い違い、カメラが見えている体より高く狙って close の顔が画面の下端に寄る (M0 から VRM の譜すべて)。直し方の案は DESIGN.md 8.4 の最後。
+- 残りの小物 (指摘しだい)：シートの cue の帯、M4 の文 (`guides`) への照明の言葉、動画のスクリーン。見本の BM3003 (shot 1・20 の終わりに一瞬枠の外) はそのまま。
+- `samples/stage/try.bamen` は試し撮り用 (頭 20 小節だけ)、git に入れていない。要らなければ消してよい。
 - ComfyUI は `generate.ps1` が要るときに起こす (ポート 8188。走っている間は VRAM を持つ)。止めるのは `Get-Process python | Where-Object Path -like 'C:\Tools\ComfyUI*' | Stop-Process`。
 
 ## よく使うコマンド
@@ -59,6 +63,8 @@ Bamen.Cli\bin\Debug\net10.0\bamen.exe plan samples\line.bamen [-o x.png]       #
 Bamen.Cli\bin\Debug\net10.0\bamen.exe preview samples\dance.bamen [--stdin] [-o x.json]   # 拡張が読む JSON
 Bamen.Cli\bin\Debug\net10.0\bamen.exe guides samples\talk.bamen [-o DIR] [--size 832x480] [--fps 16] [--shot N]   # 動画生成 AI 向けの下絵と文、.otio (M4)
 Bamen.Cli\bin\Debug\net10.0\bamen.exe otio samples\talk.bamen [--media DIR]   # 編集の時間割 (DIR\shotNN.mp4 を指す)
+Bamen.Cli\bin\Debug\net10.0\bamen.exe cues samples\stage\stage.bamen [-o x.json]   # 器具ごと・コマごとの level・色・pan・tilt・zoom (M5)
+tools\test-extension-host.ps1 -Lily -File stage\stage.bamen -Minutes 20   # 舞台の 1 曲まるごとの MP4 (out\hosttest\stage.mp4)
 tools\generate.ps1 samples\talk.bamen [-Shots 2,3] [-Control auto|depth|pose] [-Seed 1] [-Prompt "…"] [-KeepGuides] [-NoGenerate]   # ComfyUI (C:\Tools\ComfyUI、BAMEN_COMFY) で生成、out\gen\talk\compare.mp4。複数の shot は pwsh -Command で渡す (-File だと 2,3 が 23 になる)
 tools\make-sample-assets.ps1        # 見本の素材 (letter.glb, lamp.glb, dusk.png) を samples\ に作り直す
 cd editors\vscode; npm install; npm run build; npx tsc --noEmit   # 拡張 (F5 は .vscode\launch.json)

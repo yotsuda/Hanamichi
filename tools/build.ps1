@@ -5,7 +5,7 @@ param(
     [string]$Out = "$PSScriptRoot\..\out\cli"
 )
 # Builds the solution (Bamen.slnx), runs the tests, then `bamen check` on samples\dance.bamen,
-# samples\camera-moving.bamen, samples\line.bamen, samples\talk.bamen and samples\sit.bamen (and their cameras, sheets and plans into out\sample): the samples
+# samples\camera-moving.bamen, samples\line.bamen, samples\talk.bamen, samples\sit.bamen and samples\stage\stage.bamen (and their cameras, sheets and plans into out\sample): the samples
 # is read through `shosa clip` (BAMEN_SHOSA, the PATH, then the Shosa extension for VS Code), so this also
 # says whether a shosa is found. With -Publish, bamen.exe goes to out\cli. Publishes nothing anywhere else.
 $ErrorActionPreference = 'Stop'
@@ -31,16 +31,16 @@ if (-not $NoTest) {
     $bamen = "$root\Bamen.Cli\bin\$Configuration\net10.0\bamen.exe"
     $sample = "$root\out\sample"
     New-Item -ItemType Directory -Force $sample | Out-Null
-    foreach ($name in 'dance', 'camera-moving', 'line', 'talk', 'sit') {
+    foreach ($name in 'dance', 'camera-moving', 'line', 'talk', 'sit', 'stage\stage') {
         "checking samples\$name.bamen"
         & $bamen check "$root\samples\$name.bamen"
         if ($LASTEXITCODE -ne 0) { throw "bamen check samples\$name.bamen failed (exit $LASTEXITCODE)" }
         # Its cameras and its sheet, into out\sample, to look at.
-        & $bamen cameras "$root\samples\$name.bamen" -o "$sample\$name.cameras.json"
+        & $bamen cameras "$root\samples\$name.bamen" -o "$sample\$(Split-Path $name -Leaf).cameras.json"
         if ($LASTEXITCODE -ne 0) { throw "bamen cameras samples\$name.bamen failed (exit $LASTEXITCODE)" }
-        & $bamen sheet "$root\samples\$name.bamen" -o "$sample\$name.png"
+        & $bamen sheet "$root\samples\$name.bamen" -o "$sample\$(Split-Path $name -Leaf).png"
         if ($LASTEXITCODE -ne 0) { throw "bamen sheet samples\$name.bamen failed (exit $LASTEXITCODE)" }
-        & $bamen plan "$root\samples\$name.bamen" -o "$sample\$name.plan.png"
+        & $bamen plan "$root\samples\$name.bamen" -o "$sample\$(Split-Path $name -Leaf).plan.png"
         if ($LASTEXITCODE -ne 0) { throw "bamen plan samples\$name.bamen failed (exit $LASTEXITCODE)" }
     }
     # The guides for a video model (M4), one shot small, to look at: out\sample\talk.guides.
