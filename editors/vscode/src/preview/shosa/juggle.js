@@ -1,3 +1,4 @@
+// Copied from Shosa (editors/vscode/src/preview/juggle.js, 5b63b6c 2026-12-10) by tools\sync-shosa-preview.ps1: do not edit.
 // The balls (clubs, rings) a dancer juggles (`dancer alice humanoid juggles balls`, DESIGN.md 118). The server
 // sends, at every frame, where each one is (`juggle: { prop, count, frames }`, seven numbers a ball: x y z, the hand
 // it left and the hand it goes to — 0 right, 1 left, the same while held — how far through its flight, and a club's
@@ -6,6 +7,7 @@
 // that hand's; in the air, from the thrower's to the catcher's as the flight goes on. The arc itself is left as it
 // is: how high a ball goes is the time it flies, whoever throws it.
 import * as THREE from 'three';
+import { refresh } from './clearance.js';
 
 /**
  * A beanbag is about 68 mm across; a club 50 cm long. A juggling ring is a flat band (the user): 32.4 cm across, the
@@ -28,6 +30,8 @@ const RING_AHEAD = 0.02;
  */
 export const palmAlong = prop => prop === 'rings' ? 0.05 : 0.085;
 const PALM_UP = 0.04;
+/** How far a hand gripping a club bends out at the wrist, to the back of the hand (radians): a little (the user). */
+const CLUB_WRIST_OUT = 20 * Math.PI / 180;
 const COLORS = [0xe8552f, 0x2f8fe8, 0xf2c22e, 0x3fbf6a, 0xb25fe0, 0xf07fb0, 0x5fd0d0, 0xf09a3e, 0x9aa0a8];
 
 function makeProp(prop, color) {
@@ -66,51 +70,309 @@ const worldQuat = node => node.getWorldQuaternion(new THREE.Quaternion());
  * as posed, 1 all the way): a juggler's hands carry the balls on the palm. Shosa's figure has no turn of the hand,
  * and the character's hands, posed from its forearms, faced each other edge up. Call after the bones are posed.
  */
-export function palmsUp(vrm, weight, edge = false, styles = [0, 0], club = false) {
+export function palmsUp(vrm, weight, edge = false, styles = [0, 0], club = false, catching = [0, 0], penguin = null, outward = [0, 0]) {
   if (!(weight > 0)) return;
   const node = name => vrm.humanoid.getNormalizedBoneNode(name);
-  vrm.scene.updateMatrixWorld(true);
+  refresh(vrm);
   const rest = worldQuat(vrm.scene), restInverse = rest.clone().invert();
   const trunk = node('upperChest') || node('chest') || node('spine') || node('hips');
   if (!trunk) return;
   const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
   const bodyLeft = X.clone().applyQuaternion(restInverse).applyQuaternion(worldQuat(trunk));
+  const bodyFwd = Z.clone().applyQuaternion(restInverse).applyQuaternion(worldQuat(trunk));
   for (const side of ['left', 'right']) {
-    const lower = node(side + 'LowerArm'), hand = node(side + 'Hand');
+    const upper = node(side + 'UpperArm'), lower = node(side + 'LowerArm'), hand = node(side + 'Hand');
     if (!lower || !hand) continue;
     const isLeft = side === 'left';
+    // A penguin's catch (DESIGN.md 118.17): how much, 0..1, smoothed over a few frames (`penguin`, [right, left]); without
+    // it, as the frame's style says.
+    const penguinShare = penguin ? Math.max(0, Math.min(1, penguin[isLeft ? 1 : 0] || 0)) : ((styles[isLeft ? 1 : 0] | 0) === 2 ? 1 : 0);
+    // The whole arm turned in about its own length, not the hand alone at the wrist (the user: the arm's turn about its
+    // axis was not enough): the upper arm and the forearm each turned in, as much as the catch is a penguin's.
+    if (penguinShare > 0 && upper) {
+      const inward = bodyLeft.clone().multiplyScalar(isLeft ? -1 : 1);
+      refresh(vrm);
+      // Where the hand is: turning the upper arm about its length swings a bent forearm round, so the forearm is aimed back
+      // at it after (the hand jumped, and the balls with it, while the elbow was still bent on the way to the catch).
+      const wristWas = hand.getWorldPosition(new THREE.Vector3());
+      for (const [bone, child, degrees] of [[upper, lower, PENGUIN_UPPER_TWIST], [lower, hand, PENGUIN_FORE_TWIST]]) {
+        refresh(vrm);
+        const axis = child.getWorldPosition(new THREE.Vector3()).sub(bone.getWorldPosition(new THREE.Vector3()));
+        if (axis.lengthSq() < 1e-10) continue;
+        axis.normalize();
+        // Turned in: the front of the arm toward the body.
+        const front = bodyFwd.clone().addScaledVector(axis, -bodyFwd.dot(axis));
+        const angle = penguinShare * degrees * Math.PI / 180;
+        const sign = front.clone().applyAxisAngle(axis, angle).dot(inward) >= front.clone().applyAxisAngle(axis, -angle).dot(inward) ? 1 : -1;
+        const turn = new THREE.Quaternion().setFromAxisAngle(axis, sign * angle);
+        const world = turn.multiply(worldQuat(bone));
+        bone.quaternion.copy(worldQuat(bone.parent).invert().multiply(world));
+        bone.updateMatrixWorld(true);
+        if (bone === upper) {
+          // The forearm back on the hand by the least turn.
+          refresh(vrm);
+          const elbow = lower.getWorldPosition(new THREE.Vector3());
+          const now = hand.getWorldPosition(new THREE.Vector3()).sub(elbow), want = wristWas.clone().sub(elbow);
+          if (now.lengthSq() > 1e-10 && want.lengthSq() > 1e-10) {
+            const back = new THREE.Quaternion().setFromUnitVectors(now.normalize(), want.normalize());
+            lower.quaternion.copy(worldQuat(upper).invert().multiply(back.multiply(worldQuat(lower))));
+            lower.updateMatrixWorld(true);
+          }
+        }
+      }
+    }
     const forearm = hand.getWorldPosition(new THREE.Vector3()).sub(lower.getWorldPosition(new THREE.Vector3())).normalize();
     // A club is gripped (the user): the hand an edge, the thumb up, the wrist bent down so the fingers go 60 degrees below the
     // forearm and close round the handle, which crosses the palm and goes on out of the fist on the thumb's side, in line
     // with the forearm. A ball is carried on the open palm, the fingers along the forearm.
     const gripsClub = club && (styles[side === 'left' ? 1 : 0] | 0) === 0;
     const along = forearm.clone();
+    // The thumb of a club's grip: square to the fingers in the upright plane of the forearm, on its top, which is the
+    // forearm turned 30 degrees up. (Taken as the up square to the fingers, it turned right round as the forearm went
+    // more than 30 degrees below level, the fingers then past straight down: the wrist turned half round after a catch,
+    // the hand going down with the club. DESIGN.md 118.16.)
+    let clubThumb = null;
     if (gripsClub) {
       const down = new THREE.Vector3().crossVectors(forearm, new THREE.Vector3(0, 1, 0));
-      if (down.lengthSq() > 1e-8) along.applyAxisAngle(down.normalize(), -Math.PI / 3);
+      if (down.lengthSq() > 1e-8) {
+        down.normalize();
+        along.applyAxisAngle(down, -Math.PI / 3);
+        clubThumb = forearm.clone().applyAxisAngle(down, Math.PI / 6);
+      }
     }
     // The thumb out to its own side, square to the hand: with the fingers forward that is the palm up, on both hands.
     // `edge` (rings): the thumb up and the little finger down, the hand an edge, as a karate chop (the user).
     // A trick's own (DESIGN.md 118.12): a claw's palm down (the thumb in); a penguin's fingers down along the straight arm,
     // the thumb in, so the palm is turned right round to face back (the user).
-    const style = styles[isLeft ? 1 : 0] | 0;
+    // A penguin's own hand is put after (by its share); here the hand as it would be without it.
+    const style = (styles[isLeft ? 1 : 0] | 0) === 2 && penguin ? 0 : styles[isLeft ? 1 : 0] | 0;
     const out = bodyLeft.clone().multiplyScalar(isLeft ? 1 : -1);
     const thumb = style === 1 ? out.negate()
       : style === 2 ? out.clone().negate()
+      : clubThumb ? clubThumb
       : edge || gripsClub ? new THREE.Vector3(0, 1, 0).applyQuaternion(restInverse).applyQuaternion(worldQuat(trunk))
       : out;
     thumb.addScaledVector(along, -thumb.dot(along));
     if (thumb.lengthSq() < 1e-8) continue;
     thumb.normalize();
+    // A club's grip: the wrist bent a little out, to the back of the hand (the user: it looked bent in). The hand turns
+    // about the thumb, so the fist stays the same way round and the handle goes on along the thumb's side.
+    if (clubThumb) {
+      const outward = bodyLeft.clone().multiplyScalar(isLeft ? 1 : -1);
+      const bent = along.clone().applyAxisAngle(thumb, CLUB_WRIST_OUT);
+      const other = along.clone().applyAxisAngle(thumb, -CLUB_WRIST_OUT);
+      along.copy(bent.dot(outward) >= other.dot(outward) ? bent : other);
+    }
     // At rest (the T-pose, facing +z) a left hand points +x, a right one -x, and the thumbs point forward (+z) (as mic.js).
     const restAlong = isLeft ? X.clone() : X.clone().negate();
     const from = new THREE.Matrix4().makeBasis(restAlong, Z, restAlong.clone().cross(Z));
-    const to = new THREE.Matrix4().makeBasis(along, thumb, along.clone().cross(thumb));
-    const target = new THREE.Quaternion().setFromRotationMatrix(to.multiply(from.transpose())).multiply(rest);
+    const turnTo = (fingers, up) => new THREE.Quaternion()
+      .setFromRotationMatrix(new THREE.Matrix4().makeBasis(fingers, up, fingers.clone().cross(up)).multiply(from.clone().transpose())).multiply(rest);
+    const target = turnTo(along, thumb);
+    // A club is caught on the open palm, turned up as a ball's (the user), and the hand turns to the grip after: `catching`
+    // says how much, [right, left] (clubCatching).
+    const share = clubThumb ? Math.max(0, Math.min(1, catching[isLeft ? 1 : 0] || 0)) : 0;
+    if (share > 0) {
+      const palmThumb = out.clone().addScaledVector(forearm, -out.dot(forearm));
+      if (palmThumb.lengthSq() > 1e-8) target.slerp(turnTo(forearm, palmThumb.normalize()), share);
+    }
+    // A penguin's catch (the user): the arm turned in until the palm faces out from the body's side, the thumb back and a
+    // little out, the little finger forward and a little in; and the wrist bent in, toward the palm, so the fingers go out
+    // and the palm comes up under the ball falling by the hip.
+    // The hand turns from the palm up to that about the fingers, always the way the arm turns in, by as much as the catch is
+    // a penguin's. (Blended as two turns of the hand, which are nearly opposite, the shorter way between them changed sides
+    // as the arm moved and the hand jumped some 100 degrees in a frame.) The wrist bends after, by the same share.
+    // Round a penguin's catch the arm is straight, and a straight arm's hand is not turned palm up on it (the user: the
+    // wrist turns only on a straight arm): the hand first lets go of its turn on the forearm (`penguin.relax`), so it
+    // hangs in line with it, then turns to the catch from there, and back after it, before the elbow bends and the palm
+    // comes up again. (Turned palm up, the hanging arm's hand was twisted 175 degrees on the forearm.)
+    const relax = penguin?.relax ? Math.max(0, Math.min(1, penguin.relax[isLeft ? 1 : 0] || 0)) : 0;
+    if (penguin && (relax > 0 || penguinShare > 0) && !clubThumb && style === 0) {
+      const lowerQuat = worldQuat(lower);
+      if (relax > 0) {
+        // The hand's turn on the forearm about its length, let go by `relax` (its swing kept).
+        const local = lowerQuat.clone().invert().multiply(target);
+        let twist = 2 * Math.atan2(local.x, local.w);
+        if (twist > Math.PI) twist -= 2 * Math.PI; else if (twist <= -Math.PI) twist += 2 * Math.PI;
+        // The palm-up turn of a hand on its hanging forearm is near a half turn, negative about +x on either hand (a
+        // juggler's is some 100 degrees): taken the other way past it, the hand went 240 degrees round, the long way, as
+        // it came back to the palm up.
+        if (twist > Math.PI / 2) twist -= 2 * Math.PI;
+        const keep = new THREE.Quaternion().setFromAxisAngle(X, twist * (1 - relax));
+        const swing = local.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X, -twist));
+        target.copy(lowerQuat.clone().multiply(swing).multiply(keep));
+      }
+      // A penguin's catch (the user): the arm turned in until the palm faces out from the body's side, the thumb back, the
+      // little finger forward; and the wrist bent in, toward the palm, so the fingers go out and the palm comes up under
+      // the ball falling by the hip. Back and out from the chest, which is turned with the catching shoulder forward.
+      if (penguinShare > 0) {
+        const fingers = forearm.clone();
+        const bodyOut = bodyLeft.clone().multiplyScalar(isLeft ? 1 : -1);   // (`out` has become the thumb above)
+        const penguinThumb = bodyFwd.clone().negate().addScaledVector(bodyOut, PENGUIN_THUMB_OUT);
+        penguinThumb.addScaledVector(fingers, -penguinThumb.dot(fingers));
+        if (penguinThumb.lengthSq() > 1e-8) {
+          penguinThumb.normalize();
+          // The wrist bent toward the palm, about the thumb.
+          const palm = fingers.clone().cross(penguinThumb).multiplyScalar(isLeft ? 1 : -1).normalize();
+          const flex = PENGUIN_WRIST_FLEX * Math.PI / 180;
+          const bent = fingers.clone().multiplyScalar(Math.cos(flex)).addScaledVector(palm, Math.sin(flex));
+          target.slerp(turnTo(bent, penguinThumb), penguinShare);
+        }
+      }
+    }
+    // Takeouts' swipe and the round after (DESIGN.md 118.49, the user): the palm turned out, toward the side the hand swipes
+    // to (for the right hand the dancer's left), the fingers along the forearm, kept so; by `outward` ([right, left], 0..1,
+    // eased over a few frames), so the hand turns, not jumps.
+    const outShare = Math.max(0, Math.min(1, outward[isLeft ? 1 : 0] || 0));
+    if (outShare > 0 && !clubThumb && style !== 2) {
+      const palmTo = bodyLeft.clone().multiplyScalar(isLeft ? -1 : 1);
+      const outThumb = palmTo.cross(along).multiplyScalar(isLeft ? 1 : -1);
+      outThumb.addScaledVector(along, -outThumb.dot(along));
+      if (outThumb.lengthSq() > 1e-4) target.slerp(turnTo(along, outThumb.normalize()), outShare);
+    }
     const turned = worldQuat(hand).slerp(target, Math.min(1, weight));
     hand.quaternion.copy(worldQuat(hand.parent).invert().multiply(turned));
     hand.updateMatrixWorld(true);
+    // A test page reads how each hand is turned (out\pv\harness-hands.html); nothing in the extension sets it.
+    if (globalThis.shosaPalmsDebug) globalThis.shosaPalmsDebug(side, forearm.toArray(), along.toArray(), thumb.toArray(), weight, turned.toArray(), share, worldQuat(lower).toArray(), penguinShare);
   }
+}
+
+/**
+ * A penguin's catch: degrees the upper arm and the forearm turn in about their length (the user: turn the arm more), how
+ * far out the thumb points besides back (per unit back), and degrees the wrist bends toward the palm.
+ */
+const PENGUIN_UPPER_TWIST = 70, PENGUIN_FORE_TWIST = 65, PENGUIN_THUMB_OUT = 0, PENGUIN_WRIST_FLEX = 50;
+/** The share of a penguin's frames round a frame taken as the whole of it (penguinShares without the flights). */
+const PENGUIN_FULL = 0.8;
+/**
+ * Seconds round a penguin's catch (DESIGN.md 118.20; the user: the wrist turns only on a straight arm, and turns back
+ * before the elbow bends). The server holds the arm fully straight from PENGUIN_STRAIGHT before the catch, having
+ * straightened it over the PENGUIN_STRAIGHTEN before that, until PENGUIN_UNWIND + PENGUIN_LET_GO after it
+ * (Juggling.PenguinHeld: keep them the same). Meanwhile the hand lets go of its palm-up turn on the forearm while the
+ * arm straightens (`relax`), turns to the catch over PENGUIN_TWIST_IN (a little less than PENGUIN_STRAIGHT) and back
+ * over PENGUIN_UNWIND, and takes up the palm-up turn again from when the arm may bend until the hand throws again.
+ */
+const PENGUIN_STRAIGHT = 0.2, PENGUIN_STRAIGHTEN = 0.15, PENGUIN_TWIST_IN = 0.18, PENGUIN_UNWIND = 0.15, PENGUIN_LET_GO = 0.1;
+/** Seconds after the catch the hand takes up its palm-up turn by, when the hand does not throw again. */
+const PENGUIN_UNTWIST = 0.4;
+
+/**
+ * How much each hand is in a penguin's catch at a frame, [right, left], 0..1: from the catches (`flights`, the clip's
+ * fps), the turn to the catch, and (`.relax`) how much the hand has let go of its palm-up turn on the forearm.
+ * Without the flights, the share of the frames round it (some 0.3 s either side) whose style is the penguin's.
+ */
+export function penguinShares(styles, frame, flights = null, fps = 30) {
+  if (!styles || !styles.length) return [0, 0];
+  if (flights) {
+    const sec = frame / fps, smooth = x => x * x * (3 - 2 * x);
+    const relax = [0, 0];
+    const shares = [0, 1].map(hand => {
+      let share = 0;
+      for (const fl of flights) {
+        if ((fl[2] | 0) !== hand) continue;
+        const caught = fl[4], d = sec - caught;
+        if (d < -PENGUIN_STRAIGHT - PENGUIN_STRAIGHTEN || d > 3) continue;
+        if ((styles[Math.max(0, Math.min(styles.length - 1, Math.round(caught * fps)))]?.[hand] | 0) !== 2) continue;
+        // The palm up again by the time the hand throws again (the elbow bent and the hand forward).
+        let next = Infinity, last = -Infinity;
+        for (const g of flights) {
+          if ((g[1] | 0) !== hand) continue;
+          if (g[3] > caught && g[3] < next) next = g[3];
+          if (g[3] < caught - 1e-9 && g[3] > last) last = g[3];
+        }
+        // No more of the time since the hand's throw before than 0.25 straight, 0.4 straightening and 0.23 turning in, so
+        // its swing up and follow-through come first (as Juggling.PenguinApproach).
+        const gap = Number.isFinite(last) ? caught - last : 1;
+        const straight = Math.min(PENGUIN_STRAIGHT, 0.25 * gap), straighten = Math.min(PENGUIN_STRAIGHTEN, 0.4 * gap);
+        const twistIn = Math.min(PENGUIN_TWIST_IN, 0.23 * gap);
+        if (d < -straight - straighten) continue;
+        const held = PENGUIN_UNWIND + PENGUIN_LET_GO;
+        const back = Math.max(0.1, (Number.isFinite(next) ? (next - caught) * 0.9 : PENGUIN_UNTWIST) - held);
+        if (d > held + back) continue;
+        relax[hand] = Math.max(relax[hand], smooth(
+          d < -straight ? 1 + (d + straight) / straighten
+          : d <= held ? 1
+          : 1 - (d - held) / back));
+        if (d >= -twistIn && d <= PENGUIN_UNWIND)
+          share = Math.max(share, smooth(d < 0 ? 1 + d / twistIn : 1 - d / PENGUIN_UNWIND));
+      }
+      return share;
+    });
+    shares.relax = relax;
+    return shares;
+  }
+  const at = Math.round(frame);
+  return [0, 1].map(hand => {
+    let n = 0, of = 0;
+    for (let k = -PENGUIN_SPREAD; k <= PENGUIN_SPREAD; k++) {
+      const s = styles[Math.max(0, Math.min(styles.length - 1, at + k))];
+      const w = PENGUIN_SPREAD + 1 - Math.abs(k);
+      of += w;
+      if ((s?.[hand] | 0) === 2) n += w;
+    }
+    // Some 0.85 at the catch itself (the frames after the throw that follows are not a penguin's): whole there.
+    return Math.min(1, n / of / PENGUIN_FULL);
+  });
+}
+const PENGUIN_SPREAD = 9;
+
+/**
+ * How much each hand is held in a style at a frame, [right, left], 0..1: whole in its frames, and less as the nearest of them
+ * is further, to nothing at STYLE_TURN seconds, so the hand turns, not jumps (takeouts' palm turned out, style 5).
+ */
+export function styleShares(styles, frame, fps = 30, which = 5) {
+  if (!styles || !styles.length) return [0, 0];
+  const at = Math.round(frame), reach = Math.max(1, Math.round(STYLE_TURN * fps)), smooth = x => x * x * (3 - 2 * x);
+  return [0, 1].map(hand => {
+    for (let d = 0; d <= reach; d++)
+      for (const k of d ? [at - d, at + d] : [at])
+        if ((styles[Math.max(0, Math.min(styles.length - 1, k))]?.[hand] | 0) === which) return smooth(1 - d / (reach + 1));
+    return 0;
+  });
+}
+/** Seconds a hand takes to turn into a style and out of it (styleShares). */
+const STYLE_TURN = 0.12;
+
+/** How far a hand holding a club turns from the palm up toward the grip at the most, halfway through its hold (0..1). */
+const CLUB_HOLD_TURN = 0.3;
+/** Seconds before its first throw a hand that held a club from the start turns its palm up; after its last catch, to turn that little. */
+const CLUB_FIRST_UP = 0.3, CLUB_LAST_TURN = 0.3;
+
+/**
+ * How much each hand is turned palm up with a club at a time (seconds), [right, left], 0..1 (1 palm up, 0 the grip, the thumb
+ * on top). A club is caught and thrown on the palm turned up, and the hand turns only a little toward the grip while it
+ * holds it, most halfway between the catch and the throw (the user: caught palm up; then the wrist turned too far after
+ * the catch, and the throw too wants the palm up). Empty, the palm stays up. Held before the hand's first throw, it is
+ * turned that little and comes up to the throw; held after its last catch, it turns that little and stays.
+ * `flights` are the clip's (ball, from, to, thrown, caught, ...).
+ */
+export function clubCatching(flights, sec) {
+  const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  return [0, 1].map(hand => {
+    // The hand's holds: from a catch (or from the start) to its next throw (or on).
+    const catches = flights.filter(fl => fl[2] === hand).map(fl => fl[4]).sort((a, b) => a - b);
+    const throws = flights.filter(fl => fl[1] === hand).map(fl => fl[3]).sort((a, b) => a - b);
+    for (let i = 0; i < throws.length; i++) {
+      const thrown = throws[i];
+      if (sec > thrown) continue;
+      // The hold starts at the first catch after the hand's throw before (a second catch, at the end of a run, does not
+      // start it again), or with none at that throw: a hand with two (the box starts with two in one hand) throws one and
+      // goes on holding the other, from the palm up at that throw.
+      const before = i > 0 ? throws[i - 1] : -Infinity;
+      const caught = catches.find(x => x > before && x <= thrown + 1e-9);
+      const since = caught ?? before;
+      if (sec < since) break;   // empty: between the throw before and this catch
+      if (since === -Infinity)
+        return 1 - CLUB_HOLD_TURN * (1 - smooth((sec - (thrown - CLUB_FIRST_UP)) / CLUB_FIRST_UP));
+      return 1 - CLUB_HOLD_TURN * Math.sin(Math.PI * Math.max(0, Math.min(1, (sec - since) / Math.max(1e-3, thrown - since))));
+    }
+    // After the hand's last throw: from its first catch after it on (a second catch after that does not start it again).
+    const lastThrow = throws.length ? throws[throws.length - 1] : -Infinity;
+    const first = catches.find(x => x > lastThrow && x <= sec + 1e-9);
+    if (first !== undefined) return 1 - CLUB_HOLD_TURN * smooth((sec - first) / CLUB_LAST_TURN);
+    return 1;
+  });
 }
 
 const FINGERS = ['Index', 'Middle', 'Ring', 'Little'];
@@ -135,7 +397,7 @@ export function heldBy(juggle, frame) {
  * ring is a fist, an empty one opens to catch (the user). Call after the hands are turned (palmsUp).
  */
 export function gripHands(vrm, amounts) {
-  vrm.scene.updateMatrixWorld(true);
+  refresh(vrm);
   const inverse = worldQuat(vrm.scene).invert();
   // In the rest frame the fingers close down toward the palm about the forward axis (the other way on the left hand); the
   // thumb turns about x, under the palm, on both.
@@ -272,9 +534,9 @@ export function createJuggle(scene) {
             track.millsGravity.set(second.i, gravityFor(second.fl, height));
           });
         }
-        const toPlane = (v, sec) => {
+        const toPlane = (v, sec, share = 1) => {
           if (track?.millsPlane == null) return;
-          v.addScaledVector(bodyFwd, track.millsPlane - v.clone().sub(feetAt(sec)).dot(bodyFwd));
+          v.addScaledVector(bodyFwd, share * (track.millsPlane - v.clone().sub(feetAt(sec)).dot(bodyFwd)));
         };
         // Each hand's forearm, elbow to wrist: the character's own where it is shown, else the figure's.
         const ownArms = forearms ? forearms(i) : null;
@@ -329,18 +591,29 @@ export function createJuggle(scene) {
               const gravity = track.millsGravity?.get(index) ?? G;
               p.copy(p0).lerp(p1, s / tf).addScaledVector(Y, gravity / 2 * s * (tf - s));
               [from, to, u] = [f, g, s / tf];
-              if (flight[5] === 1) toPlane(p, sec);
+              // Thrown toward the catching hand where it is drawn in against the body (the windmill's top hand, juggle.pull:
+              // the user, the ball and the hand did not meet; kept in the plane, it came down 9 cm in front of the palm).
+              const pulledAt = juggle.pull?.[Math.min(juggle.pull.length - 1, Math.round(caught * clip.fps))]?.[g] ?? 0;
+              // (By the pull's share only, it still came down 5 cm in front: a character's hand is drawn in further than the
+              // figure's. So all the way to the palm, as soon as the hand is being drawn in at all.)
+              if (flight[5] === 1) toPlane(p, sec, 1 - Math.min(1, pulledAt / 0.2) * s / tf);
             } else {
               let hand = frames[0][j + 3] | 0, last = -Infinity;
               for (const fl of juggle.flights) if (fl[0] === b && fl[4] < sec && fl[4] > last) [hand, last] = [fl[2], fl[4]];
-              const claw = (juggle.styles?.[Math.min(juggle.styles.length - 1, Math.round(frame))]?.[hand] | 0) === 1;
-              const stack = p.clone().sub(figurePalm(figure.points, clip.joints, hand === 0 ? 'right' : 'left', new THREE.Vector3(), palmAlong(juggle.prop), claw ? -0.05 : PALM_UP));
+              const heldStyle = juggle.styles?.[Math.min(juggle.styles.length - 1, Math.round(frame))]?.[hand] | 0;
+              // As the server puts it (Solver: a claw's under the palm, a turned-out hold's not raised): only how far the
+              // ball is from that is added to the character's palm. (Taken as raised, a takeouts' swiped ball hung 4 cm
+              // below the turned-out palm: the user, the ball and the palm apart.)
+              const up = heldStyle === 1 ? -0.05 : heldStyle === 5 ? 0 : PALM_UP;
+              const stack = p.clone().sub(figurePalm(figure.points, clip.joints, hand === 0 ? 'right' : 'left', new THREE.Vector3(), palmAlong(juggle.prop), up));
               p.copy(track.palm(hand, sec)).add(stack);
               [from, to, u] = [hand, hand, 0];
               // Held, caught from Mills or to be thrown in it: in its plane too.
               const brought = juggle.flights.filter(fl => fl[0] === b && fl[4] < sec).pop();
               const next = juggle.flights.find(fl => fl[0] === b && fl[3] >= sec);
-              if ((brought && brought[5] === 1) || (next && next[5] === 1)) toPlane(p, sec);
+              // Not while the windmill's top hand draws back with it (its elbow pulled back: DESIGN.md 118.33): the ball stays on the palm.
+              const pulled = juggle.pull?.[Math.min(juggle.pull.length - 1, Math.round(frame))]?.[hand] ?? 0;
+              if ((brought && brought[5] === 1) || (next && next[5] === 1)) toPlane(p, sec, 1 - pulled);
             }
           } else {
             p.add(offsets[from].clone().lerp(offsets[to], u));

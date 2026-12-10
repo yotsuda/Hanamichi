@@ -3,6 +3,8 @@
 撮影 (カメラとカット) をテキストで書き、動く絵コンテにする言語。Lily# (音)、Shosa (人の動き) の上に重なる 3 つ目。
 リポジトリは `C:\MyProj\Bamen`。下のパスはリポジトリの根から。
 
+- **2026-12-10 (Shosa のセッションから)：キャラクターは Shosa の拡張の部品で描くようにした** (DESIGN.md 3.2.3、`src/preview/shosaparts.js`)。古い写しの characters・arms・clearance・mic・juggle は消し、控えは `src/preview/shosa/` (`tools\sync-shosa-preview.ps1` の生成物)。握手のめり込みはこれで直るはず。**撮り直してまだ見ていない**。
+
 ## 現在地 (2026-12-10、ユーザーの 5 回目の声 (pan to は三分割、中央に寄せすぎない) を入れた (DESIGN.md 8.9 末)。次は 27 の続き：stage-v4.mp4 をユーザーが見て M5 を閉じるか)
 
 - この日にリポジトリを作った。中身は文書だけで、コードはまだない。

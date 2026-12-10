@@ -175,6 +175,7 @@ shot 3 close        bars 7-8   look alice.face
   - shot の隙間では直前に始まった shot、最初の shot の前では最初の shot のカメラ。再生と MP4 は最後の shot の終わりで止まる (踊りの終わりより先には行かない)。
   - 再生中は今の shot の行を編集画面で光らせ、右上に「2  medium  low  alice」と出す。カーソルを shot の行に置くとその shot の始まりへ、画面を押すと今の shot の行へ。
   - Shosa の clip の spans と sections は .shosa のオフセットなので使わない。Model と Audio の書き出し、手足を押して語へ飛ぶのは外した。
+- **キャラクターは Shosa の部品で描く** (2026-12-10、Shosa の DESIGN.md 152)：VRM に clip を着せて毎コマ形を作る部分 (手を寄せる、表情、指、目、マイク、ジャグリング) は Shosa のもの。写しは古くなる (11-23 の写しには握手の手を寄せる処理が無かった) ので、Shosa の拡張が出す `dist/characters.js` を読む。拡張 (`shosaCharacters()`) が Shosa の API の `charactersVersion` が 1 なら `charactersScript` をページの `<meta name="shosa-characters">` に入れ、ページ (`shosaparts.js`) は自分の three.js を `ShosaCharactersDeps` に置いてそれを読み、読めたら差し替える (それまでに伝えた dress・setFile・setVisible は伝え直す)。Shosa が無いか版が違えば控え (`src/preview/shosa/`) のまま。控えは `tools\sync-shosa-preview.ps1` が Shosa の源から作る生成物で、手で直さない。Shosa の呼び方が変わったら控えを作り直し、`KNOWN` を合わせる。
 - **MP4** は Shosa と同じ (ページの中で WebCodecs の H.264 と AAC、1920×1080、30 コマ)。見本で 17.8 秒、書き出しは 4 秒ほど。
 - **曲**：Lily# 0.17 以降のパート (stems) が第一、なければ `lysc notes` の音符を音源 (sound font) で鳴らす (Shosa の言語サーバーが答えるのと同じ。lysc は Lily# 拡張のもの)。この PC の Lily# は 0.16.0 なので音符の方で鳴る。
 - 踊りの持つ人物の VRM と曲のファイルは .shosa の隣から探す (.bamen の隣ではない)。

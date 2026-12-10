@@ -238,9 +238,13 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // The song is played through a sound font when this machine has one, until (or unless) Lily# hands out its parts.
   const dist = vscode.Uri.joinPath(context.extensionUri, 'dist');
+  // Shosa's characters (DESIGN.md 3.3.2): the part the Shosa extension gives, looked for once; the page may read its folder.
+  const shosaPart = shosaCharacters();
+  let shosaScript: vscode.Uri | undefined;
   const resourceRoots = () => {
     const font = soundFontFile();
-    return font ? [dist, vscode.Uri.file(path.dirname(font))] : [dist];
+    const roots = font ? [dist, vscode.Uri.file(path.dirname(font))] : [dist];
+    return shosaScript ? [...roots, vscode.Uri.joinPath(shosaScript, '..')] : roots;
   };
   const tellSynth = () => {
     if (!panel) {
@@ -360,7 +364,8 @@ export function activate(context: vscode.ExtensionContext): void {
     return false;
   };
 
-  context.subscriptions.push(vscode.commands.registerCommand('bamen.openPreview', () => {
+  context.subscriptions.push(vscode.commands.registerCommand('bamen.openPreview', async () => {
+    shosaScript = await shosaPart;
     const editor = vscode.window.activeTextEditor;
     if (!editor || editor.document.languageId !== 'bamen') {
       return;
@@ -374,7 +379,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
     panel = vscode.window.createWebviewPanel('bamen.preview', 'Preview', { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
       { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: resourceRoots() });
-    panel.webview.html = previewHtml(panel.webview, vscode.Uri.joinPath(dist, 'preview.js'));
+    panel.webview.html = previewHtml(panel.webview, vscode.Uri.joinPath(dist, 'preview.js'), shosaScript);
     panelUri = uri;
 
     panel.onDidDispose(() => {
@@ -578,7 +583,28 @@ function soundFontFile(): string | undefined {
   return system && fs.existsSync(system) ? system : undefined;
 }
 
-function previewHtml(webview: vscode.Webview, script: vscode.Uri): string {
+/**
+ * Shosa's characters (DESIGN.md 3.3.2): the script the Shosa extension names (`charactersScript`), when its version
+ * (`charactersVersion`) is one the page knows; undefined without Shosa, or with another version (the page then keeps
+ * Bamen's own copy). Shosa is woken for its exports, but not waited on for long.
+ */
+async function shosaCharacters(): Promise<vscode.Uri | undefined> {
+  const shosa = vscode.extensions.getExtension<{ charactersVersion?: number; charactersScript?: vscode.Uri }>('yotsuda.shosa');
+  if (!shosa) {
+    return undefined;
+  }
+  try {
+    const exports = await Promise.race([
+      shosa.isActive ? Promise.resolve(shosa.exports) : shosa.activate(),
+      new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), 5000)),
+    ]);
+    return exports?.charactersVersion === 1 && exports.charactersScript ? exports.charactersScript : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function previewHtml(webview: vscode.Webview, script: vscode.Uri, shosa?: vscode.Uri): string {
   const nonce = Array.from({ length: 32 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('');
   const csp = `default-src 'none'; script-src 'nonce-${nonce}' ${webview.cspSource} 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; `
     + `img-src ${webview.cspSource} data: blob:; connect-src ${webview.cspSource} blob:;`;
@@ -589,7 +615,7 @@ function previewHtml(webview: vscode.Webview, script: vscode.Uri): string {
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bamen preview</title>
-</head>
+${shosa ? `<meta name="shosa-characters" content="${webview.asWebviewUri(shosa)}">\n` : ''}</head>
 <body>
 <script nonce="${nonce}" src="${webview.asWebviewUri(script)}"></script>
 </body>

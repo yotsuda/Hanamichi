@@ -1,3 +1,4 @@
+// Copied from Shosa (editors/vscode/src/preview/clearance.js, 5b63b6c 2026-12-10) by tools\sync-shosa-preview.ps1: do not edit.
 // Arms kept out of the character's body (DESIGN.md 116). The movement is solved on Shosa's own figure (1.7 m,
 // a slim trunk) and only the bones' turns are put on the character: a character with a thicker trunk, a big
 // head or puffed sleeves gets its arms through its body where the figure's were clear. Here, once when the
@@ -141,7 +142,16 @@ export function measureBody(vrm) {
     const radius = percentile(skull.map(q => q.distanceTo(centre)), 0.7);
     // Where the centre is from the head bone, in the bone's own axes (it turns with the head).
     const local = centre.clone().sub(at('head')).applyQuaternion(turned('head').invert());
-    headShape = { local, radius, mouth: measureMouth(node, at, turned, head.members) };
+    // The skull's own points from that centre, in the bone's axes (every few of them): where its surface is in any one
+    // direction, for a hand a word puts at the head (touch.js, DESIGN.md 122).
+    const inverse = turned('head').invert();
+    const every = Math.max(1, Math.floor(skull.length / 3000));
+    const points = new Float32Array(Math.ceil(skull.length / every) * 3);
+    for (let i = 0, j = 0; i < skull.length; i += every, j += 3) {
+      v1.subVectors(skull[i], centre).applyQuaternion(inverse);
+      points[j] = v1.x; points[j + 1] = v1.y; points[j + 2] = v1.z;
+    }
+    headShape = { local, radius, points, mouth: measureMouth(node, at, turned, head.members), ...measureFace(node, at, turned, head.members) };
   }
 
   const armShapes = {};
@@ -177,6 +187,37 @@ function measureMouth(node, at, turned, members) {
 }
 
 /**
+ * The chin and the brow on the face, in the head bone's own axes (for a hand a word puts there, touch.js, DESIGN.md
+ * 122): `chin` is the front of the face at its lowest (the head's own vertices down the middle end there: the neck is
+ * the neck bone's), `brow` its front as far above the eyes as 0.7 of the way from the mouth up to them (the fringe is
+ * there, and the hand goes before it). Either is null when it cannot be found. At rest the character faces +z.
+ */
+function measureFace(node, at, turned, members) {
+  const base = at('head');
+  const eyes = ['leftEye', 'rightEye'].filter(node).map(at);
+  if (!eyes.length) return { chin: null, brow: null };
+  const eyeY = eyes.reduce((s, e) => s + e.y, 0) / eyes.length, eyeZ = eyes.reduce((s, e) => s + e.z, 0) / eyes.length;
+  if (eyeY <= base.y) return { chin: null, brow: null };
+  const local = point => point.sub(base).applyQuaternion(turned('head').invert());
+  const mouthY = base.y + 0.4 * (eyeY - base.y);
+  let chin = null, brow = null;
+  for (const width of [0.015, 0.03]) {
+    // The face down the middle, from the eyes down (not the hair behind: no further back than the eyes are).
+    // (Nor the locks that hang before the chest: nothing far below the top of the neck.)
+    const strip = members.filter(q => Math.abs(q.x - base.x) < width && q.y < eyeY && q.y > base.y - 0.04 && q.z > eyeZ - 0.03);
+    if (!chin && strip.length >= 6) {
+      const low = percentile(strip.map(q => q.y), 0.05);
+      const front = strip.filter(q => q.y < low + 0.015).map(q => q.z);
+      if (front.length >= 2) chin = local(new THREE.Vector3(base.x, low, percentile(front, 0.95)));
+    }
+    const browY = eyeY + 0.7 * (eyeY - mouthY);
+    const above = members.filter(q => Math.abs(q.y - browY) < width && Math.abs(q.x - base.x) < 2 * width).map(q => q.z);
+    if (!brow && above.length >= 3) brow = local(new THREE.Vector3(base.x, browY, percentile(above, 0.95)));
+  }
+  return { chin, brow };
+}
+
+/**
  * Turns each arm out at the shoulder until it is clear of the trunk and head, by as little as does it.
  * The bones are the character's normalized ones, posed this frame; `size` is the scene's scale.
  */
@@ -192,14 +233,37 @@ export function keepArmsOut(vrm, body, size, swings = null) {
     // By the angle worked out for the whole clip beforehand when there is one (elbowSwings), else found now.
     const swing = swings ? swings[side] : elbowSwing(vrm, body, size, side, 0);
     if (swing) turnElbow(vrm, side, swing);
-    // What that cannot clear (an arm hanging straight down has no elbow to swing), the arm turned out at the shoulder.
+    // What that cannot clear (an arm hanging straight down has no elbow to swing), the arm turned out at the shoulder:
+    // by the turn worked out for the whole clip and smoothed when there is one (found frame by frame, the deepest point
+    // of the arm went from one place to another and the hand jumped 10 cm in a frame), else found now.
+    const out = swings && swings.out ? swings.out[side] : null;
+    if (out) {
+      upperArm.quaternion.premultiply(out);
+      continue;
+    }
+    if (!globalThis.shosaNoTurnOut) turnOut(vrm, body, size, side);
+  }
+}
+
+/**
+ * Turns an arm (its elbow already swung) out at the shoulder until it is clear of the trunk and head, by as little as does
+ * it and no more than MOST. Returns the turn as put on the upper arm's own turn (premultiplied), or null for none.
+ */
+function turnOut(vrm, body, size, side, posed = null) {
+  const node = name => vrm.humanoid.getNormalizedBoneNode(name);
+  const thickness = body.arms[side];
+  const upperArm = node(side + 'UpperArm'), lowerArm = node(side + 'LowerArm'), hand = node(side + 'Hand');
+  if (!thickness || !upperArm || !lowerArm || !hand) return null;
+  const before = upperArm.quaternion.clone();
+  posed ??= poseBody(vrm, body, size);
+  {
     let turnedBy = 0;
     for (let pass = 0; pass < PASSES && turnedBy < MOST; pass++) {
-      vrm.scene.updateMatrixWorld(true);
+      refresh(vrm);
       const shoulder = upperArm.getWorldPosition(new THREE.Vector3());
       const elbow = lowerArm.getWorldPosition(new THREE.Vector3());
       const wrist = hand.getWorldPosition(new THREE.Vector3());
-      const deepest = deepestPoint(vrm, body, size, side, shoulder, elbow, wrist, thickness);
+      const deepest = deepestPoint(posed, side, shoulder, elbow, wrist, thickness);
       if (!deepest) break;
       // Move that point of the arm out along the body's normal, turning the whole arm about the shoulder.
       const lever = v1.subVectors(deepest.point, shoulder);
@@ -216,6 +280,7 @@ export function keepArmsOut(vrm, body, size, swings = null) {
       upperArm.quaternion.copy(parent.invert().multiply(qa).multiply(world));
     }
   }
+  return upperArm.quaternion.clone().multiply(before.invert());
 }
 
 /** How far the elbow may be swung each way, and in what steps. */
@@ -234,16 +299,17 @@ const SWING_HOLD = 3, SWING_EASE = 3;
  * none does, the one that leaves it least inside), on the side of `before` (the last frame's) unless the other side is
  * much smaller. 0 when the arm is clear or has no elbow to swing. The arm is as posed, not yet swung.
  */
-export function elbowSwing(vrm, body, size, side, before) {
+export function elbowSwing(vrm, body, size, side, before, posed = null) {
   const node = name => vrm.humanoid.getNormalizedBoneNode(name);
   const thickness = body.arms[side];
   const upperArm = node(side + 'UpperArm'), lowerArm = node(side + 'LowerArm'), hand = node(side + 'Hand');
   if (!thickness || !upperArm || !lowerArm || !hand) return 0;
-  vrm.scene.updateMatrixWorld(true);
+  refresh(vrm);
+  posed ??= poseBody(vrm, body, size);
   const shoulder = upperArm.getWorldPosition(new THREE.Vector3());
   const elbow = lowerArm.getWorldPosition(new THREE.Vector3());
   const wrist = hand.getWorldPosition(new THREE.Vector3());
-  const first = deepestPoint(vrm, body, size, side, shoulder, elbow, wrist, thickness);
+  const first = deepestPoint(posed, side, shoulder, elbow, wrist, thickness);
   if (!first) return 0;
   const axis = new THREE.Vector3().subVectors(wrist, shoulder);
   if (axis.lengthSq() < 1e-8) return 0;
@@ -259,7 +325,7 @@ export function elbowSwing(vrm, body, size, side, before) {
       const angle = sign * k * SWING_STEP * Math.PI / 180;
       turn.setFromAxisAngle(axis, angle);
       swung.subVectors(elbow, shoulder).applyQuaternion(turn).add(shoulder);
-      const found = deepestPoint(vrm, body, size, side, shoulder, swung, wrist, thickness);
+      const found = deepestPoint(posed, side, shoulder, swung, wrist, thickness);
       const depth = found ? found.depth : 0;
       if (depth < best.depth - 1e-4) best = { angle, depth };
     }
@@ -277,12 +343,27 @@ export function elbowSwing(vrm, body, size, side, before) {
  * The elbows' swings at every frame of a clip, worked out once (`pose(f)` poses the character at frame f as solved,
  * without its arms kept out): each frame on the side the frame before went, then every swing held a few frames either
  * side and eased in and out, so an elbow moves round the body in one sweep and does not flap. { left, right } per frame.
+ *
+ * After an edit only the frames it moved are worked out again (DESIGN.md 120): `was` is what this gave for the movement
+ * before the edit (the same character and size; of however many frames: a frame it had not is dirty) and `dirty[f]`
+ * is 1 where frame f is posed otherwise than it was. A frame is posed and tested again where it is dirty, or where what it depends on came out otherwise
+ * (the swing of the frame before, its own eased swing); everything else is taken from `was`. What comes out is what
+ * working it all out gives (harness-perf.html compares). The smoothing is done whole: it is arithmetic.
  */
-export function elbowSwings(vrm, body, size, count, pose) {
+export function elbowSwings(vrm, body, size, count, pose, was = null, dirty = null) {
+  if (!was || !dirty) was = dirty = null;
   const raw = { left: new Float64Array(count), right: new Float64Array(count) };
+  let moved = true;   // whether the frame before came out otherwise than it was
   for (let f = 0; f < count; f++) {
+    if (was && !dirty[f] && !moved) {
+      raw.left[f] = was.raw.left[f];
+      raw.right[f] = was.raw.right[f];
+      continue;
+    }
     pose(f);
-    for (const side of ['left', 'right']) raw[side][f] = elbowSwing(vrm, body, size, side, f > 0 ? raw[side][f - 1] : 0);
+    const posed = poseBody(vrm, body, size);
+    for (const side of ['left', 'right']) raw[side][f] = elbowSwing(vrm, body, size, side, f > 0 ? raw[side][f - 1] : 0, posed);
+    moved = !was || raw.left[f] !== was.raw.left[f] || raw.right[f] !== was.raw.right[f];
   }
   const eased = { left: new Float64Array(count), right: new Float64Array(count) };
   for (const side of ['left', 'right']) {
@@ -304,14 +385,84 @@ export function elbowSwings(vrm, body, size, count, pose) {
       eased[side][f] = sum / weight;
     }
   }
-  return eased;
+  // Then the turns out at the shoulder, each frame posed and its elbows swung as eased, smoothed the same way.
+  const turns = { left: [], right: [] };
+  for (let f = 0; f < count; f++) {
+    if (was && !dirty[f] && eased.left[f] === was.left[f] && eased.right[f] === was.right[f]) {
+      turns.left.push(was.turns.left[f]);
+      turns.right.push(was.turns.right[f]);
+      continue;
+    }
+    pose(f);
+    const posed = poseBody(vrm, body, size);
+    for (const side of ['left', 'right']) {
+      if (eased[side][f]) turnElbow(vrm, side, eased[side][f]);
+      turns[side].push(globalThis.shosaNoTurnOut ? new THREE.Quaternion() : turnOut(vrm, body, size, side, posed) ?? new THREE.Quaternion());
+    }
+  }
+  // A test page sees how far each arm was turned out, degrees per frame, before and after smoothing.
+  const degrees = q => 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI;
+  const out = { left: [], right: [] };
+  for (const side of ['left', 'right']) {
+    // Held as the swings are: the largest turn within a few frames (a turn needed for one frame, smoothed, was too small
+    // to keep the arm out there).
+    const held = [];
+    for (let f = 0; f < count; f++) {
+      let most = turns[side][f];
+      for (let g = Math.max(0, f - SWING_HOLD); g <= Math.min(count - 1, f + SWING_HOLD); g++) if (degrees(turns[side][g]) > degrees(most)) most = turns[side][g];
+      held.push(most);
+    }
+    for (let f = 0; f < count; f++) {
+      // A Gaussian of the quaternions, each on the same side of the sphere as this frame's.
+      const sum = new THREE.Vector4(), mine = held[f];
+      for (let g = Math.max(0, f - 2 * SWING_EASE); g <= Math.min(count - 1, f + 2 * SWING_EASE); g++) {
+        const q = held[g], w = Math.exp(-0.5 * ((g - f) / SWING_EASE) ** 2) * (q.dot(mine) < 0 ? -1 : 1);
+        sum.x += q.x * w; sum.y += q.y * w; sum.z += q.z * w; sum.w += q.w * w;
+      }
+      out[side].push(new THREE.Quaternion(sum.x, sum.y, sum.z, sum.w).normalize());
+    }
+  }
+  if (globalThis.shosaTurnOutLog) globalThis.shosaTurnOutLog.push({ raw: { left: turns.left.map(degrees), right: turns.right.map(degrees) }, out: { left: out.left.map(degrees), right: out.right.map(degrees) } });
+  // `raw` and `turns` are kept for the next edit to go on from.
+  return { ...eased, out, raw, turns };
+}
+
+/**
+ * Brings the world matrices of the character's own (normalized) bones up to date: all that is read here. The whole
+ * scene — its meshes, its hair and skirt bones — took most of the time of working a clip out (DESIGN.md 120).
+ */
+export function refresh(vrm) {
+  const root = vrm.humanoid.normalizedHumanBonesRoot;
+  if (root) root.updateWorldMatrix(true, true);
+  else vrm.scene.updateMatrixWorld(true);
+}
+
+/**
+ * The body's shapes where the character's bones have them now: the trunk's segments and the head's centre. The arms
+ * move in a frame (an elbow tried at every angle, an arm turned out); the trunk and the head do not, so they are
+ * placed once for it.
+ */
+function poseBody(vrm, body, size) {
+  const node = name => vrm.humanoid.getNormalizedBoneNode(name);
+  refresh(vrm);
+  const trunk = body.trunk.map(shape => {
+    const a = node(shape.from).getWorldPosition(new THREE.Vector3());
+    const b = node(shape.to).getWorldPosition(new THREE.Vector3());
+    return { shape, a, axes: frame(a, b, node(shape.from).getWorldQuaternion(qb)) };
+  });
+  let head = null;
+  if (body.head) {
+    const bone = node('head');
+    head = { radius: body.head.radius, centre: body.head.local.clone().multiplyScalar(size).applyQuaternion(bone.getWorldQuaternion(qb)).add(bone.getWorldPosition(new THREE.Vector3())) };
+  }
+  return { trunk, head, size };
 }
 
 /** Swings the elbow round the shoulder–wrist line by `angle`, keeping the hand where it was and turned as it was. */
 function turnElbow(vrm, side, angle) {
   const node = name => vrm.humanoid.getNormalizedBoneNode(name);
   const upperArm = node(side + 'UpperArm'), hand = node(side + 'Hand');
-  vrm.scene.updateMatrixWorld(true);
+  refresh(vrm);
   const shoulder = upperArm.getWorldPosition(new THREE.Vector3());
   const wrist = hand.getWorldPosition(new THREE.Vector3());
   const axis = new THREE.Vector3().subVectors(wrist, shoulder);
@@ -330,8 +481,8 @@ function turnElbow(vrm, side, angle) {
 }
 
 /** The point of the arm that is farthest inside the body, with the way out and how far: null when the arm is clear. */
-function deepestPoint(vrm, body, size, side, shoulder, elbow, wrist, thickness) {
-  const node = name => vrm.humanoid.getNormalizedBoneNode(name);
+function deepestPoint(posed, side, shoulder, elbow, wrist, thickness) {
+  const size = posed.size;
   let found = null;
   const consider = (point, depth, normal) => {
     if (depth > 0 && (!found || depth > found.depth)) found = { point: point.clone(), depth, normal: normal.clone() };
@@ -342,10 +493,7 @@ function deepestPoint(vrm, body, size, side, shoulder, elbow, wrist, thickness) 
     else point.lerpVectors(elbow, wrist, t);
     const armRadius = thickness[part] * size;
 
-    for (const shape of body.trunk) {
-      const a = node(shape.from).getWorldPosition(v1.clone());
-      const b = node(shape.to).getWorldPosition(v2.clone());
-      const axes = frame(a, b, node(shape.from).getWorldQuaternion(qb));
+    for (const { shape, a, axes } of posed.trunk) {
       const offset = v3.subVectors(point, a);
       const along = offset.dot(axes.u);
       if (along < 0 || along > axes.length) continue;
@@ -371,12 +519,10 @@ function deepestPoint(vrm, body, size, side, shoulder, elbow, wrist, thickness) 
     // smaller (70%) and the arm thin, so a hand on the chin stays, and only a hand sunk into the face is pushed out
     // (DESIGN.md 116.2).
     const wristEnd = part === 'lower' && t > 0.5;
-    if (body.head) {
-      const head = node('head');
-      const centre = body.head.local.clone().multiplyScalar(size).applyQuaternion(head.getWorldQuaternion(qb)).add(head.getWorldPosition(v1.clone()));
-      const offset = v3.subVectors(point, centre);
+    if (posed.head) {
+      const offset = v3.subVectors(point, posed.head.centre);
       const distance = offset.length();
-      const reach = wristEnd ? 0.7 * body.head.radius * size : body.head.radius * size + armRadius;
+      const reach = wristEnd ? 0.7 * posed.head.radius * size : posed.head.radius * size + armRadius;
       if (distance < reach && distance > 1e-4) consider(point, reach - distance, offset.divideScalar(distance));
     }
   }

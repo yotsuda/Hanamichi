@@ -44,9 +44,8 @@
 //   out  { type: 'mixed', id, left?, right?, sampleRate?, error? }   its samples (ArrayBuffers of floats), or why not
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { createCharacters } from './characters.js';
+import { shosaParts } from './shosaparts.js';
 import { createFontSound } from './fontsound.js';
-import { createJuggle } from './juggle.js';
 import { createRecording, cutRecording } from './recording.js';
 import { createSound } from './sound.js';
 import { MaxLevel, createStemPlayer, stemRows } from './stems.js';
@@ -313,12 +312,11 @@ const stageLook = createStage(scene, renderer, camera, { background: scene.backg
 // The characters the dancer lines name (characters.js). A dressed figure's sticks are hidden but stay
 // in the scene: a click on the character still finds the limb inside it, and its word.
 let models = {};   // the character files of the clips: as written -> the file
-const characters = createCharacters(scene, () => {
+// They are Shosa's (shosaparts.js): the Shosa extension's own part when it is installed, else Bamen's copy of it.
+const { characters, juggle } = shosaParts(scene, () => {
   look();
   show();
 });
-
-const juggle = createJuggle(scene);
 
 // The set (Bamen M3): the room, the set pieces, the props and the backdrop (set.js).
 const sceneSet = createSet(scene, () => show());
