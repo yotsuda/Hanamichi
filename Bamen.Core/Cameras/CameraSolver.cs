@@ -312,10 +312,11 @@ public static class CameraSolver
     private const double PersonHalfWidth = 0.45;
 
     /// <summary>
-    /// `look zundamon pan to metan` (DESIGN.md 8.8, 8.9): from far off, on a long lens, it holds on the first in the middle of
+    /// `look zundamon pan to metan` (DESIGN.md 8.8, 8.9): from far off, on a long lens, it holds on the first on a third of
     /// the picture, turns to the second (from <see cref="PanToTurns"/> to <see cref="PanToTurned"/> of the shot, eased) and
-    /// holds on it. The picture is as wide as the shot's size asks, or wider: wide enough that, with one in the middle, the
-    /// other is still in it; so neither leaves while it turns (close by, a turn between two people sweeps over nobody). It
+    /// holds on it on the other third. The picture is as wide as the shot's size asks, or wider: just wide enough that the
+    /// other is still in it; so neither leaves while it turns (close by, a turn between two people sweeps over nobody), and
+    /// no empty room is left at the watched one's side (one in the very middle leaves half a picture of it). It
     /// stands in front of the two, from the side the shot says, at the height that keeps the size's angle.
     /// </summary>
     private static SolvedCamera SolvePanTo(BoundShot shot, Dance dance, List<Diagnostic> diagnostics, LineOfAction? line, Scene? set)
@@ -327,9 +328,14 @@ public static class CameraSolver
         var to = b.Start;
         var middle = Lerp(from.Aim, to.Aim, 0.5);
         double apart = (to.Aim - from.Aim).Flat.Length;
-        // The half width of the picture at the subject: the size's, or what keeps the other in beside the one in the middle.
+        // The half width of the picture at the subject: the size's, or what keeps the other in with the one watched on a
+        // third of the picture (a third of the half width off the middle, toward its own side): h/3 + h ≥ apart + person.
         double sized = (from.Aim - from.Position).Length * SolvedCamera.SensorWidth / (2 * from.FocalLength);
-        double half = Math.Max(sized, apart + PersonHalfWidth);
+        double half = Math.Max(sized, 0.75 * (apart + PersonHalfWidth));
+        // The aim stands that far from the one watched toward the other, never past the middle of the two.
+        double off = apart < 1e-9 ? 0 : Math.Min(half / 3, apart / 2) / apart;
+        var aimFrom = Lerp(from.Aim, to.Aim, off);
+        var aimTo = Lerp(to.Aim, from.Aim, off);
         double lens = Math.Max(from.FocalLength, PanToLens);
         double distance = 2 * half * lens / SolvedCamera.SensorWidth;
         var toward = (Lerp(from.Position, to.Position, 0.5) - middle).Flat.Normalized();
@@ -347,7 +353,7 @@ public static class CameraSolver
         {
             double t = count == 1 ? 1 : (double)i / (count - 1);
             double k = Ease(Math.Clamp((t - PanToTurns) / (PanToTurned - PanToTurns), 0, 1));
-            poses.Add(CameraPose.LookAt(at, Lerp(from.Aim, to.Aim, k), lens));
+            poses.Add(CameraPose.LookAt(at, Lerp(aimFrom, aimTo, k), lens));
         }
         return new SolvedCamera(shot, poses, a.Pitch, a.Facing, a.FirstFrame, a.LastFrame);
     }

@@ -211,19 +211,24 @@ public class MoveTests
     [Fact]
     public void APanToTurnsFromOneToTheOther()
     {
-        // DESIGN.md 8.8, 8.9: from far off on a long lens it holds on alice in the middle, turns to carol and holds on her;
-        // the picture is wide enough that the other stays in it all the while.
+        // DESIGN.md 8.8, 8.9: from far off on a long lens it holds on alice on a third of the picture, turns to carol and
+        // holds on her on the other third; the picture is just wide enough that the other stays in it all the while.
         var c = Compile("shot 1 medium bars 1-4 look alice pan to carol", Pair);
         NoErrors(c);
         var camera = c.Cameras[0];
         Assert.All(camera.Poses, p => Assert.True((p.Position - camera.Start.Position).Length < 1e-9));
         Assert.True(camera.Start.FocalLength >= CameraSolver.PanToLens);
-        Assert.InRange(camera.Start.Project(Joint(Pair, "alice", 0, "chest")).X, -0.25, 0.25);
-        Assert.InRange(camera.End.Project(Joint(Pair, "carol", 0, "chest")).X, -0.25, 0.25);
+        double aliceAt = camera.Start.Project(Joint(Pair, "alice", 0, "chest")).X;
+        double carolAt = camera.Start.Project(Joint(Pair, "carol", 0, "chest")).X;
+        double carolEnd = camera.End.Project(Joint(Pair, "carol", 0, "chest")).X;
+        // Each on a third, on its own side: not in the very middle, with half a picture of empty room beside.
+        Assert.InRange(Math.Abs(aliceAt), 0.2, 0.5);
+        Assert.InRange(Math.Abs(carolEnd), 0.2, 0.5);
+        Assert.True(aliceAt * carolAt < 0 && carolEnd * carolAt > 0);
         foreach (var pose in camera.Poses)
             foreach (var who in new[] { "alice", "carol" })
                 Assert.InRange(pose.Project(Joint(Pair, who, 0, "chest")).X, -1, 1);   // both in the picture throughout
-        Assert.True(Math.Abs(camera.Start.Project(Joint(Pair, "carol", 0, "chest")).X) > 0.5);   // she is at the side at first
+        Assert.InRange(Math.Abs(carolAt), 0.6, 0.85);   // at the edge at first, with no room past her
         Assert.DoesNotContain(c.Diagnostics, d => d.Code == "BM3003");
         Assert.Contains("BM1007", Compile("shot 1 medium bars 1-4 look alice pan to nobody", Pair).Diagnostics.Select(d => d.Code));
     }
