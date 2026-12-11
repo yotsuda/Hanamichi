@@ -13,7 +13,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 function Test-Listed([string]$Version, [string]$Target) {
-    $body = '{"filters":[{"criteria":[{"filterType":7,"value":"yotsuda.hana"}],"pageNumber":1,"pageSize":1}],"assetTypes":[],"flags":1}'
+    $body = '{"filters":[{"criteria":[{"filterType":7,"value":"yotsuda.hanamichi"}],"pageNumber":1,"pageSize":1}],"assetTypes":[],"flags":1}'
     try {
         $r = Invoke-RestMethod -Uri 'https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery' -Method Post `
             -ContentType 'application/json' -Headers @{ Accept = 'application/json;api-version=3.0-preview.1' } -Body $body -TimeoutSec 30

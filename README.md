@@ -1,7 +1,7 @@
 # Hanamichi
 
 Write the shots as text, and watch a moving storyboard beside the source.
-Hanamichi (場面, "scene") is to the camera what [Shosa](https://github.com/yotsuda/Shosa) is to movement and
+Hanamichi (花道, the walkway through the audience to a kabuki stage) is to the camera what [Shosa](https://github.com/yotsuda/Shosa) is to movement and
 [Lily#](https://yotsuda.github.io/LilySharp/) is to music: a small language you can read, diff and mend, which
 compiles to an animatic, a storyboard sheet and files other tools load.
 
@@ -42,7 +42,7 @@ It does not render the final picture, model in 3D, or make movement (Shosa and o
 ## Status
 
 0.1.0 is the first release: **Hanamichi 3D Storyboard** for VS Code on Windows (x64), from the Marketplace
-(`yotsuda.hana`; the Shosa extension comes with it). It has fixed and moving cameras (dolly, truck, crane,
+(`yotsuda.hanamichi`; the Shosa extension comes with it). It has fixed and moving cameras (dolly, truck, crane,
 pan, tilt, orbit, follow, over the shoulder, placed by hand), the line of action and the grammar of film,
 scenes in a room with furniture, props, a cast and subtitles, and guides for a video model (`hanamichi guides`,
 OpenTimelineIO). The preview plays the dance cut by cut and writes an MP4 with the song; the extension puts

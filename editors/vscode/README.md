@@ -2,7 +2,7 @@
 
 Write the shots as text, and watch a moving storyboard beside the source.
 
-Hanamichi (場面, "scene") is to the camera what [Shosa](https://marketplace.visualstudio.com/items?itemName=yotsuda.shosa)
+Hanamichi (花道, the walkway through the audience to a kabuki stage) is to the camera what [Shosa](https://marketplace.visualstudio.com/items?itemName=yotsuda.shosa)
 is to movement: a small language you can read, diff and mend. You say which dancers a shot looks at, how big,
 from where and how the camera moves, in the words of film; Hanamichi places every camera from the figures' joints
 and the set, and checks each cut against the grammar of film.

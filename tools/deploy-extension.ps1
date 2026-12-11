@@ -33,7 +33,7 @@ if (-not (Test-Path $Code)) { throw "no VS Code CLI at ${Code}: pass -Code <path
 $extensions = "$env:USERPROFILE\.vscode\extensions"
 function Stop-InstalledHanamichi {
     $running = @(Get-Process hanamichi -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -and $_.Path.StartsWith("$extensions\yotsuda.hana", [StringComparison]::OrdinalIgnoreCase) })
+        Where-Object { $_.Path -and $_.Path.StartsWith("$extensions\yotsuda.hanamichi", [StringComparison]::OrdinalIgnoreCase) })
     foreach ($process in $running) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
     return $running | ForEach-Object { "$($_.ProcessName)($($_.Id))" }
 }
@@ -57,8 +57,8 @@ $result.Said | ForEach-Object { "  $_" }
 if (-not $result.Ok) { throw 'code --install-extension failed' }
 
 # What landed: the folder, its platform, its program.
-$dir = Get-ChildItem $extensions -Directory -Filter "yotsuda.hana-$version*" | Sort-Object LastWriteTime | Select-Object -Last 1
-if (-not $dir) { throw "no yotsuda.hana-$version folder under $extensions after the install" }
+$dir = Get-ChildItem $extensions -Directory -Filter "yotsuda.hanamichi-$version*" | Sort-Object LastWriteTime | Select-Object -Last 1
+if (-not $dir) { throw "no yotsuda.hanamichi-$version folder under $extensions after the install" }
 $manifest = Get-Content (Join-Path $dir.FullName '.vsixmanifest') -Raw
 $platform = if ($manifest -match 'TargetPlatform="([^"]+)"') { $Matches[1] } else { '(none)' }
 $program = Join-Path $dir.FullName 'server\hanamichi.exe'
@@ -74,12 +74,12 @@ if ((Test-Path $packed) -and (Get-FileHash $packed).Hash -ne (Get-FileHash $inst
 $record = Join-Path $extensions 'extensions.json'
 if (Test-Path $record) {
     $entries = Get-Content $record -Raw | ConvertFrom-Json
-    $entry = $entries | Where-Object { $_.identifier.id -eq 'yotsuda.hana' } | Select-Object -Last 1
+    $entry = $entries | Where-Object { $_.identifier.id -eq 'yotsuda.hanamichi' } | Select-Object -Last 1
     if ($entry -and $entry.metadata) {
         $entry.metadata | Add-Member -NotePropertyName publisherDisplayName -NotePropertyValue 'Yoshifumi Tsuda' -Force
         [IO.File]::WriteAllText($record, (ConvertTo-Json -InputObject @($entries) -Depth 20 -Compress), [Text.UTF8Encoding]::new($false))
-        '  yotsuda.hana shown as by Yoshifumi Tsuda'
-    } else { "  (no entry for yotsuda.hana in ${record}: its publisher is shown as yotsuda)" }
+        '  yotsuda.hanamichi shown as by Yoshifumi Tsuda'
+    } else { "  (no entry for yotsuda.hanamichi in ${record}: its publisher is shown as yotsuda)" }
 }
 cmd /d /s /c "`"$Code`" --list-extensions --show-versions < NUL 2>&1" | Select-String '^yotsuda\.hana' | ForEach-Object { "  $_" }
 'done: in each VS Code window, Developer: Reload Window loads the new extension (VS Code itself need not be closed)'
