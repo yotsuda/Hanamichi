@@ -1,4 +1,4 @@
-// The set (Bamen M3, DESIGN.md 6.3): the room, the set pieces, the props and the backdrop, as `bamen preview` writes
+// The set (Hanamichi M3, DESIGN.md 6.3): the room, the set pieces, the props and the backdrop, as `hanamichi preview` writes
 // them (`set` in its JSON). The walls face into the room and are seen from inside only, so the free camera outside
 // looks in as into a doll's house; a window is a pale pane the backdrop shows through. A prop is its .glb (the
 // extension hands over its bytes) or, until it is read or when there is none, a grey box of its size; where its box is

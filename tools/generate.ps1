@@ -1,19 +1,19 @@
 <#
 .SYNOPSIS
-  Generates the real picture of some shots from Bamen's guides with a video model in ComfyUI (DESIGN.md 7.2 の 2, 7.5),
+  Generates the real picture of some shots from Hanamichi's guides with a video model in ComfyUI (DESIGN.md 7.2 の 2, 7.5),
   and puts the grey V-conte and the generated shot side by side in one MP4.
 .DESCRIPTION
-  1. `bamen guides FILE --size WxH --fps F` (the guides for every shot; only the asked shots are generated).
-  2. Starts ComfyUI if nothing answers at -Server (from -ComfyRoot, or $env:BAMEN_COMFY, or C:\Tools\ComfyUI).
+  1. `hanamichi guides FILE --size WxH --fps F` (the guides for every shot; only the asked shots are generated).
+  2. Starts ComfyUI if nothing answers at -Server (from -ComfyRoot, or $env:HANAMICHI_COMFY, or C:\Tools\ComfyUI).
   3. For each shot: uploads shotNN\<Control>.mp4, sends tools\comfy\<Workflow>.json with the shot's prompt.json text,
      waits, downloads the frames, writes OUT\shotNN.mp4 (trimmed to the shot's frames).
   4. OUT\compare.mp4: for each shot, the grey V-conte (left, from -Storyboard, by the shot's start and end) and the
      generated shot (right), shots one after another. Without a storyboard MP4 the left is the control video.
-  Bamen itself never generates (DESIGN.md 1.8): this is a tool on the side, to see that the guides work.
+  Hanamichi itself never generates (DESIGN.md 1.8): this is a tool on the side, to see that the guides work.
 .EXAMPLE
-  tools\generate.ps1 samples\talk.bamen -Shots 1,2,4
+  tools\generate.ps1 samples\talk.hana -Shots 1,2,4
 .EXAMPLE
-  tools\generate.ps1 samples\talk.bamen -Shots 2 -Control pose -Seed 7 -Steps 30
+  tools\generate.ps1 samples\talk.hana -Shots 2 -Control pose -Seed 7 -Steps 30
 #>
 param(
     [Parameter(Mandatory, Position = 0)][string]$File,
@@ -30,9 +30,9 @@ param(
     [long]$Seed = 1,
     [string]$Ref,                                    # a picture for the look of the people and the set (ref_image)
     [string]$Prompt,                                 # words in place of the shot's prompt.json (to try a wording; one shot)
-    [string]$Storyboard,                             # the grey V-conte of the whole scene (tools\test-extension-host.ps1 -File X.bamen)
+    [string]$Storyboard,                             # the grey V-conte of the whole scene (tools\test-extension-host.ps1 -File X.hana)
     [string]$Server = 'http://127.0.0.1:8188',
-    [string]$ComfyRoot = $(if ($env:BAMEN_COMFY) { $env:BAMEN_COMFY } else { 'C:\Tools\ComfyUI' }),
+    [string]$ComfyRoot = $(if ($env:HANAMICHI_COMFY) { $env:HANAMICHI_COMFY } else { 'C:\Tools\ComfyUI' }),
     [switch]$KeepGuides,                             # use the guides already in OUT\guides (another seed, steps or control)
     [switch]$NoGenerate                              # only remake compare.mp4 from shots already generated
 )
@@ -47,16 +47,16 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $w, $h = $Size -split 'x' | ForEach-Object { [int]$_ }
 
 # ---- 1. guides
-$bamen = Join-Path $root 'Bamen.Cli\bin\Debug\net10.0\bamen.exe'
-if (-not (Test-Path $bamen)) { dotnet build (Join-Path $root 'Bamen.Cli') -v q | Out-Null }
+$hanamichi = Join-Path $root 'Hanamichi.Cli\bin\Debug\net10.0\hanamichi.exe'
+if (-not (Test-Path $hanamichi)) { dotnet build (Join-Path $root 'Hanamichi.Cli') -v q | Out-Null }
 if (-not $NoGenerate -and -not $KeepGuides) {
     # only the asked shots are drawn (guides.json still lists them all); every shot when -Shots is left out.
     # (Not `if ($Shots) { $Shots } else { @($null) }`: the if hands out $null, and the loop never ran — every shot
     # was generated from the guides of an earlier run.)
     function Invoke-Guides([string[]]$more) {
         $a = @('guides', $File, '-o', $guides, '--size', $Size, '--fps', $Fps) + $more
-        & $bamen @a 2>&1 | Where-Object { "$_" -match '^out|^\S+\\shot|error' } | ForEach-Object { "  $_" }
-        if ($LASTEXITCODE -ne 0) { throw "bamen guides failed ($LASTEXITCODE)" }
+        & $hanamichi @a 2>&1 | Where-Object { "$_" -match '^out|^\S+\\shot|error' } | ForEach-Object { "  $_" }
+        if ($LASTEXITCODE -ne 0) { throw "hanamichi guides failed ($LASTEXITCODE)" }
     }
     if ($Shots) { foreach ($n in $Shots) { Invoke-Guides @('--shot', $n) } } else { Invoke-Guides @() }
 }
@@ -70,7 +70,7 @@ function Get-Shot([int]$n) { Get-Content (Join-Path $guides ('shot{0:D2}\prompt.
 function Test-Comfy { try { Invoke-RestMethod "$Server/system_stats" -TimeoutSec 3 | Out-Null; $true } catch { $false } }
 if (-not $NoGenerate -and -not (Test-Comfy)) {
     $py = Join-Path $ComfyRoot '.venv\Scripts\python.exe'
-    if (-not (Test-Path $py)) { throw "No ComfyUI at $Server and none at $ComfyRoot (set -ComfyRoot or BAMEN_COMFY)." }
+    if (-not (Test-Path $py)) { throw "No ComfyUI at $Server and none at $ComfyRoot (set -ComfyRoot or HANAMICHI_COMFY)." }
     $port = ([uri]$Server).Port
     Write-Host "Starting ComfyUI ($ComfyRoot, port $port); its log is $ComfyRoot\comfy.log"
     Start-Process $py -ArgumentList @('main.py', '--port', $port, '--disable-auto-launch') -WorkingDirectory $ComfyRoot `
@@ -93,7 +93,7 @@ function Send-Upload([string]$path, [string]$as) {
 
 # ---- 3. generate
 $template = Get-Content (Join-Path $PSScriptRoot "comfy\$Workflow.json") -Raw
-$refName = if ($Ref -and -not $NoGenerate) { Send-Upload (Resolve-Path $Ref) ("bamen_{0}_ref{1}" -f $name, [IO.Path]::GetExtension($Ref)) }
+$refName = if ($Ref -and -not $NoGenerate) { Send-Upload (Resolve-Path $Ref) ("hanamichi_{0}_ref{1}" -f $name, [IO.Path]::GetExtension($Ref)) }
 
 foreach ($n in $Shots) {
     if ($NoGenerate) { break }
@@ -106,7 +106,7 @@ foreach ($n in $Shots) {
     # without control and the end of the shot melts into a blur. The last frame is held.
     $padded = Join-Path $Out "$tag.$kind.mp4"
     ffmpeg -v error -y -i (Join-Path $guides "$tag\$kind.mp4") -vf "tpad=stop_mode=clone:stop=$($length - $frames)" -c:v libx264 -crf 10 -pix_fmt yuv420p $padded
-    $controlFile = Send-Upload $padded "bamen_${name}_${tag}_$kind.mp4"
+    $controlFile = Send-Upload $padded "hanamichi_${name}_${tag}_$kind.mp4"
 
     $wf = $template | ConvertFrom-Json -AsHashtable
     if ($Prompt) { $s.prompt = $Prompt }
@@ -115,14 +115,14 @@ foreach ($n in $Shots) {
     $wf['6'].inputs.file = $controlFile
     $wf['8'].inputs.width = $w; $wf['8'].inputs.height = $h; $wf['8'].inputs.length = $length
     $wf['10'].inputs.seed = $Seed; $wf['10'].inputs.steps = $Steps; $wf['10'].inputs.cfg = $Cfg
-    $wf['12'].inputs.filename_prefix = "bamen/${name}_$tag"
+    $wf['12'].inputs.filename_prefix = "hanamichi/${name}_$tag"
     if ($refName) {
         $wf['13'] = @{ class_type = 'LoadImage'; inputs = @{ image = $refName } }
         $wf['8'].inputs.ref_image = @('13', 0)
     }
 
     Write-Host ("{0}: {1} frames ({2} to the model), {3}, seed {4}, {5} steps" -f $tag, $frames, $length, $kind, $Seed, $Steps)
-    $body = @{ prompt = $wf; client_id = 'bamen-generate' } | ConvertTo-Json -Depth 20
+    $body = @{ prompt = $wf; client_id = 'hanamichi-generate' } | ConvertTo-Json -Depth 20
     $id = (Invoke-RestMethod "$Server/prompt" -Method Post -ContentType 'application/json; charset=utf-8' `
             -Body ([Text.Encoding]::UTF8.GetBytes($body))).prompt_id
     $t = [Diagnostics.Stopwatch]::StartNew()
@@ -167,11 +167,11 @@ foreach ($n in $allShots) {          # every shot generated so far, not only thi
     $part = Join-Path $Out "$tag.compare.mp4"
     if ($Storyboard) {
         $left = @('-ss', $s.start, '-t', $s.seconds, '-i', $Storyboard)
-        $leftName = 'Bamen V-conte'
+        $leftName = 'Hanamichi V-conte'
     } else {
         $kind = (Get-Content (Join-Path $Out "$tag.json") -Raw | ConvertFrom-Json).control
         $left = @('-i', (Join-Path $guides "$tag\$kind.mp4"))
-        $leftName = "Bamen guide ($kind)"
+        $leftName = "Hanamichi guide ($kind)"
     }
     $f = "[0:v]fps=$Fps,scale=${w}:-2,crop=${w}:${h},drawtext=text='$tag  $leftName':$label[a];" +
          "[1:v]scale=${w}:${h},drawtext=text='generated (Wan2.2 Fun 5B Control, $((Get-Content (Join-Path $Out "$tag.json") -Raw | ConvertFrom-Json).control))':$label[b];" +

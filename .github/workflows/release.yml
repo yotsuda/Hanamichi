@@ -1,7 +1,7 @@
 name: Release
 
 # Tag-driven release, after Shosa's release.yml: pushing a tag like v0.1.0 runs the tests, packs the
-# extension (tools/pack-extension.ps1: the `bamen` CLI published self-contained for win-x64 into its
+# extension (tools/pack-extension.ps1: the `hanamichi` CLI published self-contained for win-x64 into its
 # server folder, `vsce package --target win32-x64`), attaches
 # the .vsix to a GitHub Release whose text is the top section of editors/vscode/CHANGELOG.md, and
 # publishes it to the VS Code Marketplace.
@@ -75,7 +75,7 @@ jobs:
 
       - name: Test
         run: |
-          dotnet test Bamen.slnx -c Release
+          dotnet test Hanamichi.slnx -c Release
           if ($LASTEXITCODE -ne 0) { throw 'the tests failed' }
           Push-Location editors/vscode
           npm ci
@@ -91,7 +91,7 @@ jobs:
       - name: Keep the .vsix
         uses: actions/upload-artifact@v7
         with:
-          name: bamen-vsix
+          name: hanamichi-vsix
           path: out/extension/*.vsix
           if-no-files-found: error
 
@@ -150,7 +150,7 @@ jobs:
         run: |
           $version = (Get-Content editors/vscode/package.json -Raw | ConvertFrom-Json).version
           $files = foreach ($target in $env:PUBLISH_TARGETS -split '[,\s]+' | Where-Object { $_ }) {
-            $name = "bamen-$target-$version.vsix"
+            $name = "hanamichi-$target-$version.vsix"
             gh release download "v$version" --pattern $name --dir release-vsix
             if ($LASTEXITCODE -ne 0) { throw "no $name in the release v$version" }
             "release-vsix/$name"

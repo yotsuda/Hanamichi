@@ -1,10 +1,10 @@
-# Bamen for an AI agent
+# Hanamichi for an AI agent
 
-Bamen writes camera shots as text: which dancers a shot looks at, how big, from where, and how the camera
+Hanamichi writes camera shots as text: which dancers a shot looks at, how big, from where, and how the camera
 moves. The compiler places every camera from the dancers' joints. You write film words; you do not write
 coordinates (you may, with `at`).
 
-Read this file, write a `.bamen`, then run `bamen check` and `bamen sheet` and look at the PNG.
+Read this file, write a `.hana`, then run `hanamichi check` and `hanamichi sheet` and look at the PNG.
 Everything below is the whole language (M3: a scene in a room, with things and a cast, is below the camera;
 M5: a stage and its lights, after it; M4: words for how things look, and guides for a video model, after that).
 
@@ -23,7 +23,7 @@ shot 6              bars 8     at 3 1.5 4  lens 50  look bob
 ```
 
 - One statement a line. `//` comments to the end of the line.
-- `title "…"` (one), `dance "file.shosa"` (one, a path relative to the .bamen file), then `shot N …` lines,
+- `title "…"` (one), `dance "file.shosa"` (one, a path relative to the .hana file), then `shot N …` lines,
   and `line …` lines among them (below). Instead of `dance` (or as well), people can be cast one by one into a
   room (`cast`, "A scene" below).
 - Number the shots 1, 2, 3 … in the order they play.
@@ -51,14 +51,14 @@ shot 6              bars 8     at 3 1.5 4  lens 50  look bob
 Parts a shot can look at: `face`, `head`, `chest`, `hips`, `hands`, `leftHand`, `rightHand`, `feet`.
 
 Bars and beats count from 1 and come from the song of the dance; a scene with no `dance` has no song and
-counts in seconds only (`bars` there is BM1028). Shots should follow one another without gaps or overlaps
+counts in seconds only (`bars` there is HM1028). Shots should follow one another without gaps or overlaps
 (warnings otherwise).
 
 ## A fixed camera
 
 Without a movement the camera stands still for the whole shot, as close as the lens allows with everything
 the size frames inside the picture **at every frame** of the shot. So a close shot of someone who moves about
-stands far back and the subject is small: BM2003 warns, and the cure is `follow` or `pan`.
+stands far back and the subject is small: HM2003 warns, and the cure is `follow` or `pan`.
 
 ## Movements (one a shot)
 
@@ -90,13 +90,13 @@ bob. The lens is chosen so that the size frames alice. No movement, no `from`.
 `at X Y Z` puts the camera there (metres; `at -2 1.5 4` is fine). World: **y up, the audience toward +z**; a
 dancer facing the audience faces +z and their own left is +x. The camera looks at the middle of what `look`
 names, averaged over the shot (for a whole dancer, about chest height). It may `pan` or `tilt`; nothing else
-moves it. No size is needed; `from` and the angle are not used. `bamen check` prints where every camera
+moves it. No size is needed; `from` and the angle are not used. `hanamichi check` prints where every camera
 stands and the point it aims at — use it when you place one by hand.
 
 ## The line of action (the 180-degree rule)
 
 Between two dancers runs a line. Cut from one side of it to the other and the two seem to swap places
-in the picture: the compiler warns (BM3001), and the plan shows that shot red.
+in the picture: the compiler warns (HM3001), and the plan shows that shot red.
 
 - **Inferred**: a shot that looks at exactly two dancers (`look alice bob`), or over one's shoulder at the
   other (`look alice over bob`), draws the line between them, until another such pair draws another.
@@ -108,11 +108,11 @@ in the picture: the compiler warns (BM3001), and the plan shows that shot red.
   that **moves** across it during a shot (`orbit`): the audience sees it go round, and the side it ends on
   counts from then.
 - `cross` on a shot says the cut crosses on purpose: no warning, the plan shows it orange, and its side
-  counts from then. `cross` on a shot that crosses nothing is BM3008.
+  counts from then. `cross` on a shot that crosses nothing is HM3008.
 - The line also picks defaults: `over bob` without a shoulder takes the shoulder on the line's side, and a
-  group turned apart from the front or the back (BM2004) turns toward the line's side.
+  group turned apart from the front or the back (HM2004) turns toward the line's side.
 
-`bamen check` prints, under each camera, the line and which side it saw (`alice on the left of bob`).
+`hanamichi check` prints, under each camera, the line and which side it saw (`alice on the left of bob`).
 
 ## A scene: a room, things, a cast, lines (M3)
 
@@ -164,16 +164,16 @@ Sizes of the set pieces (width x depth, height; seat or top): table 1.2x0.7, 0.7
 - `facing` takes a name (someone of the cast, or a set piece), or `front`, `back`, `stageLeft`, `stageRight`,
   or `left 30` / `right 30` (degrees from the front toward that side).
 - The cast's names are their names in the scene (`look hanako`); `dancer` names the one in the Shosa file.
-  A cast moves as Shosa solved it — Bamen does not change a movement. Before `starts` they stand in their
-  first pose; after their movement ends they stand in the last (BM1027 says so) unless `loop`.
+  A cast moves as Shosa solved it — Hanamichi does not change a movement. Before `starts` they stand in their
+  first pose; after their movement ends they stand in the last (HM1027 says so) unless `loop`.
 - **Sitting**: in the Shosa file the dancer sits with `height { sit(0.45m) }` (the seat's height in the brackets:
-  the chair's 0.45, the sofa's 0.42 — BM1044 warns when it is not the piece's); in the scene `cast … on chair`
-  puts them there. Bamen finds the moment they are down and moves and turns the whole path so that then their hips
+  the chair's 0.45, the sofa's 0.42 — HM1044 warns when it is not the piece's); in the scene `cast … on chair`
+  puts them there. Hanamichi finds the moment they are down and moves and turns the whole path so that then their hips
   are over the seat — in its middle, at most 0.25 m behind its front (on a deep sofa the shins then clear the
   edge) — and they face the way the piece faces. `left` and `right` (the sitter's) take one end of a wide seat,
   0.4 m from the middle (less on a seat under 1.6 m wide). Wherever they stand or walk before sitting goes with it: write the walk to the seat in
   Shosa and `on` puts its end on the chair. Turn the piece (`chair at … facing sofa`), not the person.
-  `bamen check` says "(so that they sit on the chair)" after where they begin. Sample: `samples/sit.bamen`.
+  `hanamichi check` says "(so that they sit on the chair)" after where they begin. Sample: `samples/sit.hana`.
 - A prop held in a hand (`rightHand`, `leftHand`) is pinched by its edge between the thumb and the first finger,
   about 12 cm out from the wrist, and lies along the forearm beyond the hand (below it when the arm hangs). Held at
   any other joint, its middle is at the joint. Write that hand `pinch` in the Shosa file too, for the preview's hands.
@@ -182,9 +182,9 @@ Sizes of the set pieces (width x depth, height; seat or top): table 1.2x0.7, 0.7
   generator draws it gripping the other's wrist or arm.
 - The camera is solved inside the walls: where it would stand outside (or within 0.15 m of a wall) or inside a
   set piece, it comes nearer along its line and its lens gets shorter to keep the picture, down to 18 mm
-  (BM2005 says so). In a small room, a `wide` shot of two people needs about 2.5 m in front of them; or
+  (HM2005 says so). In a small room, a `wide` shot of two people needs about 2.5 m in front of them; or
   `open south`. A camera placed by hand (`at`) stays where it is put.
-- `bamen check` prints the set, the props (where, and from when), the cast (where and which way they begin,
+- `hanamichi check` prints the set, the props (where, and from when), the cast (where and which way they begin,
   and when they move) and, under each shot, the lines said in it.
 - In the sheet the set is grey (no backdrop; a window is a pale pane) and each line said gets a row under the
   shot's pictures (Japanese words are not drawn there: the row gives their count; `check` has the words).
@@ -193,7 +193,7 @@ Sizes of the set pieces (width x depth, height; seat or top): table 1.2x0.7, 0.7
 ## A stage and its lights (M5)
 
 A song and its dance on a stage, lit in the words of real stage lighting: the preview and the MP4 show the light,
-the haze's beams and a bloom, as a music video. Sample: `samples/stage/stage.bamen` (the whole song).
+the haze's beams and a bloom, as a music video. Sample: `samples/stage/stage.hana` (the whole song).
 
 ```
 dance "song.shosa"
@@ -250,7 +250,7 @@ colour, level and pulse are the screen's.
 | `white`, `warm`, `cool`, `red`, `orange`, `amber`, `yellow`, `lime`, `green`, `cyan`, `blue`, `uv`, `purple`, `magenta`, `pink`, `#rrggbb` | the colour |
 | `on zundamon`, `on zundamon metan`, `on zundamon.face`, then `upper`, `full` or `face` | aim at people. `moving` and `followspot` follow them every frame and fit the beam to them (a followspot takes the upper body when not told, a moving head at most 18°); the others are focused once, where the people are as the cue begins |
 | `at X Z` | aim at a place on the floor |
-| `pan 30`, `tilt 45` | degrees: tilt from straight down, pan round from the audience (+z) toward stage left (+x); a hanging fixture tilts at most 135° (BM4003) |
+| `pan 30`, `tilt 45` | degrees: tilt from straight down, pan round from the audience (+z) toward stage left (+x); a hanging fixture tilts at most 135° (HM4003) |
 | `zoom 15` | the beam's width in degrees (2–120) |
 | `sweep 1bar`, `chase 1/8`, `pulse beat`, `strobe 1/2` | an effect on the song's beat: `sweep` swings the pan 30° each way (moving heads and followspots only), `chase` lights the group's fixtures one after another, `pulse` flashes on the beat and dies away, `strobe` flashes. How often: `beat`, `bar`, `2bars`, `1/4` (a quarter note, a beat), `1/8`, `1/16` |
 | `still` | stop the effect |
@@ -261,15 +261,15 @@ The screen takes a level, a colour, `pulse`, `strobe`, `still` and `fade`.
 
 - Placed by hand, a camera stays where it is put; a solved one on a stage may stand in front of it, down to just
   above the audience's floor (a low angle from the house).
-- `bamen check` prints the stage, the trusses and fixtures, every cue with the seconds it begins, and under each shot
+- `hanamichi check` prints the stage, the trusses and fixtures, every cue with the seconds it begins, and under each shot
   the cue it plays in and the light on whom it looks at in its middle (a sum of the beams on them: a white wash at
   full gives 0.5; below 0.2 is dark).
-- The sheet stays grey (a storyboard); the plan shows the stage and the trusses. `bamen cues FILE.bamen` writes every
+- The sheet stays grey (a storyboard); the plan shows the stage and the trusses. `hanamichi cues FILE.hana` writes every
   fixture's level, colour, pan, tilt and zoom at every frame as JSON (to drive real lights later).
 
 ## How things look, and guides for a video model (M4)
 
-Bamen does not paint the final picture: it hands a video model what keeps the picture right — the camera, the
+Hanamichi does not paint the final picture: it hands a video model what keeps the picture right — the camera, the
 layout and the poses as guide videos, and the words. Add the words to the scene:
 
 ```
@@ -291,7 +291,7 @@ cardigan"), not a sentence. The same words go into every shot the person is in: 
 same person from cut to cut. Then:
 
 ```
-bamen guides FILE.bamen [-o DIR] [--size 832x480] [--fps 16] [--shot 2]
+hanamichi guides FILE.hana [-o DIR] [--size 832x480] [--fps 16] [--shot 2]
 ```
 
 writes, for each shot, `DIR/shotNN/` (DIR is FILE.guides when not given):
@@ -307,17 +307,17 @@ writes, for each shot, `DIR/shotNN/` (DIR is FILE.guides when not given):
   `camera`, `pictures` (the reference images of the people in the picture), `says`, `frames`, the files.
 
 and `DIR/guides.json` (every shot) and `DIR/FILE.otio` (the edit as OpenTimelineIO: a clip for each shot, the
-lines as markers). `bamen otio FILE.bamen --media DIR` writes the edit with the generated videos
+lines as markers). `hanamichi otio FILE.hana --media DIR` writes the edit with the generated videos
 `DIR/shotNN.mp4` as the clips' media.
 
-To make the real picture on this PC (a tool beside Bamen, not Bamen itself; ComfyUI with Wan2.2 Fun 5B Control):
+To make the real picture on this PC (a tool beside Hanamichi, not Hanamichi itself; ComfyUI with Wan2.2 Fun 5B Control):
 
 ```
-tools\generate.ps1 FILE.bamen [-Shots 1,2] [-Control auto|depth|pose|lines|mask] [-Seed 1] [-Steps 20] [-Prompt "…"]
+tools\generate.ps1 FILE.hana [-Shots 1,2] [-Control auto|depth|pose|lines|mask] [-Seed 1] [-Steps 20] [-Prompt "…"]
 ```
 
 writes `out\gen\FILE\shotNN.mp4` and `compare.mp4` (the grey V-conte beside the generated shot). Learned from
-`talk.bamen` (DESIGN.md 7.5):
+`talk.hana` (DESIGN.md 7.5):
 
 - `auto` (the default) gives wide and insert shots the depth guide (it holds the room, the set pieces and
   the props) and medium and close-up shots the pose guide (depth's rounded bodies come out as illustration
@@ -327,81 +327,81 @@ writes `out\gen\FILE\shotNN.mp4` and `compare.mp4` (the grey V-conte beside the 
 
 ## Notes the solver gives (not errors)
 
-- BM2001: a low angle tilts less, or the camera would go under the floor, or (in front of a stage, a shot that frames the feet) under the stage's floor, where its front edge would hide the feet: such a camera comes up to the stage's floor.
-- BM2002: the subject faces every way during the shot; its front is taken as the audience's side.
-- BM2003 (warning): a fixed camera leaves the subject small (under half the picture); use `follow` or `pan`.
-- BM2004: several dancers stand one behind another from the side asked for; the side is turned toward the
+- HM2001: a low angle tilts less, or the camera would go under the floor, or (in front of a stage, a shot that frames the feet) under the stage's floor, where its front edge would hide the feet: such a camera comes up to the stage's floor.
+- HM2002: the subject faces every way during the shot; its front is taken as the audience's side.
+- HM2003 (warning): a fixed camera leaves the subject small (under half the picture); use `follow` or `pan`.
+- HM2004: several dancers stand one behind another from the side asked for; the side is turned toward the
   front (up to 45°) to keep them apart. `from left` of three dancers in a row becomes a three-quarter view.
-- BM2005: the camera came in from outside the walls or out of a set piece, with a shorter lens (M3).
-- BM1027: someone of the cast stands still after their movement ends (`loop` to go round).
-- BM1043: a shot films someone with no `describe` (only once the file has a `style` or a `describe`): the
+- HM2005: the camera came in from outside the walls or out of a set piece, with a shorter lens (M3).
+- HM1027: someone of the cast stands still after their movement ends (`loop` to go round).
+- HM1043: a shot films someone with no `describe` (only once the file has a `style` or a `describe`): the
   prompt calls them "a person".
 
 ## The lights (warnings, M5)
 
-- BM4001: someone a shot looks at is in the dark for more than half of it (below 0.2: `check` prints the light on
+- HM4001: someone a shot looks at is in the dark for more than half of it (below 0.2: `check` prints the light on
   them). Light them (`pin on zundamon`), or film someone in the light.
-- BM4002: the lights flash more than 3 times a second (a strobe, a fast pulse, or the screen): that can bring on
+- HM4002: the lights flash more than 3 times a second (a strobe, a fast pulse, or the screen): that can bring on
   seizures in people with photosensitive epilepsy, and broadcasters and the web (WCAG 2.3.1) keep under 3. Said once
   on the cue that starts it. Slow it (`strobe 1/2`) or keep it short.
-- BM4003: a tilt past 135° from straight down.
-- BM4004: a dancer steps off the stage (the moment, the edge and how far are given): a bigger stage, or move them in
+- HM4003: a tilt past 135° from straight down.
+- HM4004: a dancer steps off the stage (the moment, the edge and how far are given): a bigger stage, or move them in
   the Shosa file.
 
 ## Film grammar (warnings: the shot is still filmed)
 
-- BM3001: the cut crosses the line of action (above). Keep to the side, or write `cross`.
-- BM3002: a jump cut: the same subject from less than 30° away at nearly the same size. Change the size a
+- HM3001: the cut crosses the line of action (above). Keep to the side, or write `cross`.
+- HM3002: a jump cut: the same subject from less than 30° away at nearly the same size. Change the size a
   step or the side by 30° or more.
-- BM3003: what the shot looks at leaves the picture for 0.2 s or more (usually a move or a camera placed by
+- HM3003: what the shot looks at leaves the picture for 0.2 s or more (usually a move or a camera placed by
   hand). The message says when.
-- BM3004: another dancer stands in front of what the shot looks at for 0.2 s or more (a dancer the same shot
+- HM3004: another dancer stands in front of what the shot looks at for 0.2 s or more (a dancer the same shot
   also looks at: for a third of the shot). Film from another side, or `high`.
-- BM3005: the camera is inside a dancer.
-- BM3006: one dancer, walking across a cut, goes right in one picture and left in the next. `cross` if meant.
-- BM3007 (information): a shot written in seconds cuts between beats; the message gives the second of the
+- HM3005: the camera is inside a dancer.
+- HM3006: one dancer, walking across a cut, goes right in one picture and left in the next. `cross` if meant.
+- HM3007 (information): a shot written in seconds cuts between beats; the message gives the second of the
   nearest beat. `bars` and `beats` always cut on the beat.
-- BM3008: `cross` on a shot that crosses nothing.
-- BM3004 counts set pieces and props in the way too ("the shelf is in front of hanako").
-- BM3009: a camera placed by hand stands outside the walls or inside a set piece (or a solved one finds no
+- HM3008: `cross` on a shot that crosses nothing.
+- HM3004 counts set pieces and props in the way too ("the shelf is in front of hanako").
+- HM3009: a camera placed by hand stands outside the walls or inside a set piece (or a solved one finds no
   free place on its line). A moving camera that finds no place for a while (`follow` after someone who walks
   out through a wall) stops at its last place inside and turns to keep aiming; the message says for how long.
-- BM3010 (information): a line is too fast to read (Japanese over 8 characters a second, English over 15).
-- BM1025: someone of the cast goes into a wall or through a set piece (the moment and the joint are given):
+- HM3010 (information): a line is too fast to read (Japanese over 8 characters a second, English over 15).
+- HM1025: someone of the cast goes into a wall or through a set piece (the moment and the joint are given):
   move them (`at`) or the piece.
-- BM1026: the same person says a line before the last has ended.
+- HM1026: the same person says a line before the last has ended.
 
 ## Errors you may meet
 
-BM0xxx: the line does not parse (each message shows the right form). BM1004–1006: no size, time or look.
-BM1007: no such dancer. BM1008: no such part. BM1012: a time or an amount that cannot be. BM1017: a
-movement by composition with nowhere to go (`dolly in` from close: say how far). BM1018: `to` the wrong way.
-BM1019: a shoulder is left or right. BM1020: over bob's shoulder, look at someone else. BM1021: `at` or
-`over` with a movement it cannot have. BM1022 (warning): a clause that is not used. BM1023: a lens outside
-8–1200 mm. BM1024: a `line` between a dancer and themselves. M3: BM1028 `bars` without a song; BM1029
-`insert` of a whole person; BM1030 no such dancer in the Shosa file (or `dancer` missing); BM1031 a name used
-twice; BM1032 another skeleton; BM1033 a place that cannot be (a cast `held`, `facing` with `on`, facing oneself); BM1034
-`open`, `window` or `door` without a room; BM1035 an opening past the wall's end; BM1036 (warning) a set piece
-through the walls; BM1037 a prop with no place; BM1038 `say … shot N` of a shot that is not there; BM1002 a
-model or backdrop file not found (a grey box stands in). M4: BM1039 `describe` of no one; BM1040 (warning)
-described twice; BM1041 `describe shot N` of a shot that is not there; BM1042 (warning) a picture on a shot;
-BM1002 a `picture` not found. BM1044 a seat that cannot be: the dancer never sits (error), sits on another height than the piece's seat, or `left`/`right` on a piece that seats one (warnings).
-M5: BM1045 a section the song does not have, or one that comes more than once without its number (`Chorus.2`);
-BM1046 the stage (none written for a floor, screen, haze, starcloth, truss, fixture or cue; a room with it; two of a kind;
-stairs without a stage); BM1047 a truss or fixture (no such truss, a name used twice, several fixtures `at` one
-place); BM1048 a cue (no such group or unit, a level or zoom out of range, `sweep` on a fixture without motors,
+HM0xxx: the line does not parse (each message shows the right form). HM1004–1006: no size, time or look.
+HM1007: no such dancer. HM1008: no such part. HM1012: a time or an amount that cannot be. HM1017: a
+movement by composition with nowhere to go (`dolly in` from close: say how far). HM1018: `to` the wrong way.
+HM1019: a shoulder is left or right. HM1020: over bob's shoulder, look at someone else. HM1021: `at` or
+`over` with a movement it cannot have. HM1022 (warning): a clause that is not used. HM1023: a lens outside
+8–1200 mm. HM1024: a `line` between a dancer and themselves. M3: HM1028 `bars` without a song; HM1029
+`insert` of a whole person; HM1030 no such dancer in the Shosa file (or `dancer` missing); HM1031 a name used
+twice; HM1032 another skeleton; HM1033 a place that cannot be (a cast `held`, `facing` with `on`, facing oneself); HM1034
+`open`, `window` or `door` without a room; HM1035 an opening past the wall's end; HM1036 (warning) a set piece
+through the walls; HM1037 a prop with no place; HM1038 `say … shot N` of a shot that is not there; HM1002 a
+model or backdrop file not found (a grey box stands in). M4: HM1039 `describe` of no one; HM1040 (warning)
+described twice; HM1041 `describe shot N` of a shot that is not there; HM1042 (warning) a picture on a shot;
+HM1002 a `picture` not found. HM1044 a seat that cannot be: the dancer never sits (error), sits on another height than the piece's seat, or `left`/`right` on a piece that seats one (warnings).
+M5: HM1045 a section the song does not have, or one that comes more than once without its number (`Chorus.2`);
+HM1046 the stage (none written for a floor, screen, haze, starcloth, truss, fixture or cue; a room with it; two of a kind;
+stairs without a stage); HM1047 a truss or fixture (no such truss, a name used twice, several fixtures `at` one
+place); HM1048 a cue (no such group or unit, a level or zoom out of range, `sweep` on a fixture without motors,
 `on` with `pan`/`tilt`, the screen given an aim, a cue number twice).
 
 ## Working
 
 ```
-bamen check FILE.bamen                       # diagnostics, then each shot: its time and where its camera stands
-bamen sheet FILE.bamen -o FILE.png           # each shot at its first, middle and last frame: look at it
-bamen sheet A.bamen --against B.bamen -o x.png   # two versions, shot by shot
-bamen plan FILE.bamen -o FILE.plan.png       # the plan from above: all shots, then each shot
-bamen cameras FILE.bamen                     # the solved cameras as JSON (a pose per frame for a moving one)
-bamen guides FILE.bamen                      # guides and prompts for a video model, and the edit (.otio)
-bamen cues FILE.bamen [-o x.json]            # every fixture's level, colour, pan, tilt and zoom at every frame (M5)
+hanamichi check FILE.hana                       # diagnostics, then each shot: its time and where its camera stands
+hanamichi sheet FILE.hana -o FILE.png           # each shot at its first, middle and last frame: look at it
+hanamichi sheet A.hana --against B.hana -o x.png   # two versions, shot by shot
+hanamichi plan FILE.hana -o FILE.plan.png       # the plan from above: all shots, then each shot
+hanamichi cameras FILE.hana                     # the solved cameras as JSON (a pose per frame for a moving one)
+hanamichi guides FILE.hana                      # guides and prompts for a video model, and the edit (.otio)
+hanamichi cues FILE.hana [-o x.json]            # every fixture's level, colour, pan, tilt and zoom at every frame (M5)
 ```
 
 In the sheet the dancers a shot looks at are in colour (left limbs blue, right red), the others grey. The

@@ -1,6 +1,6 @@
 # 依頼 3：書いた振りを、手で付けた踊りのように見せる（2026-12-10）
 
-宛先：Shosa のセッション。差出：Bamen のセッション。一覧は [REQUESTS.md](REQUESTS.md)。
+宛先：Shosa のセッション。差出：Hanamichi のセッション。一覧は [REQUESTS.md](REQUESTS.md)。
 
 ## きっかけ（オーナーの声）
 
@@ -8,7 +8,7 @@
 「Shosa の動きとは雲泥の違いがある。でも、これはモーションキャプチャで動かしているのだろうね」。
 
 その動画の踊りは、たぶん既存の MMD のダンスモーションです（モーションキャプチャか、作り手が 1 コマずつ付けたもの）。
-Bamen のセッションは動画を見られていないので、どこが違うかは動画で確かめていません。
+Hanamichi のセッションは動画を見られていないので、どこが違うかは動画で確かめていません。
 
 ## 決まった向き（オーナーが選んだ）
 
@@ -34,11 +34,11 @@ Bamen のセッションは動画を見られていないので、どこが違�
 
 書き手が切ったり強さを変えたりできるとよいです（`check` の数で比べられるように）。何も書かなくても良くなるのが一番の望みです。
 
-## Bamen で確かめるもの
+## Hanamichi で確かめるもの
 
-- `C:\MyProj\Bamen\samples\stage\Zunda-to-Metan-no-Jikoshokai.shosa`（ずんだもんとめたんの自己紹介の歌、108.8 秒）。
-- 撮り直しは Bamen 側でやります。`tools\test-extension-host.ps1 -Lily -File stage\stage.bamen` で `out\hosttest\stage.mp4` ができます。入ったら REQUESTS.md の行を `fixed <commit>` にしてください。撮ってオーナーに見せます。
-- Bamen はクリップの関節をそのまま読みます。関節の名前や形が変わらなければ、Bamen 側の変更は要りません。
+- `C:\MyProj\Hanamichi\samples\stage\Zunda-to-Metan-no-Jikoshokai.shosa`（ずんだもんとめたんの自己紹介の歌、108.8 秒）。
+- 撮り直しは Hanamichi 側でやります。`tools\test-extension-host.ps1 -Lily -File stage\stage.hana` で `out\hosttest\stage.mp4` ができます。入ったら REQUESTS.md の行を `fixed <commit>` にしてください。撮ってオーナーに見せます。
+- Hanamichi はクリップの関節をそのまま読みます。関節の名前や形が変わらなければ、Hanamichi 側の変更は要りません。
 
 ## 参考
 

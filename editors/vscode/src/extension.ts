@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 import { ClipMusic, createStems } from './stems';
 
 // The extension is thin on purpose, and has no language server yet (M0). At every edit it runs
-// `bamen preview FILE --stdin` with the text as the editor has it, which answers with one JSON: the
+// `hanamichi preview FILE --stdin` with the text as the editor has it, which answers with one JSON: the
 // dance's clip as `shosa clip` wrote it, every shot with its time, its line and its solved camera, and
 // the diagnostics. The diagnostics go to the editor; the rest to the preview, which is Shosa's preview
 // (src/preview, copied: DESIGN.md 2) filming through the shots' cameras, cut by cut.
@@ -16,7 +16,7 @@ import { ClipMusic, createStems } from './stems';
 //   preview -> editor  : { type: 'song', key, music } the song's notes: answered with `lysc notes` (Lily#), as
 //                        Shosa's language server answers; the parts Lily# 0.17+ hands out (stems.ts) come first
 // Every position is an offset into the document in UTF-16 code units: what VS Code's offsetAt /
-// positionAt count, and what bamen's spans are (a C# string index).
+// positionAt count, and what hanamichi's spans are (a C# string index).
 
 interface Shot { shot: number; start: number; end: number; src: number; len: number; label: string }
 interface Preview {
@@ -42,43 +42,43 @@ export function activate(context: vscode.ExtensionContext): void {
     backgroundColor: new vscode.ThemeColor('editor.findMatchHighlightBackground'),
     borderRadius: '3px',
   });
-  const diagnostics = vscode.languages.createDiagnosticCollection('bamen');
+  const diagnostics = vscode.languages.createDiagnosticCollection('hanamichi');
   context.subscriptions.push(performed, diagnostics);
 
   // The packaged compiler on the PATH of VS Code's terminals, as Shosa does with `shosa`: an AI agent in a
-  // terminal runs `bamen check` and `bamen sheet` (docs/GRAMMAR_FOR_LLM.md). Not from the repository.
+  // terminal runs `hanamichi check` and `hanamichi sheet` (docs/GRAMMAR_FOR_LLM.md). Not from the repository.
   const programs = path.join(context.extensionPath, 'server');
-  if (fs.existsSync(path.join(programs, process.platform === 'win32' ? 'bamen.exe' : 'bamen'))) {
-    context.environmentVariableCollection.description = 'The Bamen compiler (`bamen`)';
+  if (fs.existsSync(path.join(programs, process.platform === 'win32' ? 'hanamichi.exe' : 'hanamichi'))) {
+    context.environmentVariableCollection.description = 'The Hanamichi compiler (`hanamichi`)';
     context.environmentVariableCollection.prepend('PATH', programs + path.delimiter);
   } else {
     context.environmentVariableCollection.clear();
   }
 
-  /** What bamen last answered for each document. */
+  /** What hanamichi last answered for each document. */
   const previews = new Map<string, Preview>();
   const editorFor = (uri: string | undefined) =>
     vscode.window.visibleTextEditors.find(e => e.document.uri.toString() === uri);
 
-  // ---- Reading a file: `bamen preview`, one run at a time per document; a newer edit stops an older run.
+  // ---- Reading a file: `hanamichi preview`, one run at a time per document; a newer edit stops an older run.
   const running = new Map<string, ChildProcess>();
   const timers = new Map<string, NodeJS.Timeout>();
   let warned = false;
 
   const compile = (document: vscode.TextDocument) => {
     const uri = document.uri.toString();
-    const program = findBamen(context);
+    const program = findHanamichi(context);
     if (!program) {
       if (!warned) {
         warned = true;
-        void vscode.window.showErrorMessage('Bamen: the bamen program was not found. Build it with "dotnet build", or set bamen.developer.program.');
+        void vscode.window.showErrorMessage('Hanamichi: the hanamichi program was not found. Build it with "dotnet build", or set hanamichi.developer.program.');
       }
       return;
     }
     running.get(uri)?.kill();
     // An untitled file has no folder: its `dance` is looked for in the first folder of the workspace.
     const file = document.uri.scheme === 'file' ? document.uri.fsPath
-      : path.join(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd(), 'untitled.bamen');
+      : path.join(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd(), 'untitled.hana');
     const child = spawn(program.command, [...program.args, 'preview', file, '--stdin'], { windowsHide: true });
     running.set(uri, child);
     const out: Buffer[] = [], err: Buffer[] = [];
@@ -87,7 +87,7 @@ export function activate(context: vscode.ExtensionContext): void {
     child.on('error', error => {
       if (running.get(uri) === child) {
         running.delete(uri);
-        void vscode.window.showErrorMessage(`Bamen: ${program.command} could not be started: ${error.message}`);
+        void vscode.window.showErrorMessage(`Hanamichi: ${program.command} could not be started: ${error.message}`);
       }
     });
     child.on('close', () => {
@@ -101,7 +101,7 @@ export function activate(context: vscode.ExtensionContext): void {
       } catch {
         const said = Buffer.concat(err).toString('utf8').trim();
         diagnostics.set(document.uri, [new vscode.Diagnostic(new vscode.Range(0, 0, 0, 1),
-          `bamen did not answer${said ? ': ' + said.split('\n')[0] : ''}`, vscode.DiagnosticSeverity.Error)]);
+          `hanamichi did not answer${said ? ': ' + said.split('\n')[0] : ''}`, vscode.DiagnosticSeverity.Error)]);
         return;
       }
       previews.set(uri, preview);
@@ -113,7 +113,7 @@ export function activate(context: vscode.ExtensionContext): void {
           : d.severity === 'warning' ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Information;
         const diagnostic = new vscode.Diagnostic(range, d.message, severity);
         diagnostic.code = d.code;
-        diagnostic.source = 'bamen';
+        diagnostic.source = 'hanamichi';
         return diagnostic;
       }));
       if (panel && panelUri === uri) {
@@ -124,7 +124,7 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   const later = (document: vscode.TextDocument, wait: number) => {
-    if (document.languageId !== 'bamen') {
+    if (document.languageId !== 'hanamichi') {
       return;
     }
     const uri = document.uri.toString();
@@ -138,10 +138,10 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.workspace.onDidOpenTextDocument(document => later(document, 0)),
     vscode.workspace.onDidChangeTextDocument(event => later(event.document, 300)),
-    // A saved .shosa or .lys may be the dance or the song of an open .bamen file.
+    // A saved .shosa or .lys may be the dance or the song of an open .hana file.
     vscode.workspace.onDidSaveTextDocument(saved => {
       if (/\.(shosa|lys)$/i.test(saved.fileName)) {
-        vscode.workspace.textDocuments.filter(d => d.languageId === 'bamen').forEach(d => later(d, 0));
+        vscode.workspace.textDocuments.filter(d => d.languageId === 'hanamichi').forEach(d => later(d, 0));
       }
     }),
     vscode.workspace.onDidCloseTextDocument(document => {
@@ -154,7 +154,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const post = (preview: Preview, uri: string, reset: boolean) => {
     const editor = editorFor(uri);
     const clip = preview.clip;
-    // The dance's own files (its characters, its song) are beside the Shosa file, not the .bamen file.
+    // The dance's own files (its characters, its song) are beside the Shosa file, not the .hana file.
     const folder = preview.dance ? path.dirname(preview.dance) : path.dirname(vscode.Uri.parse(uri).fsPath);
     const models: Record<string, string> = {};
     for (const figure of clip?.figures ?? []) {
@@ -269,7 +269,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const suggested = (): vscode.Uri => {
     const source = panelUri ? vscode.Uri.parse(panelUri) : undefined;
     const folder = source?.scheme === 'file' ? path.dirname(source.fsPath) : vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
-    const stem = source?.scheme === 'file' ? path.basename(source.fsPath, '.bamen') : 'untitled';
+    const stem = source?.scheme === 'file' ? path.basename(source.fsPath, '.hana') : 'untitled';
     return vscode.Uri.file(path.join(folder, stem + '.mp4'));
   };
 
@@ -287,17 +287,17 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // Where the sound of the last video came from (the song's parts from Lily#, the recording, the notes): the host test asks.
   let lastVideoSound = '';
-  context.subscriptions.push(vscode.commands.registerCommand('bamen.lastVideoSound', () => lastVideoSound));
+  context.subscriptions.push(vscode.commands.registerCommand('hanamichi.lastVideoSound', () => lastVideoSound));
 
-  context.subscriptions.push(vscode.commands.registerCommand('bamen.exportVideo', async (given?: string): Promise<string[]> => {
+  context.subscriptions.push(vscode.commands.registerCommand('hanamichi.exportVideo', async (given?: string): Promise<string[]> => {
     if (!panel) {
-      await vscode.commands.executeCommand('bamen.openPreview');
+      await vscode.commands.executeCommand('hanamichi.openPreview');
     }
     for (let i = 0; i < 300 && panel && !(pageReady && panelUri && previews.has(panelUri)); i++) {
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     if (!panel || !pageReady) {
-      void vscode.window.showErrorMessage('Bamen: open a .bamen file to film its shots.');
+      void vscode.window.showErrorMessage('Hanamichi: open a .hana file to film its shots.');
       return [];
     }
     const id = 'ask' + next++;
@@ -324,7 +324,7 @@ export function activate(context: vscode.ExtensionContext): void {
         return true;
       }
       film(from?.path, done).catch(error => {
-        void vscode.window.showErrorMessage(`Bamen: the export failed. ${error instanceof Error ? error.message : String(error)}`);
+        void vscode.window.showErrorMessage(`Hanamichi: the export failed. ${error instanceof Error ? error.message : String(error)}`);
         done([]);
       });
       return true;
@@ -340,7 +340,7 @@ export function activate(context: vscode.ExtensionContext): void {
       lastVideoSound = message.from ?? (message.silent ? 'silent: ' + message.silent : '');
       if (message.error || !filmed || !message.data) {
         if (message.error) {
-          void vscode.window.showErrorMessage(`Bamen: no video was written: ${message.error}`);
+          void vscode.window.showErrorMessage(`Hanamichi: no video was written: ${message.error}`);
         }
         done([]);
         return true;
@@ -349,14 +349,14 @@ export function activate(context: vscode.ExtensionContext): void {
         : Buffer.from(message.data.buffer, message.data.byteOffset, message.data.byteLength);
       fs.promises.writeFile(filmed.target.fsPath, bytes).then(() => {
         const name = path.basename(filmed.target.fsPath);
-        void vscode.window.showInformationMessage(`Bamen: wrote ${name}${message.silent ? ` (no sound: ${message.silent})` : ''}`, 'Open').then(choice => {
+        void vscode.window.showInformationMessage(`Hanamichi: wrote ${name}${message.silent ? ` (no sound: ${message.silent})` : ''}`, 'Open').then(choice => {
           if (choice === 'Open') {
             void vscode.env.openExternal(filmed.target);
           }
         });
         done([filmed.target.fsPath]);
       }, error => {
-        void vscode.window.showErrorMessage(`Bamen: ${path.basename(filmed.target.fsPath)} could not be written. ${String(error)}`);
+        void vscode.window.showErrorMessage(`Hanamichi: ${path.basename(filmed.target.fsPath)} could not be written. ${String(error)}`);
         done([]);
       });
       return true;
@@ -364,10 +364,10 @@ export function activate(context: vscode.ExtensionContext): void {
     return false;
   };
 
-  context.subscriptions.push(vscode.commands.registerCommand('bamen.openPreview', async () => {
+  context.subscriptions.push(vscode.commands.registerCommand('hanamichi.openPreview', async () => {
     shosaScript = await shosaPart;
     const editor = vscode.window.activeTextEditor;
-    if (!editor || editor.document.languageId !== 'bamen') {
+    if (!editor || editor.document.languageId !== 'hanamichi') {
       return;
     }
     const uri = editor.document.uri.toString();
@@ -377,7 +377,7 @@ export function activate(context: vscode.ExtensionContext): void {
       return;
     }
 
-    panel = vscode.window.createWebviewPanel('bamen.preview', 'Preview', { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+    panel = vscode.window.createWebviewPanel('hanamichi.preview', 'Preview', { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
       { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: resourceRoots() });
     panel.webview.html = previewHtml(panel.webview, vscode.Uri.joinPath(dist, 'preview.js'), shosaScript);
     panelUri = uri;
@@ -441,9 +441,9 @@ export function activate(context: vscode.ExtensionContext): void {
     void panel.webview.postMessage({ type: 'cursor', offset: event.textEditor.document.offsetAt(event.selections[0].active) });
   }));
 
-  // The preview follows the Bamen file being edited.
+  // The preview follows the Hanamichi file being edited.
   context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor(editor => {
-    if (panel && editor && editor.document.languageId === 'bamen' && editor.document.uri.toString() !== panelUri) {
+    if (panel && editor && editor.document.languageId === 'hanamichi' && editor.document.uri.toString() !== panelUri) {
       editorFor(panelUri)?.setDecorations(performed, []);
       show(editor.document.uri.toString());
     }
@@ -451,17 +451,17 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {
-  // the runs of bamen end with their input
+  // the runs of hanamichi end with their input
 }
 
 /**
- * The bamen program: the setting, then the one the package carries (`server`), then, running from the
+ * The hanamichi program: the setting, then the one the package carries (`server`), then, running from the
  * repository, the one `dotnet build` leaves. A .dll is run with `dotnet`.
  */
-function findBamen(context: vscode.ExtensionContext): { command: string; args: string[] } | undefined {
-  const exe = process.platform === 'win32' ? 'bamen.exe' : 'bamen';
-  const configured = vscode.workspace.getConfiguration('bamen').get<string>('developer.program') ?? '';
-  const repository = path.join(context.extensionPath, '..', '..', 'Bamen.Cli', 'bin');
+function findHanamichi(context: vscode.ExtensionContext): { command: string; args: string[] } | undefined {
+  const exe = process.platform === 'win32' ? 'hanamichi.exe' : 'hanamichi';
+  const configured = vscode.workspace.getConfiguration('hanamichi').get<string>('developer.program') ?? '';
+  const repository = path.join(context.extensionPath, '..', '..', 'Hanamichi.Cli', 'bin');
   const candidates = [
     configured,
     path.join(context.extensionPath, 'server', exe),
@@ -556,8 +556,8 @@ async function lyscOfLilySharp(): Promise<string | undefined> {
 /**
  * The sound font the song is played with when Lily# hands out no parts: the one Lily# plays with —
  * its setting `lilysharp.playback.soundFont`, the Lily# Sound Font extension's font, the system's.
- * Bamen has no setting of its own (the owner's decision 2026-11-26: one sound font setting for
- * Lily#, Shosa and Bamen, while there are few users): a song is read by Lily#, so where there is a
+ * Hanamichi has no setting of its own (the owner's decision 2026-11-26: one sound font setting for
+ * Lily#, Shosa and Hanamichi, while there are few users): a song is read by Lily#, so where there is a
  * song to play, Lily# and its setting are there.
  */
 function soundFontFile(): string | undefined {
@@ -586,7 +586,7 @@ function soundFontFile(): string | undefined {
 /**
  * Shosa's characters (DESIGN.md 3.3.2): the script the Shosa extension names (`charactersScript`), when its version
  * (`charactersVersion`) is one the page knows; undefined without Shosa, or with another version (the page then keeps
- * Bamen's own copy). Shosa is woken for its exports, but not waited on for long.
+ * Hanamichi's own copy). Shosa is woken for its exports, but not waited on for long.
  */
 async function shosaCharacters(): Promise<vscode.Uri | undefined> {
   const shosa = vscode.extensions.getExtension<{ charactersVersion?: number; charactersScript?: vscode.Uri }>('yotsuda.shosa');
@@ -614,7 +614,7 @@ function previewHtml(webview: vscode.Webview, script: vscode.Uri, shosa?: vscode
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bamen preview</title>
+<title>Hanamichi preview</title>
 ${shosa ? `<meta name="shosa-characters" content="${webview.asWebviewUri(shosa)}">\n` : ''}</head>
 <body>
 <script nonce="${nonce}" src="${webview.asWebviewUri(script)}"></script>

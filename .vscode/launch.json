@@ -3,8 +3,8 @@
   "configurations": [
     {
       // F5: a second VS Code window with the extension loaded and the samples open.
-      // Build first: `dotnet build Bamen.slnx`, then `npm install` and `npm run build` in editors/vscode.
-      "name": "Run Bamen extension",
+      // Build first: `dotnet build Hanamichi.slnx`, then `npm install` and `npm run build` in editors/vscode.
+      "name": "Run Hanamichi extension",
       "type": "extensionHost",
       "request": "launch",
       "args": [

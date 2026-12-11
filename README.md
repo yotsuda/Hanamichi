@@ -1,7 +1,7 @@
-# Bamen
+# Hanamichi
 
 Write the shots as text, and watch a moving storyboard beside the source.
-Bamen (場面, "scene") is to the camera what [Shosa](https://github.com/yotsuda/Shosa) is to movement and
+Hanamichi (場面, "scene") is to the camera what [Shosa](https://github.com/yotsuda/Shosa) is to movement and
 [Lily#](https://yotsuda.github.io/LilySharp/) is to music: a small language you can read, diff and mend, which
 compiles to an animatic, a storyboard sheet and files other tools load.
 
@@ -13,7 +13,7 @@ shot 2 medium low  bars 5-6  look alice
 shot 3 close       bars 7-8  look alice.face
 ```
 
-The camera moves in the same words (`samples/camera-moving.bamen`):
+The camera moves in the same words (`samples/camera-moving.hana`):
 
 ```
 shot 1 wide   bars 1-2  look alice bob carol  dolly in      // ends one size closer
@@ -41,12 +41,12 @@ It does not render the final picture, model in 3D, or make movement (Shosa and o
 
 ## Status
 
-0.1.0 is the first release: **Bamen 3D Storyboard** for VS Code on Windows (x64), from the Marketplace
-(`yotsuda.bamen`; the Shosa extension comes with it). It has fixed and moving cameras (dolly, truck, crane,
+0.1.0 is the first release: **Hanamichi 3D Storyboard** for VS Code on Windows (x64), from the Marketplace
+(`yotsuda.hana`; the Shosa extension comes with it). It has fixed and moving cameras (dolly, truck, crane,
 pan, tilt, orbit, follow, over the shoulder, placed by hand), the line of action and the grammar of film,
-scenes in a room with furniture, props, a cast and subtitles, and guides for a video model (`bamen guides`,
+scenes in a room with furniture, props, a cast and subtitles, and guides for a video model (`hanamichi guides`,
 OpenTimelineIO). The preview plays the dance cut by cut and writes an MP4 with the song; the extension puts
-the `bamen` compiler on the PATH of VS Code's terminals (`bamen grammar` gives the language to an agent).
+the `hanamichi` compiler on the PATH of VS Code's terminals (`hanamichi grammar` gives the language to an agent).
 What changed is in [editors/vscode/CHANGELOG.md](editors/vscode/CHANGELOG.md). The design and the plan are
 in Japanese: `docs/DESIGN.md`, `docs/ROADMAP.md`.
 

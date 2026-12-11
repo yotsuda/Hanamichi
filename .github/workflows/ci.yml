@@ -33,7 +33,7 @@ jobs:
           cache-dependency-path: editors/vscode/package-lock.json
 
       - name: dotnet test
-        run: dotnet test Bamen.slnx -c Release
+        run: dotnet test Hanamichi.slnx -c Release
 
       - name: npm ci
         working-directory: editors/vscode

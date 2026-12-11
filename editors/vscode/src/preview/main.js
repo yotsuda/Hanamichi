@@ -1,5 +1,5 @@
-// The preview of a Bamen file: Shosa's preview (copied from Shosa's editors/vscode/src/preview, DESIGN.md 2),
-// filming the dance through the cameras Bamen solved, cut by cut. What Bamen changed:
+// The preview of a Hanamichi file: Shosa's preview (copied from Shosa's editors/vscode/src/preview, DESIGN.md 2),
+// filming the dance through the cameras Hanamichi solved, cut by cut. What Hanamichi changed:
 //   - the 'clip' message also has `shots` ({ shot, start, end, src, len, label, position, aim, up, verticalFov },
 //     seconds and metres) and `title`. With the Shots box on (the default) the camera is the shot's at every
 //     moment, the frame is 16:9 (the shots are solved for it), and play and the MP4 end with the last shot.
@@ -181,7 +181,7 @@ const shotsLabel = document.getElementById('shotsLabel'), shotsBox = document.ge
 const planLabel = document.getElementById('planLabel'), planBox = document.getElementById('planBox'), planCanvas = document.getElementById('plan');
 const subtitle = document.getElementById('subtitle');
 
-// ---- The shots (Bamen): when each plays, its line, and its camera. Seconds of the dance.
+// ---- The shots (Hanamichi): when each plays, its line, and its camera. Seconds of the dance.
 let shots = [];
 let says = [];   // the lines spoken (M3): subtitles, in the picture and in the MP4
 let planSet = null;   // the set (M3), for the corner plan
@@ -258,7 +258,7 @@ function cutCamera(seconds) {
   if (!shot) return;
   let fov = shot.verticalFov;
   if (shot.frames && shot.frames.length > 1 && clip) {
-    // A moving camera (Bamen M1): its pose at every frame from firstFrame, between two frames by a straight line.
+    // A moving camera (Hanamichi M1): its pose at every frame from firstFrame, between two frames by a straight line.
     const at = Math.min(Math.max(seconds * clip.fps - shot.firstFrame, 0), shot.frames.length - 1);
     const i = Math.min(Math.floor(at), shot.frames.length - 2), t = at - i;
     const a = shot.frames[i], b = shot.frames[i + 1];
@@ -305,20 +305,20 @@ scene.add(grid);
 const front = new THREE.Mesh(new THREE.BoxGeometry(12, 0.01, 0.04), new THREE.MeshBasicMaterial({ color: 0x2f6fdf }));
 front.position.set(0, 0, 6);
 scene.add(front);
-// The stage and its lights (Bamen M5, stage.js): on a stage these give way to its dark and its fixtures, and the
+// The stage and its lights (Hanamichi M5, stage.js): on a stage these give way to its dark and its fixtures, and the
 // picture goes through ACES and a bloom (stageLook.render()).
 const stageLook = createStage(scene, renderer, camera, { background: scene.background, plain: [sky, sun, grid, front] });
 
 // The characters the dancer lines name (characters.js). A dressed figure's sticks are hidden but stay
 // in the scene: a click on the character still finds the limb inside it, and its word.
 let models = {};   // the character files of the clips: as written -> the file
-// They are Shosa's (shosaparts.js): the Shosa extension's own part when it is installed, else Bamen's copy of it.
+// They are Shosa's (shosaparts.js): the Shosa extension's own part when it is installed, else Hanamichi's copy of it.
 const { characters, juggle } = shosaParts(scene, () => {
   look();
   show();
 });
 
-// The set (Bamen M3): the room, the set pieces, the props and the backdrop (set.js).
+// The set (Hanamichi M3): the room, the set pieces, the props and the backdrop (set.js).
 const sceneSet = createSet(scene, () => show());
 
 function look() {
@@ -345,7 +345,7 @@ const colors = { c: dark ? 0xd5d9df : 0x3a4048, l: 0x2f6fdf, r: 0xd9482b };
 const boneGeometry = new THREE.CylinderGeometry(0.028, 0.028, 1, 10);
 const jointGeometry = new THREE.SphereGeometry(0.036, 12, 10);
 const headGeometry = new THREE.SphereGeometry(0.105, 20, 16);
-const GRIP_REACH = 0.12;   // Hand.GripReach in Bamen.Core: from the wrist to the pinching fingertips
+const GRIP_REACH = 0.12;   // Hand.GripReach in Hanamichi.Core: from the wrist to the pinching fingertips
 const handGeometry = new THREE.CapsuleGeometry(0.024, GRIP_REACH - 0.048, 4, 10).translate(0, GRIP_REACH / 2, 0);
 const handSides = [
   { side: 'r', wrist: 'rightHand', elbow: 'rightElbow' },
@@ -937,9 +937,9 @@ async function record(id) {
   const seconds = secondsAt(filmed, endBeat());
   const count = Math.max(1, Math.round(seconds * VIDEO_FPS) + (filmed.loop && !cut ? 0 : 1));
   const answer = { type: 'recorded', id };
-  // With the plan on (Bamen M2), each frame is the picture with the plan over its bottom left corner.
+  // With the plan on (Hanamichi M2), each frame is the picture with the plan over its bottom left corner.
   const planned = planOn();
-  // With lines spoken (Bamen M3), each frame has its subtitle too: drawn over the picture as the plan is.
+  // With lines spoken (Hanamichi M3), each frame has its subtitle too: drawn over the picture as the plan is.
   const subtitled = says.length > 0;
   const film = planned || subtitled ? Object.assign(document.createElement('canvas'), { width, height }) : renderer.domElement;
   const filmContext = planned || subtitled ? film.getContext('2d') : null;

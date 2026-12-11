@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Hanamichi.Core/Hanamichi.Core.csproj" />
+  <Project Path="Hanamichi.Cli/Hanamichi.Cli.csproj" />
+  <Project Path="Hanamichi.Tests/Hanamichi.Tests.csproj" />
+</Solution>

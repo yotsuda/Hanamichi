@@ -1,10 +1,10 @@
 param(
-    [Parameter(Mandatory)][string[]]$Vsix,     # the packed VSIX files, named bamen-<target>-<version>.vsix
+    [Parameter(Mandatory)][string[]]$Vsix,     # the packed VSIX files, named hanamichi-<target>-<version>.vsix
     [int]$TimeoutMinutes = 30,                 # how long one target may take to appear on the Marketplace
     [switch]$DryRun                            # say what would be published, and publish nothing
 )
 # Publishes VSIX files to the Marketplace ONE AT A TIME, each only after the one before it is listed
-# (Bamen has one target, win32-x64). After Shosa's and Calamo's tools/publish-marketplace.ps1.
+# (Hanamichi has one target, win32-x64). After Shosa's and Calamo's tools/publish-marketplace.ps1.
 #
 # ⚠️ `vsce publish` answering "Published" means the upload was accepted, not that the version is
 # listed (Cantoria 0.4.0: three targets said "Published", two were never listed). So the listing is
@@ -13,7 +13,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 function Test-Listed([string]$Version, [string]$Target) {
-    $body = '{"filters":[{"criteria":[{"filterType":7,"value":"yotsuda.bamen"}],"pageNumber":1,"pageSize":1}],"assetTypes":[],"flags":1}'
+    $body = '{"filters":[{"criteria":[{"filterType":7,"value":"yotsuda.hana"}],"pageNumber":1,"pageSize":1}],"assetTypes":[],"flags":1}'
     try {
         $r = Invoke-RestMethod -Uri 'https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery' -Method Post `
             -ContentType 'application/json' -Headers @{ Accept = 'application/json;api-version=3.0-preview.1' } -Body $body -TimeoutSec 30
@@ -29,7 +29,7 @@ function Test-Listed([string]$Version, [string]$Target) {
 $failed = @()
 foreach ($file in $Vsix) {
     $item = Get-Item $file
-    if ($item.Name -notmatch '^bamen-(.+)-(\d+\.\d+\.\d+)\.vsix$') { throw "not a Bamen VSIX name: $($item.Name)" }
+    if ($item.Name -notmatch '^hanamichi-(.+)-(\d+\.\d+\.\d+)\.vsix$') { throw "not a Hanamichi VSIX name: $($item.Name)" }
     $target = $Matches[1]
     $version = $Matches[2]
     if (Test-Listed $version $target) { "$version $target is already listed: left alone"; continue }

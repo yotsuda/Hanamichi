@@ -1,6 +1,6 @@
 {
-  "name": "bamen",
-  "displayName": "Bamen 3D Storyboard",
+  "name": "hanamichi",
+  "displayName": "Hanamichi 3D Storyboard",
   "description": "Write the camera and the cuts as text, and watch the moving storyboard beside the source.",
   "version": "0.1.0",
   "publisher": "yotsuda",
@@ -9,11 +9,11 @@
   "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/yotsuda/Bamen.git"
+    "url": "https://github.com/yotsuda/Hanamichi.git"
   },
-  "homepage": "https://github.com/yotsuda/Bamen",
+  "homepage": "https://github.com/yotsuda/Hanamichi",
   "bugs": {
-    "url": "https://github.com/yotsuda/Bamen/issues"
+    "url": "https://github.com/yotsuda/Hanamichi/issues"
   },
   "keywords": [
     "storyboard",
@@ -43,64 +43,64 @@
   "contributes": {
     "languages": [
       {
-        "id": "bamen",
+        "id": "hanamichi",
         "aliases": [
-          "Bamen",
-          "bamen"
+          "Hanamichi",
+          "hanamichi"
         ],
         "extensions": [
-          ".bamen"
+          ".hana"
         ],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "bamen",
-        "scopeName": "source.bamen",
-        "path": "./syntaxes/bamen.tmLanguage.json"
+        "language": "hanamichi",
+        "scopeName": "source.hana",
+        "path": "./syntaxes/hanamichi.tmLanguage.json"
       }
     ],
     "commands": [
       {
-        "command": "bamen.openPreview",
-        "title": "Bamen: Open Preview to the Side",
+        "command": "hanamichi.openPreview",
+        "title": "Hanamichi: Open Preview to the Side",
         "icon": "$(open-preview)"
       },
       {
-        "command": "bamen.exportVideo",
-        "title": "Bamen: Export MP4 Video…"
+        "command": "hanamichi.exportVideo",
+        "title": "Hanamichi: Export MP4 Video…"
       }
     ],
     "menus": {
       "editor/title": [
         {
-          "command": "bamen.openPreview",
-          "when": "editorLangId == bamen",
+          "command": "hanamichi.openPreview",
+          "when": "editorLangId == hanamichi",
           "group": "navigation"
         }
       ],
       "commandPalette": [
         {
-          "command": "bamen.openPreview",
-          "when": "editorLangId == bamen"
+          "command": "hanamichi.openPreview",
+          "when": "editorLangId == hanamichi"
         },
         {
-          "command": "bamen.exportVideo",
-          "when": "editorLangId == bamen"
+          "command": "hanamichi.exportVideo",
+          "when": "editorLangId == hanamichi"
         }
       ]
     },
     "configuration": [
       {
-        "id": "bamen.developer",
-        "title": "Bamen",
+        "id": "hanamichi.developer",
+        "title": "Hanamichi",
         "order": 1,
         "properties": {
-          "bamen.developer.program": {
+          "hanamichi.developer.program": {
             "type": "string",
             "default": "",
-            "markdownDescription": "The `bamen` program the extension runs to read a file. Empty: the one the package carries, else the one `dotnet build` leaves in the repository."
+            "markdownDescription": "The `hanamichi` program the extension runs to read a file. Empty: the one the package carries, else the one `dotnet build` leaves in the repository."
           }
         }
       }

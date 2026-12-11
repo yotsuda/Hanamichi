@@ -1,6 +1,6 @@
-// The letter — two people face to face; hanako hands taro a letter (Bamen's M3 sample: samples/talk.bamen
+// The letter — two people face to face; hanako hands taro a letter (Hanamichi's M3 sample: samples/talk.hana
 // casts them one by one into a room and films them). One beat is a second (tempo 60), so the seconds of
-// talk.bamen are these beats: the right hands meet at 6 s, the letter changes hands at 6.5 s and both hands
+// talk.hana are these beats: the right hands meet at 6 s, the letter changes hands at 6.5 s and both hands
 // leave the meeting place at once (a hand that stays at the other's hand follows it, and a generator draws
 // it gripping his arm); taro brings his to his chest by 9 s.
 title "The letter"

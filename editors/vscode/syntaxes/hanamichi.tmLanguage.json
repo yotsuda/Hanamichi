@@ -1,0 +1,15 @@
+{
+  "name": "Hanamichi",
+  "scopeName": "source.hana",
+  "patterns": [
+    { "name": "comment.line.double-slash.hana", "match": "//.*$" },
+    { "name": "string.quoted.double.hana", "begin": "\"", "end": "\"" },
+    { "name": "keyword.control.hana", "match": "\\b(title|dance|shot)\\b" },
+    { "name": "keyword.other.size.hana", "match": "\\b(wide|medium|close)\\b" },
+    { "name": "keyword.other.angle.hana", "match": "\\b(eye|low|high)\\b" },
+    { "name": "keyword.other.clause.hana", "match": "\\b(look|from|bars|beats)\\b" },
+    { "name": "support.constant.side.hana", "match": "\\b(front|back)(-(left|right))?\\b|\\b(left|right)\\b" },
+    { "name": "constant.numeric.hana", "match": "\\b\\d+(\\.\\d+)?s?(-\\d+(\\.\\d+)?s?)?\\b" },
+    { "name": "variable.other.part.hana", "match": "(?<=\\.)(face|head|chest|hips|hands|leftHand|rightHand|feet)\\b" }
+  ]
+}

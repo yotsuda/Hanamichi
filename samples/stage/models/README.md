@@ -13,7 +13,7 @@ Download each from its page and save it here under the name in the table. A free
 (<https://booth.pm/ja/items/3870909>) dances too, but its drawing is far from Zundamon's.
 
 The models are © SSS LLC. and are used under their own terms (a VN3 licence, in each set:
-`*_vn3license_*.pdf`), not under Bamen's licence. Read them before using the models. In short, as of the sets
+`*_vn3license_*.pdf`), not under Hanamichi's licence. Read them before using the models. In short, as of the sets
 downloaded in November and December 2026: non-commercial use only; videos and streams (YouTube included) are
 allowed; no sexual, violent, political or religious use; adjusting and converting the file is allowed, altering
 the model needs the owner's permission; no redistribution. The VN3 licences need no credit; the Zundamon VRM's

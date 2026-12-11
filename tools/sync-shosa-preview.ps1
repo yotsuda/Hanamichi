@@ -1,5 +1,5 @@
-# Makes Bamen's own copy of Shosa's characters (editors\vscode\src\preview\shosa\) from Shosa's sources: what dresses VRM
-# characters in a clip of `shosa clip` and poses them (Shosa's DESIGN.md 152, Bamen's DESIGN.md 3.3.2). The preview uses
+# Makes Hanamichi's own copy of Shosa's characters (editors\vscode\src\preview\shosa\) from Shosa's sources: what dresses VRM
+# characters in a clip of `shosa clip` and poses them (Shosa's DESIGN.md 152, Hanamichi's DESIGN.md 3.3.2). The preview uses
 # the part the Shosa extension gives (its dist/characters.js) when Shosa is installed; this copy is for when it is not,
 # or is of another version. Run it when Shosa's preview has changed; never edit the copy by hand.
 #   .\tools\sync-shosa-preview.ps1 [-Shosa C:\MyProj\Shosa]

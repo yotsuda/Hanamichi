@@ -2,8 +2,8 @@
 
 ## 0.1.0 — 2026-12-09
 
-The first release, for Windows (x64): **Bamen 3D Storyboard** in the Extensions view and the Marketplace; its
-commands, settings and files are `bamen`. The Shosa extension (0.3.0 or later) is installed with it and solves
+The first release, for Windows (x64): **Hanamichi 3D Storyboard** in the Extensions view and the Marketplace; its
+commands, settings and files are `hanamichi`. The Shosa extension (0.3.0 or later) is installed with it and solves
 the dance; songs need the Lily# extension.
 
 ### Writing the shots
@@ -24,7 +24,7 @@ the dance; songs need the Lily# extension.
 - A stage and its lights, for a music video: `stage` (with `riser` and `stairs`), a `floor` with an LED pattern
   (`pattern stars`, `rings`, `tiles`, `hearts`: a big figure in the middle, flashing on the beat and the bar, changed by a cue), an LED `screen` on the back wall and a `starcloth` round it, `haze`;
   `truss` and `fixture` (wash, spot, moving heads, strobe, followspot, LED bars), and `cue`s timed by the song's
-  sections, aimed at the dancers, with fades, sweeps, chases, pulses and strobes on the beat. `bamen cues`
+  sections, aimed at the dancers, with fades, sweeps, chases, pulses and strobes on the beat. `hanamichi cues`
   gives every fixture's level, colour, pan, tilt and zoom at every frame.
 
 ### Checking
@@ -38,12 +38,12 @@ the dance; songs need the Lily# extension.
 
 - The preview plays the dance through each shot's camera, cut by cut, with the song; the line of the shot
   being shown lights up; a plan from above in the corner, red on a cut across the line.
-- **Bamen: Export MP4 Video…**: the animatic at 1920×1080, with the song and the subtitles. A song Lily# sings is
+- **Hanamichi: Export MP4 Video…**: the animatic at 1920×1080, with the song and the subtitles. A song Lily# sings is
   waited for, so that the video has its voices.
 
 ### In a terminal
 
-- The extension puts `bamen` on the PATH of VS Code's terminals: `bamen grammar` (the language for an AI that
+- The extension puts `hanamichi` on the PATH of VS Code's terminals: `hanamichi grammar` (the language for an AI that
   will write it), `check`, `cameras` (JSON), `sheet` and `plan` (PNG), `preview` (JSON), `guides` (depth,
   pose, line and mask images and a prompt for each shot, for a video model) and `otio` (the edit as
   OpenTimelineIO).

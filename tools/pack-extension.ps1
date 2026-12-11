@@ -1,14 +1,14 @@
 param(
     [string]$Out = "$PSScriptRoot\..\artifacts\extension",   # where the .vsix goes
-    [switch]$SkipPublish                                     # reuse the bamen.exe of the last run (the extension's code changed, not the compiler)
+    [switch]$SkipPublish                                     # reuse the hanamichi.exe of the last run (the extension's code changed, not the compiler)
 )
-# Bamen as a VS Code extension (editors\vscode): bamen-win32-x64-<version>.vsix in artifacts\extension.
+# Hanamichi as a VS Code extension (editors\vscode): hanamichi-win32-x64-<version>.vsix in artifacts\extension.
 # After Shosa's tools\pack-extension.ps1. One target, Windows x64.
 #
-# The package carries the compiler (`bamen`, Bamen.Cli) published with its own .NET runtime into a
-# `server` folder, where the extension looks for it first (extension.ts, findBamen). So whoever
+# The package carries the compiler (`hanamichi`, Hanamichi.Cli) published with its own .NET runtime into a
+# `server` folder, where the extension looks for it first (extension.ts, findHanamichi). So whoever
 # installs it needs nothing but VS Code and, for the dance, the Shosa extension: dances are read by
-# Shosa's `shosa clip` (BAMEN_SHOSA, the PATH, then the newest Shosa extension), songs by the lysc of
+# Shosa's `shosa clip` (HANAMICHI_SHOSA, the PATH, then the newest Shosa extension), songs by the lysc of
 # the Lily# extension. Nothing of Shosa or Lily# is packed.
 #
 # The package is put together in a stage folder ($Out\stage) and packed from there, so nothing is
@@ -49,18 +49,18 @@ Copy-Item "$ext\dist\*" "$stage\dist" -Exclude *.map, *.packages.json
 [IO.File]::WriteAllText("$stage\.vscodeignore", ".vscodeignore`n")
 
 if (-not $SkipPublish) {
-    cmd /d /s /c "dotnet publish `"$root\Bamen.Cli`" -c Release -r $rid --self-contained true -o `"$server`" -v q -nologo < NUL"
-    if ($LASTEXITCODE -ne 0) { throw "dotnet publish Bamen.Cli ($rid) failed" }
+    cmd /d /s /c "dotnet publish `"$root\Hanamichi.Cli`" -c Release -r $rid --self-contained true -o `"$server`" -v q -nologo < NUL"
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish Hanamichi.Cli ($rid) failed" }
     Get-ChildItem $server -Recurse -Filter *.pdb | Remove-Item
 }
-if (-not (Test-Path "$server\bamen.exe")) { throw "$server\bamen.exe is missing$(if ($SkipPublish) { ': run without -SkipPublish' })" }
+if (-not (Test-Path "$server\hanamichi.exe")) { throw "$server\hanamichi.exe is missing$(if ($SkipPublish) { ': run without -SkipPublish' })" }
 # The third-party software in dist and server, each with its licence, and the icon's font.
 & "$PSScriptRoot\third-party-notices.ps1" -Server $server -Out "$stage\THIRD-PARTY-NOTICES.txt" -Extension $ext
 '{0}: server {1:F1} MB' -f $rid, ((Get-ChildItem $server -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
 
 # --no-dependencies: what the extension runs is already bundled into dist. package.json names the
 # repository, so vsce links to it and resolves the README's links against it.
-$vsix = "$Out\bamen-$target-$version.vsix"
+$vsix = "$Out\hanamichi-$target-$version.vsix"
 Push-Location $stage
 try {
     cmd /d /s /c "npx --yes @vscode/vsce package --target $target --no-dependencies --out `"$vsix`" < NUL"

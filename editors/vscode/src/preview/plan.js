@@ -1,8 +1,8 @@
-// The plan from above in a corner of the stage and of the MP4 (Bamen M2, DESIGN.md 5.3): the dancers where they
+// The plan from above in a corner of the stage and of the MP4 (Hanamichi M2, DESIGN.md 5.3): the dancers where they
 // are now (the ones the shot looks at dark, the others grey) and their path since the shot began, the line of
 // action dashed between its two dancers, the camera's picture as a fan, and the camera of the shot it is compared
-// with in grey. A shot that crosses the line unsaid is red (BM3001), one that says `cross` orange. The same plan as
-// `bamen plan` draws, for one moment. Knows the clip (`shosa clip`) and the shots of `bamen preview`, nothing else.
+// with in grey. A shot that crosses the line unsaid is red (HM3001), one that says `cross` orange. The same plan as
+// `hanamichi plan` draws, for one moment. Knows the clip (`shosa clip`) and the shots of `hanamichi preview`, nothing else.
 
 const RED = '#e0281f', ORANGE = '#ee8a00', GREY = '#8a929c', BLUE = '#2f6fdf', PURPLE = '#7a4fbf';
 const INK = '#30343a', OTHER = '#c2c7cf', GRID = '#e6e9ee';
@@ -196,7 +196,7 @@ export function drawPlan(ctx, x, y, size, clip, shots, shot, seconds, bounds, as
   fan(poseAt(clip, shot, seconds), statusColor(status), 2, String(shot.shot));
 
   // The words: how the shot stands to the line, and the other problems of film grammar.
-  const problems = (shot.problems || []).filter(c => c !== 'BM3001');
+  const problems = (shot.problems || []).filter(c => c !== 'HM3001');
   const words = (line ? line.text : 'no line of action') + (problems.length ? '  ' + problems.join(' ') : '');
   ctx.fillStyle = loud ? statusColor(status) : '#6b7280';
   ctx.font = `${loud ? 'bold ' : ''}${Math.round(10 * unit)}px sans-serif`;

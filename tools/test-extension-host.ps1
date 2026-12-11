@@ -1,24 +1,24 @@
 # Runs editors\vscode\hosttest inside a real VS Code: an unsaved edit is read and its diagnostic shown,
-# the preview opens and films the shots of samples\dance.bamen as an MP4. Build first: tools\build.ps1,
+# the preview opens and films the shots of samples\dance.hana as an MP4. Build first: tools\build.ps1,
 # then `npm install` and `npm run build` in editors\vscode.
 #
 #   tools\test-extension-host.ps1          the extension in editors\vscode and Shosa's: the MP4 is silent (no Lily#)
 #   tools\test-extension-host.ps1 -Lily    with the Lily# extensions installed on this PC: the MP4 has the song (its voices
 #                                          sung by Cantoria, with your cantoria.* settings)
-#   tools\test-extension-host.ps1 -File camera-moving.bamen    another file of samples\ (its name names the MP4)
-#   tools\test-extension-host.ps1 -Lily -File stage\stage.bamen -Minutes 20    the stage (M5): a whole song takes long to film
+#   tools\test-extension-host.ps1 -File camera-moving.hana    another file of samples\ (its name names the MP4)
+#   tools\test-extension-host.ps1 -Lily -File stage\stage.hana -Minutes 20    the stage (M5): a whole song takes long to film
 #
 # A window of VS Code opens for a minute or so, with its own empty profile (a temp folder), so the VS Code
 # you have open is not touched. The MP4 is left in out\hosttest\dance.mp4, and with ffmpeg on the PATH a
 # frame of each shot beside it (shot1.png …; a moving shot also shot1a.png and shot1b.png, near its start and end).
-param([switch]$Lily, [string]$File = 'dance.bamen', [double]$Minutes = 4)
+param([switch]$Lily, [string]$File = 'dance.hana', [double]$Minutes = 4)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $extension = Join-Path $root 'editors\vscode'
 $code = (Get-Command code.cmd -ErrorAction Stop).Source
 $exe = Join-Path (Split-Path (Split-Path $code -Parent) -Parent) 'Code.exe'
-$temp = Join-Path ([IO.Path]::GetTempPath()) "bamen-hosttest-$PID"
+$temp = Join-Path ([IO.Path]::GetTempPath()) "hanamichi-hosttest-$PID"
 $work = Join-Path $temp 'work'
 Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue   # left by a run that stopped early
 New-Item -ItemType Directory -Force $work | Out-Null
@@ -34,7 +34,7 @@ $arguments = @(
     "--extensionTestsPath=$(Join-Path $extension 'hosttest\index.cjs')",
     "--user-data-dir=$(Join-Path $temp 'profile')",
     '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes')
-# An extensions folder of its own, with the newest Shosa copied in (Bamen depends on it: package.json's
+# An extensions folder of its own, with the newest Shosa copied in (Hanamichi depends on it: package.json's
 # extensionDependencies), and with -Lily the newest Lily# and its sound font.
 $extensions = Join-Path $temp 'extensions'
 New-Item -ItemType Directory -Force $extensions | Out-Null
@@ -63,14 +63,14 @@ if ($Lily) {
 }
 $arguments += $work
 
-$env:BAMEN_HOSTTEST_OUT = Join-Path $temp 'report.json'
-$env:BAMEN_HOSTTEST_MP4 = $mp4
-$env:BAMEN_HOSTTEST_FILE = $File
-$env:BAMEN_HOSTTEST_SECONDS = [string][int]($Minutes * 60)
+$env:HANAMICHI_HOSTTEST_OUT = Join-Path $temp 'report.json'
+$env:HANAMICHI_HOSTTEST_MP4 = $mp4
+$env:HANAMICHI_HOSTTEST_FILE = $File
+$env:HANAMICHI_HOSTTEST_SECONDS = [string][int]($Minutes * 60)
 try {
     $process = Start-Process $exe -ArgumentList ($arguments | ForEach-Object { '"' + $_ + '"' }) -PassThru -Wait
-    if (Test-Path $env:BAMEN_HOSTTEST_OUT) {
-        $report = Get-Content $env:BAMEN_HOSTTEST_OUT -Raw | ConvertFrom-Json
+    if (Test-Path $env:HANAMICHI_HOSTTEST_OUT) {
+        $report = Get-Content $env:HANAMICHI_HOSTTEST_OUT -Raw | ConvertFrom-Json
         "VS Code $($report.vscode), Lily#: $($report.lily)"
         foreach ($check in $report.checks) {
             $sign = if ($check.ok) { 'ok  ' } else { 'FAIL' }
@@ -87,7 +87,7 @@ try {
 
     # A frame from the middle of each shot, to look at.
     if ((Test-Path $mp4) -and (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-        $cameras = & (Join-Path $root 'Bamen.Cli\bin\Debug\net10.0\bamen.exe') cameras (Join-Path $root "samples\$File") | ConvertFrom-Json
+        $cameras = & (Join-Path $root 'Hanamichi.Cli\bin\Debug\net10.0\hanamichi.exe') cameras (Join-Path $root "samples\$File") | ConvertFrom-Json
         foreach ($shot in $cameras.shots) {
             $times = [ordered]@{ '' = ($shot.start + $shot.end) / 2 }
             if ($shot.frames) {
@@ -104,6 +104,6 @@ try {
         cmd /d /s /c "ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,duration -of compact `"$mp4`" < NUL"
     }
 } finally {
-    Remove-Item Env:\BAMEN_HOSTTEST_OUT, Env:\BAMEN_HOSTTEST_MP4, Env:\BAMEN_HOSTTEST_FILE, Env:\BAMEN_HOSTTEST_SECONDS
+    Remove-Item Env:\HANAMICHI_HOSTTEST_OUT, Env:\HANAMICHI_HOSTTEST_MP4, Env:\HANAMICHI_HOSTTEST_FILE, Env:\HANAMICHI_HOSTTEST_SECONDS
     Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue
 }

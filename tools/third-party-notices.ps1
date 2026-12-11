@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Out,      # the THIRD-PARTY-NOTICES.txt to write
     [string]$Extension = "$PSScriptRoot\..\editors\vscode"   # dist\bundled.packages.json is written by its `npm run build`
 )
-# The notices of the third-party software a Bamen extension package carries (after Shosa's), for
+# The notices of the third-party software a Hanamichi extension package carries (after Shosa's), for
 # tools\pack-extension.ps1: the npm packages bundled into dist (the list build.mjs writes from
 # esbuild's metafile), and the .NET runtime and the NuGet packages the programs in `server` run
 # with (their *.deps.json). Each with its licence text: the package's own file where it has one,
@@ -91,8 +91,8 @@ function Add-Entry([string]$title, [string]$license, [string]$url, [object[]]$fi
 
 Add 'THIRD-PARTY NOTICES'
 Add
-Add 'The Bamen extension carries the third-party software below, each under its own licence.'
-Add 'Bamen itself is under the MIT license (LICENSE). Dances are read by the Shosa extension''s shosa'
+Add 'The Hanamichi extension carries the third-party software below, each under its own licence.'
+Add 'Hanamichi itself is under the MIT license (LICENSE). Dances are read by the Shosa extension''s shosa'
 Add 'and songs by the Lily# extension''s lysc, when they are installed; nothing of either is in this package.'
 Add
 

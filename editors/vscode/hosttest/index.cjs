@@ -1,10 +1,10 @@
 // Run inside a real VS Code (tools\test-extension-host.ps1): the things only an editor can show.
 //
-//   - an edit is read as the editor has it (`bamen preview --stdin`), and its diagnostics come back
-//   - the preview opens, and films the shots as an MP4 (bamen.exportVideo with a path: no dialog)
+//   - an edit is read as the editor has it (`hanamichi preview --stdin`), and its diagnostics come back
+//   - the preview opens, and films the shots as an MP4 (hanamichi.exportVideo with a path: no dialog)
 //
-// The result is written as JSON to the file named by BAMEN_HOSTTEST_OUT; run() rejects if a check fails.
-// The MP4 is left where BAMEN_HOSTTEST_MP4 says, for the script to look at.
+// The result is written as JSON to the file named by HANAMICHI_HOSTTEST_OUT; run() rejects if a check fails.
+// The MP4 is left where HANAMICHI_HOSTTEST_MP4 says, for the script to look at.
 
 const vscode = require('vscode');
 const fs = require('fs');
@@ -30,8 +30,8 @@ function boxes(bytes, names) {
 }
 
 exports.run = async function run() {
-  const out = process.env.BAMEN_HOSTTEST_OUT;
-  const mp4 = process.env.BAMEN_HOSTTEST_MP4;
+  const out = process.env.HANAMICHI_HOSTTEST_OUT;
+  const mp4 = process.env.HANAMICHI_HOSTTEST_MP4;
   const report = { vscode: vscode.version, checks: [], failures: [] };
   const check = (name, ok, detail) => {
     report.checks.push({ name, ok: !!ok, detail });
@@ -42,7 +42,7 @@ exports.run = async function run() {
 
   try {
     const folder = vscode.workspace.workspaceFolders[0].uri.fsPath;
-    const document = await vscode.workspace.openTextDocument(path.join(folder, process.env.BAMEN_HOSTTEST_FILE || 'dance.bamen'));
+    const document = await vscode.workspace.openTextDocument(path.join(folder, process.env.HANAMICHI_HOSTTEST_FILE || 'dance.hana'));
     const editor = await vscode.window.showTextDocument(document);
     report.lily = !!vscode.extensions.getExtension('yotsuda.lilysharp');
 
@@ -60,14 +60,14 @@ exports.run = async function run() {
         vscode.languages.getDiagnostics(document.uri).map(d => d.message)));
 
     // The preview, and the MP4 of the shots.
-    await vscode.commands.executeCommand('bamen.openPreview');
+    await vscode.commands.executeCommand('hanamichi.openPreview');
     if (report.lily) {
       await sleep(8000);   // Lily# reads the song (its notes, or its parts: stems.ts) before the MP4 is filmed
     }
     const started = Date.now();
     const written = await Promise.race([
-      vscode.commands.executeCommand('bamen.exportVideo', mp4),
-      sleep(1000 * Number(process.env.BAMEN_HOSTTEST_SECONDS || 240)).then(() => 'timeout'),
+      vscode.commands.executeCommand('hanamichi.exportVideo', mp4),
+      sleep(1000 * Number(process.env.HANAMICHI_HOSTTEST_SECONDS || 240)).then(() => 'timeout'),
     ]);
     report.filmSeconds = (Date.now() - started) / 1000;
     const exists = fs.existsSync(mp4);
@@ -75,7 +75,7 @@ exports.run = async function run() {
     check('the shots are filmed as an MP4', Array.isArray(written) && written.length === 1 && exists && bytes.length > 100000,
       { written, size: bytes.length });
     report.mp4 = { size: bytes.length, boxes: boxes(bytes, ['ftyp', 'moov', 'avc1', 'mp4a']) };
-    report.sound = await vscode.commands.executeCommand('bamen.lastVideoSound');
+    report.sound = await vscode.commands.executeCommand('hanamichi.lastVideoSound');
     if (report.lily) {
       // A song Lily# hands out in parts sounds as those parts, its sung ones by their singers (Cantoria): not as the notes.
       check('the sound is the song\'s parts from Lily#', /^stems:/.test(report.sound || ''), report.sound);

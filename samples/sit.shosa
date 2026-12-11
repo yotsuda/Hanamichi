@@ -1,6 +1,6 @@
 // May I sit? — taro sits on a sofa; hanako, standing, asks, he waves her to the chair, she sits and they talk
-// (Bamen's sample of sitting: samples/sit.bamen puts each on their seat with `cast … on`). One beat is a second
-// (tempo 60). The seats are not here: `sit(…)` says how high each is, and Bamen puts the chair and the sofa under them.
+// (Hanamichi's sample of sitting: samples/sit.hana puts each on their seat with `cast … on`). One beat is a second
+// (tempo 60). The seats are not here: `sit(…)` says how high each is, and Hanamichi puts the chair and the sofa under them.
 title "May I sit?"
 tempo 60
 

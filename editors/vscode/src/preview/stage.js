@@ -1,6 +1,6 @@
-// The stage and its lights (Bamen M5, DESIGN.md 8.3, 8.4), as `bamen preview` writes them (`stage` in its JSON): the deck
+// The stage and its lights (Hanamichi M5, DESIGN.md 8.3, 8.4), as `hanamichi preview` writes them (`stage` in its JSON): the deck
 // (its top the dancers' floor, y 0), the audience's floor below it, the dark back wall and its LED screen, the trusses and
-// the fixtures. Bamen works out what every fixture gives at every frame (level, colour, the point it aims at, the beam's
+// the fixtures. Hanamichi works out what every fixture gives at every frame (level, colour, the point it aims at, the beam's
 // width); this page only shows it: a three.js SpotLight for each fixture (the main few cast shadows), its beam an additive
 // cone the haze makes visible, its lens glowing, and the picture through ACES and a bloom. Without a stage the page is as
 // before (render() is then the renderer's own).
@@ -11,7 +11,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 // From the MToon probe (DESIGN.md 8.3): a VRM is lit at about intensity / distance^decay. So each fixture's intensity is
-// its level times its `brightness` (Bamen's, by kind: what it puts on what it is aimed at, 1 a face well lit) times its
+// its level times its `brightness` (Hanamichi's, by kind: what it puts on what it is aimed at, 1 a face well lit) times its
 // distance^DECAY, wherever it hangs.
 const DECAY = 1.2;
 const SCREEN_GAIN = 0.3;   // an LED wall is bright, but the picture is of the dancers
@@ -369,7 +369,7 @@ export function createStage(scene, renderer, camera, page) {
 
   const aim = new THREE.Vector3(), from = new THREE.Vector3(), dir = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
   let posed = 0;
-  /** Every fixture as Bamen worked it out at a frame of the clip (between two frames, the nearer). */
+  /** Every fixture as Hanamichi worked it out at a frame of the clip (between two frames, the nearer). */
   function pose(frame) {
     if (!data) return;
     if (++posed % 30 === 1) dress();   // characters are read after the stage is built

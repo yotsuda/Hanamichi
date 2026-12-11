@@ -10,7 +10,7 @@ param([string]$Out = (Join-Path $PSScriptRoot '..\samples'))
 
 $ErrorActionPreference = 'Stop'
 
-if (-not ('BamenSampleAssets' -as [type])) {
+if (-not ('HanamichiSampleAssets' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
@@ -18,7 +18,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 
-public static class BamenSampleAssets
+public static class HanamichiSampleAssets
 {
     // ---- glTF: boxes, each its own mesh and colour, in one .glb.
     public sealed class Part
@@ -91,7 +91,7 @@ public static class BamenSampleAssets
         while (bin.Length % 4 != 0) bin.WriteByte(0);
         var roots = new List<string>();
         for (int i = 0; i < nodes.Count; i++) roots.Add(i.ToString());
-        string json = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"Bamen tools/make-sample-assets.ps1\"},\"scene\":0,"
+        string json = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"Hanamichi tools/make-sample-assets.ps1\"},\"scene\":0,"
             + $"\"scenes\":[{{\"nodes\":[{string.Join(",", roots)}]}}],\"nodes\":[{string.Join(",", nodes)}],\"meshes\":[{string.Join(",", meshes)}],"
             + $"\"materials\":[{string.Join(",", materials)}],\"accessors\":[{string.Join(",", accessors)}],\"bufferViews\":[{string.Join(",", views)}],"
             + $"\"buffers\":[{{\"byteLength\":{bin.Length}}}]}}";
@@ -233,24 +233,24 @@ public static class BamenSampleAssets
 }
 
 function New-SamplePart([double]$x, [double]$y, [double]$z, [double]$w, [double]$h, [double]$d, [double[]]$color) {
-    $p = [BamenSampleAssets+Part]::new()
+    $p = [HanamichiSampleAssets+Part]::new()
     $p.X = $x; $p.Y = $y; $p.Z = $z; $p.W = $w; $p.H = $h; $p.D = $d; $p.Color = $color
     $p
 }
 
 $Out = [IO.Path]::GetFullPath($Out)
 # An envelope, 22 x 11 cm, upright, its face toward +z (its front); a darker flap on the face.
-$letter = [Collections.Generic.List[BamenSampleAssets+Part]]::new()
+$letter = [Collections.Generic.List[HanamichiSampleAssets+Part]]::new()
 $letter.Add((New-SamplePart 0 0 0 0.22 0.11 0.004 @(0.93, 0.89, 0.80, 1)))
 $letter.Add((New-SamplePart 0 0.035 0.0025 0.21 0.035 0.001 @(0.80, 0.72, 0.58, 1)))
-[BamenSampleAssets]::WriteGlb((Join-Path $Out 'letter.glb'), $letter)
+[HanamichiSampleAssets]::WriteGlb((Join-Path $Out 'letter.glb'), $letter)
 # A table lamp: a base, a stem and a shade, 45 cm tall, standing on y = 0.
-$lamp = [Collections.Generic.List[BamenSampleAssets+Part]]::new()
+$lamp = [Collections.Generic.List[HanamichiSampleAssets+Part]]::new()
 $lamp.Add((New-SamplePart 0 0.015 0 0.16 0.03 0.16 @(0.15, 0.14, 0.13, 1)))
 $lamp.Add((New-SamplePart 0 0.2 0 0.025 0.34 0.025 @(0.55, 0.45, 0.30, 1)))
 $lamp.Add((New-SamplePart 0 0.37 0 0.24 0.16 0.24 @(0.98, 0.86, 0.55, 1)))
-[BamenSampleAssets]::WriteGlb((Join-Path $Out 'lamp.glb'), $lamp)
-[BamenSampleAssets]::WriteDusk((Join-Path $Out 'dusk.png'), 2048, 1024)
+[HanamichiSampleAssets]::WriteGlb((Join-Path $Out 'lamp.glb'), $lamp)
+[HanamichiSampleAssets]::WriteDusk((Join-Path $Out 'dusk.png'), 2048, 1024)
 New-Item -ItemType Directory -Force (Join-Path $Out 'stage') | Out-Null
-[BamenSampleAssets]::WriteScreen((Join-Path $Out 'stage\screen.png'), 1280, 720)
+[HanamichiSampleAssets]::WriteScreen((Join-Path $Out 'stage\screen.png'), 1280, 720)
 Get-ChildItem (Join-Path $Out 'letter.glb'), (Join-Path $Out 'lamp.glb'), (Join-Path $Out 'dusk.png'), (Join-Path $Out 'stage\screen.png') | ForEach-Object { "$($_.Name)  $($_.Length) bytes" }

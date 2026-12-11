@@ -1,8 +1,8 @@
 // Copied from Shosa (editors/vscode/src/preview/library.js, 5b63b6c 2026-12-10) by tools\sync-shosa-preview.ps1: do not edit.
 // Shosa's characters as a part another program's page uses (DESIGN.md 152): what dresses VRM characters in a clip of
 // `shosa clip` and poses them at every frame — the bones' turns, hands brought together (a clap, a handshake, hands
-// held), hands at the head, the face, the fingers, the eyes, a mic, the juggling props. Bamen's preview uses it, so
-// that what Shosa mends reaches Bamen's films without Bamen copying it.
+// held), hands at the head, the face, the fingers, the eyes, a mic, the juggling props. Hanamichi's preview uses it, so
+// that what Shosa mends reaches Hanamichi's films without Hanamichi copying it.
 //
 // Built by build.mjs as dist/characters.js, one script that sets `globalThis.ShosaCharacters`. It does not carry
 // three.js or three-vrm: the page that loads it puts its own in `globalThis.ShosaCharactersDeps` first,
