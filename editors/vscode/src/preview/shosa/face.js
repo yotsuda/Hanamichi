@@ -1,4 +1,4 @@
-// Copied from Shosa (editors/vscode/src/preview/face.js, 5b63b6c 2026-12-10) by tools\sync-shosa-preview.ps1: do not edit.
+// Copied from Shosa (editors/vscode/src/preview/face.js, 51cafe7 2026-12-11) by tools\sync-shosa-preview.ps1: do not edit.
 // The face of a character (a `face` row, and the eyes' own blinking; DESIGN.md 131). The server sends, at every
 // frame, how much of each of VRM's looks the face has and how far each eye is shut (`face`, Vocabulary.FaceShapes).
 //

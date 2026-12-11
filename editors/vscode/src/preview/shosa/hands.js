@@ -1,4 +1,4 @@
-// Copied from Shosa (editors/vscode/src/preview/hands.js, 5b63b6c 2026-12-10) by tools\sync-shosa-preview.ps1: do not edit.
+// Copied from Shosa (editors/vscode/src/preview/hands.js, 51cafe7 2026-12-11) by tools\sync-shosa-preview.ps1: do not edit.
 // A character's fingers (DESIGN.md 126). The figure has no joints for them: a hand's row (`hands { fist }`) says how
 // far each finger is closed, the server sends that at every frame (`hands`: for the left hand and then the right,
 // the thumb and the four fingers 0..1 and the degrees between two fingers), and the bones are turned from it here

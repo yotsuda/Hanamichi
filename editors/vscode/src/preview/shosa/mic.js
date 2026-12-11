@@ -1,4 +1,4 @@
-// Copied from Shosa (editors/vscode/src/preview/mic.js, 5b63b6c 2026-12-10) by tools\sync-shosa-preview.ps1: do not edit.
+// Copied from Shosa (editors/vscode/src/preview/mic.js, 51cafe7 2026-12-11) by tools\sync-shosa-preview.ps1: do not edit.
 // A mic in a character's hand (`dancer alice … sings melody mic right`, DESIGN.md 117). The server says which hand
 // and, at every frame, how far the mic is up at the mouth (`mic: { hand, up }`): 0 in the hand, 1 at the mouth
 // while the dancer sings. The solver already brings the figure's hand to its mouth; the character's head and arms

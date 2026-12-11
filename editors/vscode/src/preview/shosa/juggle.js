@@ -1,4 +1,4 @@
-// Copied from Shosa (editors/vscode/src/preview/juggle.js, 5b63b6c 2026-12-10) by tools\sync-shosa-preview.ps1: do not edit.
+// Copied from Shosa (editors/vscode/src/preview/juggle.js, 51cafe7 2026-12-11) by tools\sync-shosa-preview.ps1: do not edit.
 // The balls (clubs, rings) a dancer juggles (`dancer alice humanoid juggles balls`, DESIGN.md 118). The server
 // sends, at every frame, where each one is (`juggle: { prop, count, frames }`, seven numbers a ball: x y z, the hand
 // it left and the hand it goes to — 0 right, 1 left, the same while held — how far through its flight, and a club's

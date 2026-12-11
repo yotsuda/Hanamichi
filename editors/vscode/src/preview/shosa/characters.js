@@ -1,4 +1,4 @@
-// Copied from Shosa (editors/vscode/src/preview/characters.js, 5b63b6c 2026-12-10) by tools\sync-shosa-preview.ps1: do not edit.
+// Copied from Shosa (editors/vscode/src/preview/characters.js, 51cafe7 2026-12-11) by tools\sync-shosa-preview.ps1: do not edit.
 // The characters the dancers are dressed in: `dancer alice humanoid "girl.vrm"`. The extension hands over
 // the bytes of each VRM file (the page is not let read the disk); three-vrm parses them and runs what a
 // plain glTF reader leaves out (the constraints of sleeves and twist bones, the spring bones of hair and

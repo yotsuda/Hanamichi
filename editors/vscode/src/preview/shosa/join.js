@@ -1,4 +1,4 @@
-// Copied from Shosa (editors/vscode/src/preview/join.js, 5b63b6c 2026-12-10) by tools\sync-shosa-preview.ps1: do not edit.
+// Copied from Shosa (editors/vscode/src/preview/join.js, 51cafe7 2026-12-11) by tools\sync-shosa-preview.ps1: do not edit.
 // A hand in another dancer's hand (DESIGN.md 134). A word sends an arm to another dancer's hand (`b.hand`,
 // `b.rightHand`, `neighbor.hand`); the solver brings the two figures' hands to one place, and the preview puts the arms'
 // turns on the characters, whose arms are not the figures' (a child's are short, and a character with short arms
@@ -100,7 +100,17 @@ export function meetOwnHands(entries, figures, clip, frame) {
       place.x = top.x + off(0);
       place.z = top.z + off(2);
     }
-    const middle = within(place, l, r), half = between.multiplyScalar(0.5 * Math.min(apart, was) / was);
+    // The two hands side by side as the figure's are, the left on the left. As the turns left them a character with
+    // narrower shoulders than the figure's had its wrists past each other (zundamon's clap: the left 3 cm right of the
+    // right), and put as far apart along that line the forearms crossed and the hands went into each other (DESIGN.md 155).
+    const s = entry.flip ? -1 : 1;
+    const way = j => {
+      const at = f => f[right * 3 + j] - f[left * 3 + j];
+      return at(frames[f0]) + (at(frames[f1]) - at(frames[f0])) * k;
+    };
+    const figureWay = new THREE.Vector3(s * way(0), way(1), s * way(2));
+    const side = figureWay.lengthSq() > 1e-10 ? figureWay.normalize() : between.normalize();
+    const middle = within(place, l, r), half = side.multiplyScalar(0.5 * apart);
     bring(l, middle.clone().sub(half), share, 0);
     bring(r, middle.clone().add(half), share, 0);
   });

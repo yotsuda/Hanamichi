@@ -1,4 +1,4 @@
-// Copied from Shosa (editors/vscode/src/preview/arms.js, 5b63b6c 2026-12-10) by tools\sync-shosa-preview.ps1: do not edit.
+// Copied from Shosa (editors/vscode/src/preview/arms.js, 51cafe7 2026-12-11) by tools\sync-shosa-preview.ps1: do not edit.
 // A juggling character's arms solved again on its own body (DESIGN.md 118.12). The movement is solved on Shosa's own
 // figure (1.7 m, a slim trunk) and the preview puts its turns on the character; in Mills' Mess the figure's elbows are
 // held side to side under the shoulders with the forearms going round (the user), but a character with shorter arms and

@@ -1,4 +1,4 @@
-// Copied from Shosa (editors/vscode/src/preview/clearance.js, 5b63b6c 2026-12-10) by tools\sync-shosa-preview.ps1: do not edit.
+// Copied from Shosa (editors/vscode/src/preview/clearance.js, 51cafe7 2026-12-11) by tools\sync-shosa-preview.ps1: do not edit.
 // Arms kept out of the character's body (DESIGN.md 116). The movement is solved on Shosa's own figure (1.7 m,
 // a slim trunk) and only the bones' turns are put on the character: a character with a thicker trunk, a big
 // head or puffed sleeves gets its arms through its body where the figure's were clear. Here, once when the

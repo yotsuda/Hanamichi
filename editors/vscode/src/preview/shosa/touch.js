@@ -1,4 +1,4 @@
-// Copied from Shosa (editors/vscode/src/preview/touch.js, 5b63b6c 2026-12-10) by tools\sync-shosa-preview.ps1: do not edit.
+// Copied from Shosa (editors/vscode/src/preview/touch.js, 51cafe7 2026-12-11) by tools\sync-shosa-preview.ps1: do not edit.
 // A hand at a place of the character's own head (DESIGN.md 122). A word can put a hand at a place of the body
 // (`head`, `chin`, `forehead`); the solver finds that place on Shosa's own figure (a head 0.10 m round) and the preview
 // puts the arm's turns on the character, whose head is not the figure's: a big head with much hair has the hand inside
