@@ -4,9 +4,9 @@
 リポジトリは `C:\MyProj\Hanamichi`。下のパスはリポジトリの根から。
 
 - ★ **2026-12-11：名前を Bamen から Hanamichi (花道) に変えた** (オーナー：「発音がきらきらしていない」。候補と重なりの調べは DESIGN.md 9)。拡張子 `.hana`、診断コード `HMxxxx`、プログラム `hanamichi`、拡張 `yotsuda.hanamichi`、環境変数 `HANAMICHI_*`。古い名前の別名は置かない。フォルダと GitHub のリポジトリ・remote はオーナーが移した。Shosa (`47af59c`：`tools/icons.js` の name・folder、コメント、文書) と Lily# (`eefd50eb9`：コメント、設定の説明、文書) の中の Bamen もこのセッションが Hanamichi に直した。
-- 2026-12-11：`stage-v5.mp4` をオーナーが「最初に公開する動画としては水準を達成できている」と言った。Shosa の依頼 3 (自然な動き) は `fixed 8d1a18e` (まだ撮り直して確かめていない)。
+- 2026-12-11：`stage-v5.mp4` をオーナーが「最初に公開する動画としては水準を達成できている」と言った。Shosa の依頼 3 (自然な動き) は `fixed 8d1a18e`。**撮り直した (2026-12-11)**：`out\hosttest\stage.mp4` (1920×1080・108.8 秒・歌つき、Shosa 8d1a18e の拡張で)。REQUESTS.md の 3 はオーナーが動きを見てから `done` にする。
 
-- **2026-12-10 (Shosa のセッションから)：キャラクターは Shosa の拡張の部品で描くようにした** (DESIGN.md 3.2.3、`src/preview/shosaparts.js`)。古い写しの characters・arms・clearance・mic・juggle は消し、控えは `src/preview/shosa/` (`tools\sync-shosa-preview.ps1` の生成物)。握手のめり込みはこれで直るはず。**撮り直してまだ見ていない**。
+- **2026-12-10 (Shosa のセッションから)：キャラクターは Shosa の拡張の部品で描くようにした** (DESIGN.md 3.2.3、`src/preview/shosaparts.js`)。古い写しの characters・arms・clearance・mic・juggle は消し、控えは `src/preview/shosa/` (`tools\sync-shosa-preview.ps1` の生成物)。握手は 2026-12-11 に確かめた：本編の shot 21 は肩越しで手が隠れるので、正面に手で置いたカメラ (`at 0 1.6 3.2 lens 50`、小節 41〜44) で撮り、右手どうしが 2 人の真ん中で合い、めり込まないのを見た (`out\hosttest\hs.mp4`、写しの .hana は消した)。
 
 ## 現在地 (2026-12-10、ユーザーの 5 回目の声 (pan to は三分割、中央に寄せすぎない) を入れた (DESIGN.md 8.9 末)。次は 27 の続き：stage-v4.mp4 をユーザーが見て M5 を閉じるか)
 
