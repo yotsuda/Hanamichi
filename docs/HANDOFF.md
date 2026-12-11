@@ -3,7 +3,7 @@
 撮影 (カメラとカット) をテキストで書き、動く絵コンテにする言語。Lily# (音)、Shosa (人の動き) の上に重なる 3 つ目。
 リポジトリは `C:\MyProj\Hanamichi`。下のパスはリポジトリの根から。
 
-- ★ **2026-12-11：名前を Bamen から Hanamichi (花道) に変えた** (オーナー：「発音がきらきらしていない」。候補と重なりの調べは DESIGN.md 9)。拡張子 `.hana`、診断コード `HMxxxx`、プログラム `hanamichi`、拡張 `yotsuda.hanamichi`、環境変数 `HANAMICHI_*`。古い名前の別名は置かない。**オーナーの手で残っているもの**：フォルダ `C:\MyProj\Bamen` → `C:\MyProj\Hanamichi` (文書の中のパスはもう新しい方)、GitHub のリポジトリの改名と `git remote set-url origin https://github.com/yotsuda/Hanamichi.git`。ほかのリポジトリ (Shosa の `tools/icons.js` の `folder: 'Bamen/editors/vscode'`、コメント、Lily# のコメント) はそれぞれのセッションが直す。
+- ★ **2026-12-11：名前を Bamen から Hanamichi (花道) に変えた** (オーナー：「発音がきらきらしていない」。候補と重なりの調べは DESIGN.md 9)。拡張子 `.hana`、診断コード `HMxxxx`、プログラム `hanamichi`、拡張 `yotsuda.hanamichi`、環境変数 `HANAMICHI_*`。古い名前の別名は置かない。フォルダと GitHub のリポジトリ・remote はオーナーが移した。Shosa (`47af59c`：`tools/icons.js` の name・folder、コメント、文書) と Lily# (`eefd50eb9`：コメント、設定の説明、文書) の中の Bamen もこのセッションが Hanamichi に直した。
 - 2026-12-11：`stage-v5.mp4` をオーナーが「最初に公開する動画としては水準を達成できている」と言った。Shosa の依頼 3 (自然な動き) は `fixed 8d1a18e` (まだ撮り直して確かめていない)。
 
 - **2026-12-10 (Shosa のセッションから)：キャラクターは Shosa の拡張の部品で描くようにした** (DESIGN.md 3.2.3、`src/preview/shosaparts.js`)。古い写しの characters・arms・clearance・mic・juggle は消し、控えは `src/preview/shosa/` (`tools\sync-shosa-preview.ps1` の生成物)。握手のめり込みはこれで直るはず。**撮り直してまだ見ていない**。
