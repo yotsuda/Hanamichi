@@ -36,7 +36,7 @@ foreach ($file in $Vsix) {
     if ($DryRun) { "would publish $version $target"; continue }
 
     "publishing $version $target"
-    npx --yes @vscode/vsce publish --packagePath $item.FullName
+    npx --yes @vscode/vsce@4.1.1 publish --packagePath $item.FullName
     if ($LASTEXITCODE -ne 0) { $failed += $target; continue }
 
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)

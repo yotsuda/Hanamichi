@@ -63,7 +63,7 @@ if (-not (Test-Path "$server\hanamichi.exe")) { throw "$server\hanamichi.exe is 
 $vsix = "$Out\hanamichi-$target-$version.vsix"
 Push-Location $stage
 try {
-    cmd /d /s /c "npx --yes @vscode/vsce package --target $target --no-dependencies --out `"$vsix`" < NUL"
+    cmd /d /s /c "npx --yes @vscode/vsce@4.1.1 package --target $target --no-dependencies --out `"$vsix`" < NUL"
     if ($LASTEXITCODE -ne 0) { throw 'vsce package failed' }
 } finally { Pop-Location }
 Get-Item $vsix | ForEach-Object { '{0} {1:F1} MB' -f $_.Name, ($_.Length / 1MB) }

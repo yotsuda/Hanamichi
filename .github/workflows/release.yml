@@ -70,7 +70,7 @@ jobs:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
           $publisher = (Get-Content editors/vscode/package.json -Raw | ConvertFrom-Json).publisher
-          npx --yes @vscode/vsce verify-pat $publisher
+          npx --yes @vscode/vsce@4.1.1 verify-pat $publisher
           if ($LASTEXITCODE -ne 0) { throw "verify-pat failed for '$publisher': nothing was published" }
 
       - name: Test
@@ -139,7 +139,7 @@ jobs:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
           $publisher = (Get-Content editors/vscode/package.json -Raw | ConvertFrom-Json).publisher
-          npx --yes @vscode/vsce verify-pat $publisher
+          npx --yes @vscode/vsce@4.1.1 verify-pat $publisher
           if ($LASTEXITCODE -ne 0) { throw "verify-pat failed for '$publisher': nothing was published" }
 
       - name: Publish the targets from the Release
