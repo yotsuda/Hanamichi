@@ -21,6 +21,8 @@ the dance; songs need the Lily# extension.
   `box`); props from `.glb` files (`prop`, `put`); a `backdrop`; people cast one by one (`cast`), sitting with
   `cast … on chair` or `on sofa left`; what they `say`, as subtitles; `insert` shots of a thing.
 - Words for how it looks, for a video model: `describe` and `style`.
+- How the film ends: the last picture holds a second and fades to black in two as the song rings out
+  (`ending hold 1s fade 2s`, the default; `ending none` stops with the last shot).
 - A stage and its lights, for a music video: `stage` (with `riser` and `stairs`), a `floor` with an LED pattern
   (`pattern stars`, `rings`, `tiles`, `hearts`: a big figure in the middle, flashing on the beat and the bar, changed by a cue), an LED `screen` on the back wall and a `starcloth` round it, `haze`;
   `truss` and `fixture` (wash, spot, moving heads, strobe, followspot, LED bars), and `cue`s timed by the song's
