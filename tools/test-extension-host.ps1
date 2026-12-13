@@ -36,11 +36,11 @@ $arguments = @(
     "--user-data-dir=$(Join-Path $temp 'profile')",
     '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes')
 # An extensions folder of its own, with the newest Shosa copied in (Hanamichi depends on it: package.json's
-# extensionDependencies), and with -Lily the newest Lily# and its sound font.
+# extensionDependencies), and with -Lily the newest Lily#, its sound font, Cantoria and Suonatore (a part's sound "…" through the VST).
 $extensions = Join-Path $temp 'extensions'
 New-Item -ItemType Directory -Force $extensions | Out-Null
 $names = @('^yotsuda\.shosa-\d')
-if ($Lily) { $names += '^yotsuda\.lilysharp-\d', '^yotsuda\.lilysharp-soundfont-', '^yotsuda\.cantoria-\d' }
+if ($Lily) { $names += '^yotsuda\.lilysharp-\d', '^yotsuda\.lilysharp-soundfont-', '^yotsuda\.cantoria-\d', '^yotsuda\.suonatore-\d' }
 foreach ($name in $names) {
     $found = Get-ChildItem (Join-Path $env:USERPROFILE '.vscode\extensions') -Directory | Where-Object Name -match $name |
         Sort-Object LastWriteTime | Select-Object -Last 1
