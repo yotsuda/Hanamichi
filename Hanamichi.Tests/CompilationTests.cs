@@ -200,4 +200,25 @@ public class CompilationTests
         Assert.Equal(("HM1002", DiagnosticSeverity.Error), (d.Code, d.Severity));
         Assert.Equal(new TextSpan(6, 15), d.Span);
     }
+
+    [Fact]
+    public void TheFilmEndsWithAHoldAndAFadeUnlessTheFileSaysOtherwise()
+    {
+        const string Shots = "dance \"d.shosa\"\nshot 1 wide bars 1-8 look alice\n";
+        var plain = Compile(Shots);
+        Assert.Equal(Hanamichi.Core.Semantics.Ending.Default, plain.Bound.Ending);
+        Assert.Contains("\"ending\":{\"hold\":1,\"fade\":2}", Hanamichi.Core.Output.PreviewJson.Write(plain));
+
+        var said = Compile(Shots + "ending hold 0.5s fade 3s\n");
+        Assert.Empty(Codes(said).Where(c => c.StartsWith("HM0") || c.StartsWith("HM1")));
+        Assert.Equal((0.5, 3.0), (said.Bound.Ending.Hold, said.Bound.Ending.Fade));
+        Assert.Equal((0.0, 4.0), (Compile(Shots + "ending fade 4s\n").Bound.Ending.Hold, Compile(Shots + "ending fade 4s\n").Bound.Ending.Fade));
+        Assert.Equal(Hanamichi.Core.Semantics.Ending.None, Compile(Shots + "ending none\n").Bound.Ending);
+
+        Assert.Contains("HM0002", Codes(Compile(Shots + "ending\n")));
+        Assert.Contains("HM0002", Codes(Compile(Shots + "ending hold 2\n")));
+        Assert.Contains("HM0002", Codes(Compile(Shots + "ending hold 1s hold 2s\n")));
+        Assert.Contains("HM1049", Codes(Compile(Shots + "ending fade 40s\n")));
+        Assert.Contains("HM1003", Codes(Compile(Shots + "ending none\nending fade 1s\n")));
+    }
 }

@@ -30,6 +30,9 @@ shot 6              bars 8     at 3 1.5 4  lens 50  look bob
 - A dancer dressed in a character in the Shosa file (`dancer alice humanoid "girl.vrm" height 150cm`) is framed
   at the character's size, as the preview draws it: its hips, head and path are read from the VRM file. Nothing
   to write for it here; a VRM that cannot be found is framed as Shosa's 1.75 m figure.
+- How the MP4 ends after the last shot: `ending hold 1s fade 2s` (the default, nothing to write) keeps the last
+  picture a second while the song's last notes ring, then goes to black in two, the sound with it. `ending fade 3s`
+  goes to black at once; `ending none` stops with the last shot (a clip to cut into something else). One a file.
 
 ## A shot
 
@@ -390,7 +393,7 @@ M5: HM1045 a section the song does not have, or one that comes more than once wi
 HM1046 the stage (none written for a floor, screen, haze, starcloth, truss, fixture or cue; a room with it; two of a kind;
 stairs without a stage); HM1047 a truss or fixture (no such truss, a name used twice, several fixtures `at` one
 place); HM1048 a cue (no such group or unit, a level or zoom out of range, `sweep` on a fixture without motors,
-`on` with `pan`/`tilt`, the screen given an aim, a cue number twice).
+`on` with `pan`/`tilt`, the screen given an aim, a cue number twice). HM1049 an `ending` hold or fade outside 0–30 s.
 
 ## Working
 

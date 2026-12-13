@@ -385,6 +385,8 @@ public class MoveTests
                 "facing", "size", "backdrop", "turn", "cast", "dancer", "starts", "loop", "say", "front", "stageLeft", "stageRight",
                 // M4 (DESIGN.md 7): the words for how things look
                 "style", "describe", "picture",
+                // How the film ends (DESIGN.md 8.10)
+                "ending", "hold",
                 // M5 (DESIGN.md 8): the stage and its lights
                 "stage", "floor", "gloss", "matte", "screen", "back", "haze", "truss", "fixture", "cue", "all", "blackout",
                 "off", "pan", "tilt", "zoom", "still", "delay", "fade", "upper", "full", "beat", "bar", "2bars" }

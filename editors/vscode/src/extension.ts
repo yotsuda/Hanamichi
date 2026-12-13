@@ -31,6 +31,8 @@ interface Preview {
   stage?: { screen?: { file?: string } } | null;
   /** The lines spoken (M3): the preview writes them as subtitles. */
   says?: { name: string; text: string; start: number; end: number }[];
+  /** How the film ends past its last shot (DESIGN.md 8.10): seconds the last picture holds, then seconds to black. */
+  ending?: { hold: number; fade: number };
   diagnostics: { start: number; length: number; severity: 'error' | 'warning' | 'info'; code: string; message: string }[];
 }
 
@@ -171,6 +173,7 @@ export function activate(context: vscode.ExtensionContext): void {
       set: preview.set ?? null,
       stage: preview.stage ?? null,
       says: preview.says ?? [],
+      ending: preview.ending ?? null,
       offset: editor ? editor.document.offsetAt(editor.selection.active) : -1,
       reset,
     });
@@ -263,7 +266,7 @@ export function activate(context: vscode.ExtensionContext): void {
   let next = 1;
   let pageReady = false;
   /** A click made by a command: where to write (no dialog then), and who waits for the file. */
-  const asked = new Map<string, { path?: string; done: (files: string[]) => void }>();
+  const asked = new Map<string, { path?: string; plan?: boolean; done: (files: string[]) => void }>();
   const filming = new Map<string, { target: vscode.Uri; done: (files: string[]) => void }>();
 
   const suggested = (): vscode.Uri => {
@@ -273,7 +276,7 @@ export function activate(context: vscode.ExtensionContext): void {
     return vscode.Uri.file(path.join(folder, stem + '.mp4'));
   };
 
-  const film = async (given: string | undefined, done: (files: string[]) => void) => {
+  const film = async (given: string | undefined, done: (files: string[]) => void, plan?: boolean) => {
     const target = given ? vscode.Uri.file(given)
       : await vscode.window.showSaveDialog({ title: 'Export MP4 Video', defaultUri: suggested(), filters: { 'MP4 video (*.mp4)': ['mp4'] } });
     if (!target || !panel) {
@@ -282,14 +285,15 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     const id = 'film' + next++;
     filming.set(id, { target, done });
-    void panel.webview.postMessage({ type: 'record', id });
+    void panel.webview.postMessage({ type: 'record', id, plan });
   };
 
   // Where the sound of the last video came from (the song's parts from Lily#, the recording, the notes): the host test asks.
   let lastVideoSound = '';
   context.subscriptions.push(vscode.commands.registerCommand('hanamichi.lastVideoSound', () => lastVideoSound));
 
-  context.subscriptions.push(vscode.commands.registerCommand('hanamichi.exportVideo', async (given?: string): Promise<string[]> => {
+  // `options.plan`: false films without the plan in the corner, whatever the Plan box says (a film to publish).
+  context.subscriptions.push(vscode.commands.registerCommand('hanamichi.exportVideo', async (given?: string, options?: { plan?: boolean }): Promise<string[]> => {
     if (!panel) {
       await vscode.commands.executeCommand('hanamichi.openPreview');
     }
@@ -302,7 +306,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     const id = 'ask' + next++;
     return new Promise<string[]>(resolve => {
-      asked.set(id, { path: typeof given === 'string' ? given : undefined, done: resolve });
+      asked.set(id, { path: typeof given === 'string' ? given : undefined, plan: options?.plan, done: resolve });
       void panel?.webview.postMessage({ type: 'export', what: 'video', id });
     });
   }));
@@ -323,7 +327,7 @@ export function activate(context: vscode.ExtensionContext): void {
         done([]);
         return true;
       }
-      film(from?.path, done).catch(error => {
+      film(from?.path, done, from?.plan).catch(error => {
         void vscode.window.showErrorMessage(`Hanamichi: the export failed. ${error instanceof Error ? error.message : String(error)}`);
         done([]);
       });

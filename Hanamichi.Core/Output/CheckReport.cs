@@ -94,6 +94,13 @@ public static class CheckReport
             if (bound.Stage is { } stage && LightLine(stage, dance, shot) is { } light)
                 yield return light;
         }
+        // How the film ends past its last shot (DESIGN.md 8.10).
+        if (bound.Shots.Count > 0)
+        {
+            var e = bound.Ending;
+            yield return e.Length == 0 ? "  ending: none (the film stops with the last shot)"
+                : $"  ending: the last picture holds {N(e.Hold)} s, then fades to black in {N(e.Fade)} s (the film runs {N(bound.Shots.Max(s => s.End) + e.Length)} s)";
+        }
     }
 
     /// <summary>"    lights: cue 6 (from 22.5 s); on zundamon 1.4, metan 1.3 (dark below 0.12)", for the middle of a shot.</summary>

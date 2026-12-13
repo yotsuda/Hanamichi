@@ -66,7 +66,7 @@ exports.run = async function run() {
     }
     const started = Date.now();
     const written = await Promise.race([
-      vscode.commands.executeCommand('hanamichi.exportVideo', mp4),
+      vscode.commands.executeCommand('hanamichi.exportVideo', mp4, process.env.HANAMICHI_HOSTTEST_PLAN === 'no' ? { plan: false } : undefined),
       sleep(1000 * Number(process.env.HANAMICHI_HOSTTEST_SECONDS || 240)).then(() => 'timeout'),
     ]);
     report.filmSeconds = (Date.now() - started) / 1000;

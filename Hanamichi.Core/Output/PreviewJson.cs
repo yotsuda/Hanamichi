@@ -25,6 +25,11 @@ public static class PreviewJson
             if (bound.Dance?.File is { } file)
                 w.WriteString("dance", file);
             w.WriteNumber("aspect", R(SolvedCamera.Aspect));
+            // How the film ends past its last shot (DESIGN.md 8.10): the MP4 holds the last picture, then fades to black.
+            w.WriteStartObject("ending");
+            w.WriteNumber("hold", R(bound.Ending.Hold));
+            w.WriteNumber("fade", R(bound.Ending.Fade));
+            w.WriteEndObject();
             w.WritePropertyName("clip");
             if (bound.Dance?.ClipJson is { } clip)
                 w.WriteRawValue(clip, skipInputValidation: true);

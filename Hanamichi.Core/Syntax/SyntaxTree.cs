@@ -164,13 +164,21 @@ public sealed record StyleSyntax(TextSpan Span, Located<string> Text);
 /// </summary>
 public sealed record DescribeSyntax(TextSpan Span, Located<string> Name, Located<int>? Shot, Located<string> Text, Located<string>? Picture);
 
+/// <summary>
+/// `ending hold 1s fade 2s` or `ending none`: how the film ends after its last shot (DESIGN.md 8.10). Hold and Fade
+/// are null where not said; <see cref="None"/> is `ending none`.
+/// </summary>
+public sealed record EndingSyntax(TextSpan Span, Located<double>? Hold, Located<double>? Fade, bool None);
+
 /// <summary>A parsed .hana file: what it says, as written, in source order.</summary>
 public sealed class SyntaxTree
 {
     internal SyntaxTree(string text, IReadOnlyList<Located<string>> titles, IReadOnlyList<Located<string>> dances, IReadOnlyList<ShotSyntax> shots,
         IReadOnlyList<LineSyntax> lines, IReadOnlyList<Diagnostic> diagnostics, SceneSyntax? scene = null,
-        IReadOnlyList<StyleSyntax>? styles = null, IReadOnlyList<DescribeSyntax>? describes = null, StageSceneSyntax? stage = null)
+        IReadOnlyList<StyleSyntax>? styles = null, IReadOnlyList<DescribeSyntax>? describes = null, StageSceneSyntax? stage = null,
+        IReadOnlyList<EndingSyntax>? endings = null)
     {
+        Endings = endings ?? [];
         Stage = stage ?? StageSceneSyntax.Empty;
         Styles = styles ?? [];
         Describes = describes ?? [];
@@ -182,6 +190,9 @@ public sealed class SyntaxTree
         Diagnostics = diagnostics;
         Scene = scene ?? SceneSyntax.Empty;
     }
+
+    /// <summary>Every `ending` line (one is expected).</summary>
+    public IReadOnlyList<EndingSyntax> Endings { get; }
 
     /// <summary>The stage and its lights (M5).</summary>
     public StageSceneSyntax Stage { get; }

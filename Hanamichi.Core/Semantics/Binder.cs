@@ -58,8 +58,12 @@ public sealed record BoundShot(
 /// statements, in source order; the set, the cast and the lines spoken.
 /// </summary>
 public sealed record BoundFile(string? Title, Dance? Dance, string? DanceFile, IReadOnlyList<BoundShot> Shots, IReadOnlyList<BoundLine>? Lines = null,
-    Scene? Set = null, IReadOnlyList<BoundCast>? Casts = null, IReadOnlyList<BoundSay>? Says = null, Looks? Described = null, Stages.Stage? Stage = null)
+    Scene? Set = null, IReadOnlyList<BoundCast>? Casts = null, IReadOnlyList<BoundSay>? Says = null, Looks? Described = null, Stages.Stage? Stage = null,
+    Ending? Ends = null)
 {
+    /// <summary>How the film ends after its last shot: `ending`, or <see cref="Ending.Default"/>.</summary>
+    public Ending Ending => Ends ?? Ending.Default;
+
     /// <summary>The words for how things look (M4): `style` and `describe`.</summary>
     public Looks Looks => Described ?? Looks.None;
 
@@ -233,7 +237,8 @@ public static class Binder
                 : Math.Max(1, dance.Figures.Count > 0 ? dance.Figures.Max(f => f.Frames.Count) : (int)Math.Ceiling(dance.TotalSeconds * dance.Fps) + 1);
             stage = Stages.StageBinder.Bind(tree.Stage, deck, dance, folder, frames, Say);
         }
-        return new BoundFile(tree.Titles.Count > 0 ? tree.Titles[0].Value : null, dance, danceFile, shots, lines, set, casts, says, looks, stage);
+        var ending = Ending.Bind(tree, Say);
+        return new BoundFile(tree.Titles.Count > 0 ? tree.Titles[0].Value : null, dance, danceFile, shots, lines, set, casts, says, looks, stage, ending);
     }
 
     /// <summary>

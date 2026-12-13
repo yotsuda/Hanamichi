@@ -38,7 +38,7 @@
 // Export (the two buttons at the top right; the extension asks where to write, then answers):
 //   out  { type: 'export', what: 'model' | 'video', score, music, id? }   a button was clicked
 //   in   { type: 'export', what, id }     the same click, made by a command (id comes back in the out)
-//   in   { type: 'record', id }           film the score shown, with its song as the preview plays it
+//   in   { type: 'record', id, plan? }    film the score shown, with its song as the preview plays it (plan false: no corner plan)
 //   out  { type: 'recorded', id, data?, silent?, from?, error?, stopped? }   the MP4's bytes (and where its sound came from), or why not
 //   in   { type: 'mix', id }              mix the song of the score shown as the mixer has it
 //   out  { type: 'mixed', id, left?, right?, sampleRate?, error? }   its samples (ArrayBuffers of floats), or why not
@@ -184,6 +184,7 @@ const subtitle = document.getElementById('subtitle');
 // ---- The shots (Hanamichi): when each plays, its line, and its camera. Seconds of the dance.
 let shots = [];
 let says = [];   // the lines spoken (M3): subtitles, in the picture and in the MP4
+let ending = null;   // { hold, fade }: how the MP4 of the shots ends past the last one (DESIGN.md 8.10)
 let planSet = null;   // the set (M3), for the corner plan
 let title = '';
 let planArea = null;   // the floor the plan shows (plan.js), for the shots and clip shown
@@ -899,7 +900,22 @@ async function songSound(filmed, seconds) {
   }
 }
 
-async function record(id) {
+/**
+ * The sound going down to nothing from `from` seconds over `seconds`, as the picture goes to black (DESIGN.md 8.10):
+ * a copy, the sound given may be the one the preview plays.
+ */
+function fadeOut(sound, from, seconds) {
+  const start = Math.round(from * sound.sampleRate), length = Math.max(1, Math.round(seconds * sound.sampleRate));
+  const [left, right] = [sound.left.slice(), sound.right.slice()];
+  for (const channel of [left, right]) {
+    for (let i = Math.max(0, start); i < channel.length; i++) {
+      channel[i] *= Math.max(0, 1 - (i - start) / length);
+    }
+  }
+  return { ...sound, left, right };
+}
+
+async function record(id, plan) {
   if (!clip || recording) {
     vscode.postMessage({ type: 'recorded', id, error: clip ? 'a video is already being written.' : 'there is no movement to film.' });
     return;
@@ -935,23 +951,30 @@ async function record(id) {
   // Through the shots: to the end of the last one (its last frame is the end second's, as the dance's is).
   const cut = shotsOn();
   const seconds = secondsAt(filmed, endBeat());
-  const count = Math.max(1, Math.round(seconds * VIDEO_FPS) + (filmed.loop && !cut ? 0 : 1));
+  // Through the shots, the film ends as the file says (DESIGN.md 8.10): the last picture holds, then goes to black,
+  // while the song's last notes ring out and fade with it — not cut off with the last shot.
+  const hold = cut && ending ? ending.hold : 0, fade = cut && ending ? ending.fade : 0;
+  const count = Math.max(1, Math.round((seconds + hold + fade) * VIDEO_FPS) + (filmed.loop && !cut ? 0 : 1));
   const answer = { type: 'recorded', id };
-  // With the plan on (Hanamichi M2), each frame is the picture with the plan over its bottom left corner.
-  const planned = planOn();
+  // With the plan on (Hanamichi M2), each frame is the picture with the plan over its bottom left corner;
+  // a film to publish is asked for without it (plan false).
+  const planned = plan !== false && planOn();
   // With lines spoken (Hanamichi M3), each frame has its subtitle too: drawn over the picture as the plan is.
   const subtitled = says.length > 0;
-  const film = planned || subtitled ? Object.assign(document.createElement('canvas'), { width, height }) : renderer.domElement;
-  const filmContext = planned || subtitled ? film.getContext('2d') : null;
+  const drawn = planned || subtitled || fade > 0;   // the picture is copied to a canvas of its own and drawn over
+  const film = drawn ? Object.assign(document.createElement('canvas'), { width, height }) : renderer.domElement;
+  const filmContext = drawn ? film.getContext('2d') : null;
   try {
     videoButton.textContent = 'Stop';
     const { sound, silent, from } = await songSound(filmed, count / VIDEO_FPS);
     if (from) answer.from = from;
+    const faded = sound && fade > 0 ? fadeOut(sound, seconds + hold, fade) : sound;
     const made = await encodeVideo({
-      canvas: film, width, height, fps: VIDEO_FPS, count, sound,
+      canvas: film, width, height, fps: VIDEO_FPS, count, sound: faded,
       draw: f => {
-        const at = Math.min(seconds, f / VIDEO_FPS);
-        const moment = f === count - 1 ? Math.max(0, at - 1e-6) : at;   // the last frame is still the last shot's
+        const t = f / VIDEO_FPS, at = Math.min(seconds, t);
+        // The last frame, and every frame of the ending, is still the last shot's.
+        const moment = f === count - 1 || t >= seconds ? Math.max(0, at - 1e-6) : at;
         pose(at * filmed.fps);
         if (cut) cutCamera(moment);
         stageLook.render();
@@ -959,6 +982,11 @@ async function record(id) {
           filmContext.drawImage(renderer.domElement, 0, 0, width, height);
           if (planned) paintPlan(filmContext, width, height, moment);
           if (subtitled) drawSubtitle(filmContext, width, height, sayAt(says, moment));
+          const dark = fade > 0 ? Math.min(1, Math.max(0, (t - seconds - hold) / fade)) : 0;
+          if (dark > 0) {
+            filmContext.fillStyle = `rgba(0, 0, 0, ${dark})`;
+            filmContext.fillRect(0, 0, width, height);
+          }
         }
       },
       progress: done => { videoButton.textContent = 'Stop ' + Math.round(done * 100) + '%'; },
@@ -1031,6 +1059,7 @@ window.addEventListener('message', event => {
     models = message.models ?? {};
     shots = message.shots ?? [];
     says = message.says ?? [];
+    ending = message.ending ?? null;
     sceneSet.build(message.set ?? null);
     stageLook.build(message.stage ?? null);
     planSet = message.set ?? null;
@@ -1086,7 +1115,7 @@ window.addEventListener('message', event => {
       vscode.postMessage({ type: 'recorded', id: message.id, error: recording ? 'a video is being written.' : 'there is no movement to export.' });
     }
   } else if (message.type === 'record') {
-    void record(message.id);
+    void record(message.id, message.plan);
   } else if (message.type === 'cursor' && clip) {
     // The cursor on a shot line shows that shot, from its start (unless it is the one shown already).
     if (playing) return;

@@ -96,6 +96,10 @@ internal sealed partial class Parser
                 if (ParseShot() is { } shot)
                     shots.Add(shot);
             }
+            else if (first.Kind == TokenKind.Word && first.Text == "ending")
+            {
+                ParseEnding();   // Parser.Ending.cs
+            }
             else if (first.Kind == TokenKind.Word && first.Text == "line")
             {
                 if (ParseLine() is { } line)
@@ -116,11 +120,11 @@ internal sealed partial class Parser
             }
             else
             {
-                Error("HM0001", first.Span, $"'{first.Text}' does not begin a statement. A line is `title \"…\"`, `dance \"file.shosa\"`, `cast …`, `room …`, a set piece (table, chair, sofa, shelf, bed, box, riser, stairs), `prop …`, `put …`, `backdrop \"…\"`, `say …`, `style \"…\"`, `describe …`, `stage …`, `floor …`, `screen …`, `haze …`, `starcloth`, `truss …`, `fixture …`, `cue …`, `line alice bob` or `shot N …`.");
+                Error("HM0001", first.Span, $"'{first.Text}' does not begin a statement. A line is `title \"…\"`, `dance \"file.shosa\"`, `cast …`, `room …`, a set piece (table, chair, sofa, shelf, bed, box, riser, stairs), `prop …`, `put …`, `backdrop \"…\"`, `say …`, `style \"…\"`, `describe …`, `stage …`, `floor …`, `screen …`, `haze …`, `starcloth`, `truss …`, `fixture …`, `cue …`, `line alice bob`, `shot N …` or `ending …`.");
                 SkipLine();
             }
         }
-        return new SyntaxTree(_text, titles, dances, shots, lines, _diagnostics, SceneTree(), _styles, _describes, StageTree());
+        return new SyntaxTree(_text, titles, dances, shots, lines, _diagnostics, SceneTree(), _styles, _describes, StageTree(), _endings);
     }
 
     /// <summary>`line alice bob` or `line none`.</summary>
