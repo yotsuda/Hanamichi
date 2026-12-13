@@ -16,7 +16,7 @@ interface Stems { timeline: 'audio' | 'score'; stems: Stem[]; notes: string[] }
 interface StemsApi {
   stemsVersion: number;
   renderStems(lys: vscode.Uri, options?: { score?: string; withoutAudio?: boolean; signal?: AbortSignal;
-    onProgress?(p: { stem: string; done: number; total: number }): void }): Promise<Stems>;
+    onProgress?(p: { stem: string; done: number; total: number; text?: string }): void }): Promise<Stems>;
   onDidChangeStems: vscode.Event<vscode.Uri>;
   writeAudio(mix: { left: Float32Array; right: Float32Array; sampleRate: number }, options: { format: 'mp3' | 'wav'; path: string }): Promise<void>;
 }
@@ -111,7 +111,9 @@ export function createStems(context: vscode.ExtensionContext, host: StemsHost) {
         signal: abort.signal,
         onProgress: p => {
           if (!keep && !abort.signal.aborted) {
-            tell({ type: 'stems', key, state: 'loading', progress: `${p.stem} (${p.done} of ${p.total})` });
+            // Lily#'s own words when it has them (Suonatore loading a sound or drawing a part through the VST: its
+            // done/total are its own, not stems), else the stem and how many of them are done.
+            tell({ type: 'stems', key, state: 'loading', progress: p.text ?? `${p.stem} (${p.done} of ${p.total})` });
           }
         },
       });
