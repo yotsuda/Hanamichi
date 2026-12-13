@@ -292,7 +292,7 @@ export function activate(context: vscode.ExtensionContext): void {
   let lastVideoSound = '';
   context.subscriptions.push(vscode.commands.registerCommand('hanamichi.lastVideoSound', () => lastVideoSound));
 
-  // `options.plan`: false films without the plan in the corner, whatever the Plan box says (a film to publish).
+  // `options.plan`: true films with the plan in the corner (a film to review the camera by); an MP4 has none otherwise.
   context.subscriptions.push(vscode.commands.registerCommand('hanamichi.exportVideo', async (given?: string, options?: { plan?: boolean }): Promise<string[]> => {
     if (!panel) {
       await vscode.commands.executeCommand('hanamichi.openPreview');

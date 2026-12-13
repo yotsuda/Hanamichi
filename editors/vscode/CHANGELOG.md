@@ -40,8 +40,8 @@ the dance; songs need the Lily# extension.
 
 - The preview plays the dance through each shot's camera, cut by cut, with the song; the line of the shot
   being shown lights up; a plan from above in the corner, red on a cut across the line.
-- **Hanamichi: Export MP4 Video…**: the animatic at 1920×1080, with the song and the subtitles. A song Lily# sings is
-  waited for, so that the video has its voices.
+- **Hanamichi: Export MP4 Video…** (the MP4 button of the preview): the animatic at 1920×1080, with the song and the
+  subtitles; the plan stays in the preview. A song Lily# sings is waited for, so that the video has its voices.
 
 ### In a terminal
 

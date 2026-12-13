@@ -133,7 +133,7 @@ document.body.innerHTML = `
     <span id="space"></span>
     <span id="modelProblem" hidden></span>
     <label id="shotsLabel" hidden title="Film through the cameras of the shots, cut by cut (16:9). Off: the free camera."><input id="shotsBox" type="checkbox" checked> Shots</label>
-    <label id="planLabel" hidden title="The plan from above in the corner (and in the MP4): the dancers, the line of action and the camera; red when a cut crosses the line."><input id="planBox" type="checkbox" checked> Plan</label>
+    <label id="planLabel" hidden title="The plan from above in the corner, to look over the camera by (not in the MP4): the dancers, the line of action and the camera; red when a cut crosses the line."><input id="planBox" type="checkbox" checked> Plan</label>
     <label id="modelLabel" hidden title="Show the dancers as the characters their dancer lines name (dancer alice humanoid &quot;girl.vrm&quot;), or as sticks."><input id="modelBox" type="checkbox" checked> Character</label>
     <select id="shape" aria-label="Video shape" title="The shape of the MP4: the view as it is, or a frame the view shows (16:9 is 1920×1080; 9:16 is 1080×1920, for YouTube Shorts).">
       <option value="view">View</option><option value="wide">16:9</option><option value="tall">9:16</option></select>
@@ -956,9 +956,9 @@ async function record(id, plan) {
   const hold = cut && ending ? ending.hold : 0, fade = cut && ending ? ending.fade : 0;
   const count = Math.max(1, Math.round((seconds + hold + fade) * VIDEO_FPS) + (filmed.loop && !cut ? 0 : 1));
   const answer = { type: 'recorded', id };
-  // With the plan on (Hanamichi M2), each frame is the picture with the plan over its bottom left corner;
-  // a film to publish is asked for without it (plan false).
-  const planned = plan !== false && planOn();
+  // The plan (Hanamichi M2) is for looking over the camera work, not for a film: the MP4 is the picture
+  // alone, whatever the Plan box says, unless the film is asked for with it (plan true: a film to review by).
+  const planned = plan === true && shotsOn() && !!clip;
   // With lines spoken (Hanamichi M3), each frame has its subtitle too: drawn over the picture as the plan is.
   const subtitled = says.length > 0;
   const drawn = planned || subtitled || fade > 0;   // the picture is copied to a canvas of its own and drawn over

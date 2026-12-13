@@ -7,12 +7,12 @@
 #                                          sung by Cantoria, with your cantoria.* settings)
 #   tools\test-extension-host.ps1 -File camera-moving.hana    another file of samples\ (its name names the MP4)
 #   tools\test-extension-host.ps1 -Lily -File stage\stage.hana -Minutes 20    the stage (M5): a whole song takes long to film
-#   tools\test-extension-host.ps1 ... -NoPlan    the MP4 without the plan in its corner, whatever the Plan box says (a film to publish)
+#   tools\test-extension-host.ps1 ... -Plan    the MP4 with the plan in its corner (to review the camera by; a film has none otherwise)
 #
 # A window of VS Code opens for a minute or so, with its own empty profile (a temp folder), so the VS Code
 # you have open is not touched. The MP4 is left in out\hosttest\dance.mp4, and with ffmpeg on the PATH a
 # frame of each shot beside it (shot1.png …; a moving shot also shot1a.png and shot1b.png, near its start and end).
-param([switch]$Lily, [string]$File = 'dance.hana', [double]$Minutes = 4, [switch]$NoPlan)
+param([switch]$Lily, [string]$File = 'dance.hana', [double]$Minutes = 4, [switch]$Plan)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -68,7 +68,7 @@ $env:HANAMICHI_HOSTTEST_OUT = Join-Path $temp 'report.json'
 $env:HANAMICHI_HOSTTEST_MP4 = $mp4
 $env:HANAMICHI_HOSTTEST_FILE = $File
 $env:HANAMICHI_HOSTTEST_SECONDS = [string][int]($Minutes * 60)
-$env:HANAMICHI_HOSTTEST_PLAN = if ($NoPlan) { 'no' } else { '' }
+$env:HANAMICHI_HOSTTEST_PLAN = if ($Plan) { 'yes' } else { '' }
 try {
     $process = Start-Process $exe -ArgumentList ($arguments | ForEach-Object { '"' + $_ + '"' }) -PassThru -Wait
     if (Test-Path $env:HANAMICHI_HOSTTEST_OUT) {
