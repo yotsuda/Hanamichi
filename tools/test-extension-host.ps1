@@ -8,11 +8,14 @@
 #   tools\test-extension-host.ps1 -File camera-moving.hana    another file of samples\ (its name names the MP4)
 #   tools\test-extension-host.ps1 -Lily -File stage\stage.hana -Minutes 20    the stage (M5): a whole song takes long to film
 #   tools\test-extension-host.ps1 ... -Plan    the MP4 with the plan in its corner (to review the camera by; a film has none otherwise)
+#   tools\test-extension-host.ps1 -Lily -Folder C:\MyProj\LilySharpStudio\videos\002-zunda-to-metan-dance -File stage.hana -Minutes 20
+#                                          a file of another folder (copied, as samples\ is)
 #
 # A window of VS Code opens for a minute or so, with its own empty profile (a temp folder), so the VS Code
 # you have open is not touched. The MP4 is left in out\hosttest\dance.mp4, and with ffmpeg on the PATH a
 # frame of each shot beside it (shot1.png …; a moving shot also shot1a.png and shot1b.png, near its start and end).
-param([switch]$Lily, [string]$File = 'dance.hana', [double]$Minutes = 4, [switch]$Plan)
+param([switch]$Lily, [string]$File = 'dance.hana', [double]$Minutes = 4, [switch]$Plan,
+    [string]$Folder = (Join-Path (Split-Path $PSScriptRoot -Parent) 'samples'))
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -23,7 +26,7 @@ $temp = Join-Path ([IO.Path]::GetTempPath()) "hanamichi-hosttest-$PID"
 $work = Join-Path $temp 'work'
 Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue   # left by a run that stopped early
 New-Item -ItemType Directory -Force $work | Out-Null
-Copy-Item (Join-Path $root 'samples\*') $work -Recurse   # a copy: the test edits the file (and undoes it)
+Copy-Item (Join-Path $Folder '*') $work -Recurse   # a copy: the test edits the file (and undoes it)
 $keep = Join-Path $root 'out\hosttest'
 New-Item -ItemType Directory -Force $keep | Out-Null
 $mp4 = Join-Path $keep ([IO.Path]::ChangeExtension((Split-Path $File -Leaf), '.mp4'))
@@ -89,7 +92,7 @@ try {
 
     # A frame from the middle of each shot, to look at.
     if ((Test-Path $mp4) -and (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-        $cameras = & (Join-Path $root 'Hanamichi.Cli\bin\Debug\net10.0\hanamichi.exe') cameras (Join-Path $root "samples\$File") | ConvertFrom-Json
+        $cameras = & (Join-Path $root 'Hanamichi.Cli\bin\Debug\net10.0\hanamichi.exe') cameras (Join-Path $Folder $File) | ConvertFrom-Json
         foreach ($shot in $cameras.shots) {
             $times = [ordered]@{ '' = ($shot.start + $shot.end) / 2 }
             if ($shot.frames) {
