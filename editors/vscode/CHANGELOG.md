@@ -1,9 +1,9 @@
 # Changelog
 
-## 0.1.0 — 2026-12-09
+## 0.1.0 — 2026-12-14
 
 The first release, for Windows (x64): **Hanamichi 3D Storyboard** in the Extensions view and the Marketplace; its
-commands, settings and files are `hanamichi`. The Shosa extension (0.3.0 or later) is installed with it and solves
+commands, settings and files are `hanamichi`. The Shosa extension (0.4.0 or later) is installed with it and solves
 the dance; songs need the Lily# extension.
 
 ### Writing the shots
